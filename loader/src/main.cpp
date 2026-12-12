@@ -104,6 +104,7 @@ void usage()
            "  --no-reverb       do not mix the room reverb\n"
            "  --reverb-gain K   room reverb level (default 1.0)\n"
            "  --background      (tests) start minimised without focus, audio muted\n"
+           "  --no-callback-tls (comparison) the loader's threads that call the game's code get no TLS block\n"
            "  --wav <file>      record the audio output as a WAV file\n"
            "  --rawvideo <file> record the picture as raw BGRX frames from --shot-start for --clip-seconds (default 4)\n"
            "  --frame-hashes <file> a hash of the shown picture at every frame of the run (tests: tools/fingerprint.py)\n"
@@ -321,6 +322,7 @@ bool parse_args()
         else if (a == L"--no-ramp") g_cfg.ramp = false;
         else if (a == L"--rescale-at") { if (!next(g_cfg.rescale_at)) return false; }
         else if (a == L"--background") g_cfg.background = true;
+        else if (a == L"--no-callback-tls") g_cfg.callback_tls = false;
         else if (a == L"--api-count") g_cfg.api_count = true;
         else if (a == L"--trace-fog-ps") g_cfg.trace_fog_ps = true;
         else if (a == L"--wav") { if (!next(g_cfg.wav_path)) return false; }

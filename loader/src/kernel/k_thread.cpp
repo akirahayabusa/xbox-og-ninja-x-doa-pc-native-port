@@ -43,12 +43,38 @@ int host_priority(int32_t xbox_increment)
 
 std::atomic<int> g_thread_counter;
 
+// A TLS block for one of the loader's own threads that calls the game's code (the sound mixer's stream and buffer
+// callbacks, DPC routines, vblank and swap callbacks). On the console those run as DPCs on whichever thread they
+// interrupt, so the game's TLS (fs:[4], NtTib.StackBase) is a game thread's; Tenchu 3's stream callback reads and writes
+// it (SetLastError at 0x305A0B through ReadFile in its WMA player; run/t3_jp7: a read of 0xFFFFFF6C on 'dsound').
+// Laid out as XAPI's thread startup lays a game thread's out (0x305E0C in Tenchu 3 Japan): a pointer to the block's
+// own +4 first, the image's TLS data after it, then the zero fill; the size XAPI's threads get (0x94 there: 4 + 0x90).
+// --no-callback-tls: none, as before.
+uint32_t callback_tls_size()
+{
+    const Xbe *x = image_xbe();
+    if (!g_cfg.callback_tls || !x || !x->has_tls) return 0;
+    return 4 + (x->tls.data_end - x->tls.data_start) + x->tls.zero_fill;
+}
+
+void fill_callback_tls(XThread *t)
+{
+    uint8_t *p = t->tls_data;
+    *(uint32_t *)p = (uint32_t)(uintptr_t)(p + 4);
+    const XbeTls &tls = image_xbe()->tls;
+    if (uint32_t n = tls.data_end - tls.data_start)
+        memcpy(p + 4, (const void *)(uintptr_t)tls.data_start, n); // the mapped image's own copy, as XAPI reads it
+}
+
 } // namespace
 
 NTSTATUS kthread_create(HANDLE *out_handle, DWORD *out_tid, uint32_t stack_size, uint32_t tls_size, uint32_t start_routine,
                         uint32_t start_context, uint32_t system_routine, bool suspended, const char *name, bool cdecl_entry)
 {
+    const bool host_code = !in_xbe_image(start_routine); // one of the loader's threads
+    if (host_code && !tls_size) tls_size = callback_tls_size();
     XThread *t = xthread_create_context(tls_size);
+    if (host_code && t->tls_data) fill_callback_tls(t);
     t->cdecl_entry = cdecl_entry;
     t->start_routine = start_routine;
     t->start_context = start_context;

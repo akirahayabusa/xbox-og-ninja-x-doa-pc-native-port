@@ -170,6 +170,8 @@ struct Config {
                                // loads the XDK's standard image; hayabusa.ini gpfx, press-file "cfg:gpfx:0/1"
     float reverb_gain = 1.0f;  // --reverb-gain: overall reverb level
     bool background = false;   // --background (tests): window minimised without focus, audio muted
+    bool callback_tls = true;  // --no-callback-tls: the loader's threads that call the game's code get no TLS block
+                               // (kernel/k_thread.cpp callback_tls_size)
     bool trace_fog_ps = false; // --trace-fog-ps (diagnosis): trace the frame after the first fogged pixel-shader draw
     bool vs_divide_fix = true; // press-file "cfg:vsdivide:0": refraction coordinates divided per vertex, as the game does
     bool vs_tex_w = true;      // press-file "cfg:progw:0": a vertex program's texture coordinates not divided by their w when the
