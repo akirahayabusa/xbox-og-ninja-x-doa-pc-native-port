@@ -3722,15 +3722,9 @@ void dump_packed_normal_geometry(const VertexShader *vs, uint32_t prim, uint32_t
     fclose(f);
 }
 
-void __stdcall D3DDevice_DrawIndexedVertices(uint32_t PrimitiveType, uint32_t VertexCount, const uint16_t *pIndexData)
+// An indexed draw, its vertices from the streams (up null) or, stream 0's, from the caller's (DrawIndexedVerticesUP).
+void draw_indexed(uint32_t PrimitiveType, uint32_t VertexCount, const uint16_t *pIndexData, const uint8_t *up, uint32_t up_stride)
 {
-    DTRACE("%u, %u, %p", PrimitiveType, VertexCount, pIndexData);
-    pb_flush();
-    perf::Scope perf_scope(perf::kDraw);
-    struct BaseVertex { // this draw's streams start at the base vertex (stream_data)
-        explicit BaseVertex(uint32_t v) { g_draw_base = v; }
-        ~BaseVertex() { g_draw_base = 0; }
-    } base_vertex(*(const uint32_t *)(g_dev + DEV_BASEVERTEX));
     DrawCtx ctx;
     if (!begin_draw(ctx, PrimitiveType) || !pIndexData || !VertexCount) return;
     if (ctx.path == Path::Prog) {
@@ -3739,8 +3733,8 @@ void __stdcall D3DDevice_DrawIndexedVertices(uint32_t PrimitiveType, uint32_t Ve
             if (pIndexData[i] < mn) mn = pIndexData[i];
             if (pIndexData[i] > mx) mx = pIndexData[i];
         }
-        uint32_t stride = convert_vertices(ctx.vs, mn, mx - mn + 1, nullptr, 0);
-        debug_draw("DrawIndexedVertices", ctx, PrimitiveType, VertexCount, g_conv.data(), stride / 4);
+        uint32_t stride = convert_vertices(ctx.vs, mn, mx - mn + 1, up, up_stride);
+        debug_draw(up ? "DrawIndexedVerticesUP" : "DrawIndexedVertices", ctx, PrimitiveType, VertexCount, g_conv.data(), stride / 4);
         if (debug_frame_active() && g_cfg.dump_vs_texmodes && g_st.pixel_shader &&
             render_state()[XRS_PSTEXTUREMODES] == g_cfg.dump_vs_texmodes && !g_cfg.screenshot_dir.empty()) {
             // diagnosis (cfg:dumpvs:MODES): the draw's vertex program inputs to replay it on the CPU: header, the 192
@@ -3771,13 +3765,14 @@ void __stdcall D3DDevice_DrawIndexedVertices(uint32_t PrimitiveType, uint32_t Ve
             mn = pIndexData[i] < mn ? pIndexData[i] : mn;
             mx = pIndexData[i] > mx ? pIndexData[i] : mx;
         }
-        uint32_t stride = convert_decl_vertices(ctx.vs, ctx.fvf, mn, mx - mn + 1, nullptr, 0);
-        debug_draw("DrawIndexedVertices(decl)", ctx, PrimitiveType, VertexCount, (const float *)g_declconv.data(), stride / 4);
+        uint32_t stride = convert_decl_vertices(ctx.vs, ctx.fvf, mn, mx - mn + 1, up, up_stride);
+        debug_draw(up ? "DrawIndexedVerticesUP(decl)" : "DrawIndexedVertices(decl)", ctx, PrimitiveType, VertexCount,
+                   (const float *)g_declconv.data(), stride / 4);
         draw_indexed_up(PrimitiveType, VertexCount, pIndexData, g_declconv.data() - (size_t)mn * stride, stride);
         return;
     }
-    const uint8_t *base = stream_data(0);
-    uint32_t stride = g_st.streams[0].stride;
+    const uint8_t *base = up ? up : stream_data(0);
+    uint32_t stride = up ? up_stride : g_st.streams[0].stride;
     if (!base || !stride) return;
     if (ctx.path == Path::Fvf && (ctx.fvf & D3DFVF_POSITION_MASK) == D3DFVF_XYZRHW) {
         uint32_t mn = 0xFFFF, mx = 0;
@@ -3790,9 +3785,22 @@ void __stdcall D3DDevice_DrawIndexedVertices(uint32_t PrimitiveType, uint32_t Ve
     if (debug_frame_active()) {
         uint32_t mn = 0xFFFF;
         for (uint32_t i = 0; i < VertexCount; i++) mn = pIndexData[i] < mn ? pIndexData[i] : mn;
-        debug_draw("DrawIndexedVertices(fvf)", ctx, PrimitiveType, VertexCount, (const float *)(base + (size_t)mn * stride), stride / 4);
+        debug_draw(up ? "DrawIndexedVerticesUP(fvf)" : "DrawIndexedVertices(fvf)", ctx, PrimitiveType, VertexCount,
+                   (const float *)(base + (size_t)mn * stride), stride / 4);
     }
     draw_indexed_up(PrimitiveType, VertexCount, pIndexData, base, stride);
+}
+
+void __stdcall D3DDevice_DrawIndexedVertices(uint32_t PrimitiveType, uint32_t VertexCount, const uint16_t *pIndexData)
+{
+    DTRACE("%u, %u, %p", PrimitiveType, VertexCount, pIndexData);
+    pb_flush();
+    perf::Scope perf_scope(perf::kDraw);
+    struct BaseVertex { // this draw's streams start at the base vertex (stream_data)
+        explicit BaseVertex(uint32_t v) { g_draw_base = v; }
+        ~BaseVertex() { g_draw_base = 0; }
+    } base_vertex(*(const uint32_t *)(g_dev + DEV_BASEVERTEX));
+    draw_indexed(PrimitiveType, VertexCount, pIndexData, nullptr, 0);
 }
 
 // ---- push-buffer draws (immediate mode / inline arrays) ----
