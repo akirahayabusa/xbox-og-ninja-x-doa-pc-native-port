@@ -302,6 +302,20 @@ def trivial_functions(xbe_path, rows):
     return out
 
 
+def check_native(x, a, rows, report):
+    """A function left to run as it is must have no other function of the table starting inside it: the loader hooks every
+    function start, and a start inside code that runs (a wrong split of the disassembler's, as Tenchu 3 Japan's six inside
+    D3DTexture_GetSurfaceLevel2) would write a jump into it. One that is no start of the table is never hooked, so it
+    runs as it is anyway (Dead or Alive 3 Japan's 0x211804, part of 0x2117EB in its disassembly): reported only."""
+    size = {int(r['address'], 16): int(r['size']) for r in rows}
+    if a not in size:
+        report.append('  %s: 0x%08x runs natively and is no function start of its table, so it is never hooked' % (x, a))
+        return
+    inside = [b for b in size if a < b < a + size[a]]
+    if inside:
+        raise SystemExit('%s: 0x%08x runs natively but %s start inside it' % (x, a, ' '.join('0x%08x' % b for b in inside)))
+
+
 def generate(xbes, work, src, out_rel, suffix, skip):
     """One group's tables into src/out_rel; suffix ends its lists' and selectors' names ('' for Ninja Gaiden's); skip:
     the replacements this group never gets (FOR_PLAIN_GAMES / NOT_FOR_PLAIN_GAMES)."""
@@ -437,12 +451,14 @@ def generate(xbes, work, src, out_rel, suffix, skip):
                     rows = [r for r in funcs[x] if r['section'] in sections_of(x)]
                     for a in NATIVE_FUNCS.get(x, []):
                         if a not in done and a not in layer_done[x]:
+                            check_native(x, a, rows, report)
                             done.add(a)
                             name_a = next((r['name'] for r in rows if int(r['address'], 16) == a), 'FUN_%08x' % a)
                             out.append('    {0x%08xu, "%s", nullptr, "", false}, // plain code: runs natively' % (a, name_a))
                     for r in trivial_functions(xbe_file(work, x), rows):
                         a = int(r['address'], 16)
                         if a not in done and a not in layer_done[x]:
+                            check_native(x, a, rows, report)
                             done.add(a)
                             out.append('    {0x%08xu, "%s", nullptr, "", false}, // only sets registers and returns: runs natively' % (a, r['name']))
                 f.write('static const HleEntry kAux%s%s[] = {\n%s\n    {0, nullptr, nullptr, "", false},\n};\n' % (name, x, '\n'.join(out)))
