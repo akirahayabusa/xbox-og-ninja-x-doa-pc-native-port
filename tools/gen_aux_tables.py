@@ -40,7 +40,7 @@ FOR_PLAIN_GAMES = {'XVoiceCreateMediaObjectEx', 'D3DDevice_Reset', 'D3DDevice_Be
             'D3DDevice_GetPixelShader', 'D3DDevice_GetTexture2', 'D3DDevice_GetPalette2', 'D3DDevice_GetMaterial', 'D3DDevice_CopyRects',
             'D3DDevice_PersistDisplay', 'D3DDevice_SwitchTexture', 'D3DDevice_GetVertexShaderConstant',
             'D3DDevice_MakeSpace', 'D3DDevice_Begin', 'D3DDevice_CreateIndexBuffer2', 'D3DDevice_CreatePalette2',
-            'XAudioDownloadEffectsImage', 'D3DDevice_SetBackBufferScale', 'IDirectSoundStream_PauseEx'}
+            'XAudioDownloadEffectsImage', 'D3DDevice_SetBackBufferScale', 'IDirectSoundStream_PauseEx', 'D3DDevice_DrawIndexedVerticesUP'}
 # The older XDKs' D3D8 (3925, 4134: Dead or Alive 3's) numbers states its own way, and only the library itself calls these
 # there (its CreateDevice, its state blocks). What it has instead is in its XDK's layer (xdk/, docs/35 step 3).
 NOT_OLD_XDK = {'D3DDevice_SetRenderStateNotInline', 'D3DDevice_SetTextureStageStateNotInline'}

@@ -8,6 +8,7 @@ static const HleEntry kAuxDrawDOA2[] = {
 };
 static const HleEntry kAuxDrawDOA1[] = {
     {0x00166270u, "D3DDevice_DrawVerticesUP", "D3DDevice_DrawVerticesUP", "s s s s", false},
+    {0x001663e0u, "D3DDevice_DrawIndexedVerticesUP", "D3DDevice_DrawIndexedVerticesUP", "s s s s s", false},
     {0x00166520u, "D3DDevice_DrawVertices", "D3DDevice_DrawVertices", "s s s", false},
     {0x001665c0u, "D3DDevice_DrawIndexedVertices", "D3DDevice_DrawIndexedVertices", "s s s", false},
     {0, nullptr, nullptr, "", false},
@@ -55,6 +56,7 @@ static const HleEntry kAuxDrawDOA2TU[] = {
 };
 static const HleEntry kAuxDrawDOA1TU[] = {
     {0x00166570u, "D3DDevice_DrawVerticesUP", "D3DDevice_DrawVerticesUP", "s s s s", false},
+    {0x001666e0u, "D3DDevice_DrawIndexedVerticesUP", "D3DDevice_DrawIndexedVerticesUP", "s s s s s", false},
     {0x00166820u, "D3DDevice_DrawVertices", "D3DDevice_DrawVertices", "s s s", false},
     {0x001668c0u, "D3DDevice_DrawIndexedVertices", "D3DDevice_DrawIndexedVertices", "s s s", false},
     {0, nullptr, nullptr, "", false},

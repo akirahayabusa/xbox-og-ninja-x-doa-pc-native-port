@@ -3803,6 +3803,18 @@ void __stdcall D3DDevice_DrawIndexedVertices(uint32_t PrimitiveType, uint32_t Ve
     draw_indexed(PrimitiveType, VertexCount, pIndexData, nullptr, 0);
 }
 
+// The library's (0x33ED10 in Tenchu 3 Japan, ret 0x14) copies each indexed vertex, pIndexData[i] * stride into the
+// caller's data, into the push buffer inline: no base vertex.
+void __stdcall D3DDevice_DrawIndexedVerticesUP(uint32_t PrimitiveType, uint32_t VertexCount, const uint16_t *pIndexData,
+                                               const void *pVertexStreamZeroData, uint32_t VertexStreamZeroStride)
+{
+    DTRACE("%u, %u, %p, %p, %u", PrimitiveType, VertexCount, pIndexData, pVertexStreamZeroData, VertexStreamZeroStride);
+    pb_flush();
+    perf::Scope perf_scope(perf::kDraw);
+    if (!pVertexStreamZeroData || !VertexStreamZeroStride) return;
+    draw_indexed(PrimitiveType, VertexCount, pIndexData, (const uint8_t *)pVertexStreamZeroData, VertexStreamZeroStride);
+}
+
 // ---- push-buffer draws (immediate mode / inline arrays) ----
 
 void draw_immediate(uint32_t prim, const float *verts, uint32_t count, uint32_t attr_mask)
@@ -3982,6 +3994,7 @@ bool save_surface_png(IDirect3DSurface9 *src, const wchar_t *path, bool alpha_as
 // The replacements this file has for the HLE tables (games/<game>/, by name: d3d/dispatch.h)
 static const HleImpl kImpls[] = {
     HLE_IMPL(D3DDevice_DrawVerticesUP),
+    HLE_IMPL(D3DDevice_DrawIndexedVerticesUP),
     HLE_IMPL(D3DDevice_DrawVertices),
     HLE_IMPL(D3DDevice_DrawIndexedVertices),
 };
