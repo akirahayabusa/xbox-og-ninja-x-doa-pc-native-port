@@ -1288,15 +1288,49 @@ HRESULT __stdcall IDirectSound_DownloadEffectsImage(Object *pThis, void *pvImage
     return S_OK;
 }
 
+// An effects image from a file, as the library reads it (Tenchu 3 JP 0x36E381: CreateFileA(GENERIC_READ, FILE_SHARE_READ,
+// OPEN_EXISTING), GetFileSize, a pool block, ReadFile, then DownloadEffectsImage and the block freed): the whole file, through
+// the kernel's own file calls (so its path goes where the game's do). 0 or an NTSTATUS.
+NTSTATUS read_effects_file(const char *name, std::vector<uint8_t> &out)
+{
+    XANSI_STRING str = {(uint16_t)strlen(name), (uint16_t)(strlen(name) + 1), const_cast<char *>(name)};
+    XOBJECT_ATTRIBUTES oa = {(HANDLE)(LONG_PTR)-3, &str, 0x40}; // ObDosDevicesDirectory, OBJ_CASE_INSENSITIVE (as XAPI)
+    XIO_STATUS_BLOCK io = {};
+    HANDLE h = nullptr;
+    NTSTATUS st = xk::NtCreateFile(&h, 0x80100080 /* GENERIC_READ | SYNCHRONIZE | FILE_READ_ATTRIBUTES */, &oa, &io, nullptr,
+                                   0, 1 /* FILE_SHARE_READ */, 1 /* FILE_OPEN */, 0x60 /* non-directory, synchronous */);
+    if (st < 0) return st;
+    struct { LARGE_INTEGER alloc, end; uint32_t links; uint8_t del, dir; } info = {};
+    st = xk::NtQueryInformationFile(h, &io, &info, sizeof info, 5 /* FileStandardInformation */);
+    if (st >= 0 && (info.end.HighPart || !info.end.LowPart)) st = (NTSTATUS)0xC0000095; // STATUS_INTEGER_OVERFLOW
+    if (st >= 0) {
+        out.resize(info.end.LowPart);
+        st = xk::NtReadFile(h, nullptr, nullptr, nullptr, &io, out.data(), (uint32_t)out.size(), nullptr);
+        if (st >= 0 && io.Information != out.size()) st = (NTSTATUS)0xC0000011; // STATUS_END_OF_FILE
+    }
+    xk::NtClose(h);
+    return st;
+}
+
 // XAudioDownloadEffectsImage (0x1AB55A in Doa1.xbe): the image from a section of the XBE (flag 1; Dead or Alive 1 Ultimate:
-// its "dspimage") or from a file, then DownloadEffectsImage
+// its "dspimage") or from a file (Tenchu 3: z:\ten3fx.bin, which it unpacks there first), then DownloadEffectsImage
 HRESULT __stdcall XAudioDownloadEffectsImage(const char *pszImageName, void *pImageLoc, uint32_t dwFlags, void **ppImageDesc)
 {
     STRACE("%s, %p, 0x%x, %p", pszImageName, pImageLoc, dwFlags, ppImageDesc);
-    const XbeSection *s = (dwFlags & 1) ? image_xbe()->section_named(pszImageName) : nullptr;
+    if (!(dwFlags & 1)) {
+        std::vector<uint8_t> img;
+        NTSTATUS st = read_effects_file(pszImageName, img);
+        if (st < 0) {
+            logf("[dsound] XAudioDownloadEffectsImage('%s', from a file): 0x%08x", pszImageName, (uint32_t)st);
+            return st == (NTSTATUS)0xC0000034 || st == (NTSTATUS)0xC000003A ? (HRESULT)0x80070002 // ERROR_FILE_NOT_FOUND
+                                                                              : (HRESULT)0x80004005;
+        }
+        logf("[dsound] XAudioDownloadEffectsImage('%s', from a file): %u bytes", pszImageName, (uint32_t)img.size());
+        return IDirectSound_DownloadEffectsImage(nullptr, img.data(), (uint32_t)img.size(), pImageLoc, ppImageDesc);
+    }
+    const XbeSection *s = image_xbe()->section_named(pszImageName);
     if (!s || xk::XeLoadSection((void *)(uintptr_t)s->header_va) < 0) {
-        logf("[dsound] XAudioDownloadEffectsImage('%s', flags 0x%x): %s", pszImageName, dwFlags,
-             (dwFlags & 1) ? "no such section" : "from a file: not done");
+        logf("[dsound] XAudioDownloadEffectsImage('%s', flags 0x%x): no such section", pszImageName, dwFlags);
         return (HRESULT)0x80070002; // ERROR_FILE_NOT_FOUND
     }
     HRESULT hr = IDirectSound_DownloadEffectsImage(nullptr, (void *)(uintptr_t)s->vaddr, s->vsize, pImageLoc, ppImageDesc);
