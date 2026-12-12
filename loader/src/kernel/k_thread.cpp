@@ -48,13 +48,16 @@ std::atomic<int> g_thread_counter;
 // interrupt, so the game's TLS (fs:[4], NtTib.StackBase) is a game thread's; Tenchu 3's stream callback reads and writes
 // it (SetLastError at 0x305A0B through ReadFile in its WMA player; run/t3_jp7: a read of 0xFFFFFF6C on 'dsound').
 // Laid out as XAPI's thread startup lays a game thread's out (0x305E0C in Tenchu 3 Japan): a pointer to the block's
-// own +4 first, the image's TLS data after it, then the zero fill; the size XAPI's threads get (0x94 there: 4 + 0x90).
+// own +4 first, the image's TLS data after it, then the zero fill; the size XAPI's threads get, which its start-up
+// works out once (0x3072A8 there): the data and the zero fill rounded up to 16, plus 4 (Tenchu 3 0x94, Ninja Gaiden
+// Black 0xB4, Dead or Alive 3 0x24, as their PsCreateSystemThreadEx calls show); _tls_index is that size / -4, so the
+// array (fs:[4], the block's end) must be exactly that far past the block's start.
 // --no-callback-tls: none, as before.
 uint32_t callback_tls_size()
 {
     const Xbe *x = image_xbe();
     if (!g_cfg.callback_tls || !x || !x->has_tls) return 0;
-    return 4 + (x->tls.data_end - x->tls.data_start) + x->tls.zero_fill;
+    return ((x->tls.data_end - x->tls.data_start + x->tls.zero_fill + 15) & ~15u) + 4;
 }
 
 void fill_callback_tls(XThread *t)
