@@ -105,6 +105,21 @@ static void hayabusa_ini_tests()
     File o = parse({"language = 4"});
     split_old_values(o);
     if (!o.sections.empty()) fail("only global keys", "sections made");
+
+    // what a game does not have (shared/known_games.inc): each kind of pattern, taking a setting away and not
+    auto applies_is = [](const char *what, const char *section, const char *key, const char *value, bool want) {
+        if (applies(section, key, value) != want) fail(what, std::string(section) + " " + key + " = " + value);
+    };
+    applies_is("a key: Ninja Gaiden has no voice", "black", "voice", "1", false);
+    applies_is("a key: Dead or Alive has voice", "doa2u", "voice", "1", true);
+    applies_is("a prefix: 2004 has no third pad", "ng04", "pad3_a", "B", false);
+    applies_is("a prefix is a prefix: pad1 is not pad1_", "black", "pad1", "1", true);
+    applies_is("a prefix: Dead or Alive has no Ninja Gaiden keys", "doa3", "kb_a", "J", false);
+    applies_is("a prefix: Ninja Gaiden has them", "black", "kb_a", "J", true);
+    applies_is("a value: Dead or Alive keeps 16:9", "doax", "aspect", "16:9", true);
+    applies_is("a value: Dead or Alive has no 21:9", "doax", "aspect", "21:9", false);
+    applies_is("a value: Ninja Gaiden has 21:9", "black", "aspect", "21:9", true);
+    applies_is("not a game's section: everything", "nobody", "voice", "1", true);
 }
 
 int main()

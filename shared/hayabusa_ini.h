@@ -4,7 +4,7 @@
 //   # the settings ...                 <- the head: the keys every game shares (the global groups the user chose)
 //   language = 1
 //   online_upnp = 1
-//   [black]                            <- each game's own: [black] [ng04] [doa1u] [doa2u] [doa3] [doax]
+//   [black]                            <- each game's own, one section a game (shared/known_games.inc)
 //   aspect = 16:9
 //
 // A game reads the head's global keys and its own section; never another game's. A file without sections (written
@@ -25,7 +25,7 @@ struct File {
     std::vector<std::pair<std::string, std::vector<std::string>>> sections; // [name] and its lines, in file order
 };
 
-// The games' sections, in file order: black, ng04, doa1u, doa2u, doa3, doax
+// The games' sections, in file order (shared/known_games.inc)
 const std::vector<const char *> &game_sections();
 // A key all games share (lives in the head)
 bool is_global(const std::string &key);

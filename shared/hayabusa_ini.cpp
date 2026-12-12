@@ -19,11 +19,31 @@ const char *const kGlobal[] = {
     "multicore",      "timer_vblank",                                               // the CPU cores, the fixed clock
 };
 
-const std::vector<const char *> kSections = {"black", "ng04", "doa1u", "doa2u", "doa3", "doax"};
+// Each game's section and the settings it does not have (known_games.inc)
+struct Game {
+    const char *section;
+    const char *lacks;
+};
+const Game kGames[] = {
+#define G(section, lacks) {section, lacks},
+#include "known_games.inc"
+#undef G
+};
 
-bool ninja_gaiden(const char *section) { return !strcmp(section, "black") || !strcmp(section, "ng04"); }
+const std::vector<const char *> kSections = [] {
+    std::vector<const char *> v;
+    for (const Game &g : kGames) v.push_back(g.section);
+    return v;
+}();
 
-bool starts(const std::string &s, const char *prefix) { return !s.compare(0, strlen(prefix), prefix); }
+// Whether one of known_games.inc's patterns ("key", "prefix*", "key!=value") takes this setting away
+bool lacks(const std::string &pattern, const std::string &key, const std::string &value)
+{
+    if (!pattern.empty() && pattern.back() == '*') return !key.compare(0, pattern.size() - 1, pattern, 0, pattern.size() - 1);
+    const size_t ne = pattern.find("!=");
+    if (ne != std::string::npos) return key == pattern.substr(0, ne) && value != pattern.substr(ne + 2);
+    return key == pattern;
+}
 
 std::string trim(const std::string &s)
 {
@@ -59,12 +79,18 @@ bool is_global(const std::string &key)
 
 bool applies(const char *section, const std::string &key, const std::string &value)
 {
-    if (ninja_gaiden(section)) // no second keyboard player, no four pads, no voice
-        return !(starts(key, "kp1_") || starts(key, "kp2_") || starts(key, "pad1_") || starts(key, "pad2_") ||
-                 starts(key, "pad3_") || starts(key, "pad4_") || key == "pad_ports" || key == "pad_swap" || key == "voice");
-    // Dead or Alive (DOA docs/07): 16:9 or 4:3 only, no screen flashes, Ninja Gaiden's own keys and pad remapping
-    if (key == "aspect") return value == "16:9";
-    return !(key == "move_flash" || starts(key, "kb_") || starts(key, "padmap_"));
+    for (const Game &g : kGames) {
+        if (strcmp(g.section, section)) continue;
+        const std::string list = g.lacks;
+        for (size_t at = 0; at < list.size();) {
+            size_t end = list.find(' ', at);
+            if (end == std::string::npos) end = list.size();
+            if (end > at && lacks(list.substr(at, end - at), key, value)) return false;
+            at = end + 1;
+        }
+        return true;
+    }
+    return true; // not a game's section: split_old_values gives only games' sections
 }
 
 std::string key_of(const std::string &line)
