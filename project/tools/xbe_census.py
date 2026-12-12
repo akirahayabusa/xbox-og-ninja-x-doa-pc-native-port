@@ -1,17 +1,18 @@
 #!/usr/bin/env python3
-"""x2.1 代码普查（capstone 线性扫描可执行段，只读）。回答阶段 2 的几个问题：
+"""XBE 代码普查（起初为 x2.1 写）（capstone 线性扫描可执行段，只读）。回答阶段 2 的几个问题：
 
   A. 库段调用普查：.text / HANZI（以及各库段之间）对 D3D、DSOUND、XPP、XONLINE、XNET、XGRPH、D3DX、PSFD00、DOLBY 的直接 call/jmp 目标，按目标汇总次数；
-  B. 内核导入普查：对 thunk 表 0x3E1420 的每个槽位的引用（call/jmp/mov [slot]），按调用者所在段汇总；
+  B. 内核导入普查：对 thunk 表（x2.1 是 0x3E1420）的每个槽位的引用（call/jmp/mov [slot]），按调用者所在段汇总；
   C. 特权 / 特殊指令：cli sti wbinvd invd in out rdtsc cpuid hlt int iretd lgdt lidt + mov cr/dr 的位置与所在函数；
   D. fs: 段访问（带位移）的位置与所在函数；
   E. 对 XBE 头区域（0x10000–头长）的引用（判断 PE 头副本可放的位置）；
   F. .text / HANZI 对库段数据地址（不是函数入口）的内存引用，按地址汇总（LTCG 内联写库全局的证据）。
 
-输入：game/x21/default.xbe、work/functions_x21.csv（函数边界 + 名字）。输出：work/census_x21.json + 终端摘要。
+输入：xbe、它的函数表 functions_<名>.csv（函数边界 + 名字）、xboxrecomp 反汇编的 functions.json；输出：census_<名>.json + 终端摘要。
+不给参数时是 x2.1 的（game/x21/default.xbe、work/functions_x21.csv → work/census_x21.json）。
 线性扫描会把代码里的数据误当指令；凡命中都带函数名，落在"无函数"处的要人工复核。
 
-用法：<venv>/python.exe -I tools/xbe_census.py
+用法：<venv>/python.exe -I tools/xbe_census.py [<xbe> <functions.csv> <输出 census.json> <反汇编 functions.json>]
 """
 import bisect
 import collections
@@ -19,17 +20,26 @@ import csv
 import json
 import os
 import struct
+import sys
 
 from capstone import Cs, CS_ARCH_X86, CS_MODE_32
 from capstone.x86 import X86_OP_MEM, X86_OP_IMM, X86_REG_FS, X86_REG_CR0, X86_REG_DR7
 
+# the repository (project/tools/ here; realpath: recomp2\tools is a link to this folder)
+REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.realpath(__file__))))
 ROOT = r"E:\games\emu\ninja gaiden black Hurricane recomp2"
-XBE = os.path.join(ROOT, r"game\x21\default.xbe")
-FUNCS = os.path.join(ROOT, r"work\functions_x21.csv")
-OUT = os.path.join(ROOT, r"work\census_x21.json")
-ROUTE_A_FUNCS = r"E:\games\emu\ninja gaiden black hurricane recomp\build\lift_x21\analysis\disasm\functions.json"
+if len(sys.argv) == 5:
+    XBE, FUNCS, OUT, ROUTE_A_FUNCS = sys.argv[1:]
+elif len(sys.argv) == 1:
+    XBE = os.path.join(ROOT, r"game\x21\default.xbe")
+    FUNCS = os.path.join(ROOT, r"work\functions_x21.csv")
+    OUT = os.path.join(ROOT, r"work\census_x21.json")
+    ROUTE_A_FUNCS = r"E:\games\emu\ninja gaiden black hurricane recomp\build\lift_x21\analysis\disasm\functions.json"
+else:
+    raise SystemExit(__doc__)
 
-LIB_SECTIONS = ['D3DX', 'DSOUND', 'XONLINE', 'XNET', 'PSFD00', 'XGRPH', 'D3D', 'XPP', 'DOLBY', 'XON_RD']
+LIB_SECTIONS = ['D3DX', 'DSOUND', 'XONLINE', 'XNET', 'PSFD00', 'PSFD_I', 'PSFD_B', 'PSFD_P', 'XGRPH', 'D3D', 'XPP', 'DOLBY', 'XON_RD',
+                'WMADEC', 'XMV']
 SPECIAL = {'cli', 'sti', 'wbinvd', 'invd', 'in', 'out', 'insb', 'insd', 'outsb', 'outsd', 'rdtsc', 'cpuid', 'hlt', 'int',
            'int3', 'iretd', 'lgdt', 'lidt', 'sgdt', 'sidt', 'rdmsr', 'wrmsr', 'invlpg', 'ltr', 'lldt', 'clts', 'ud2'}
 
@@ -63,7 +73,7 @@ def load_xbe():
 
 def main():
     d, base, hdr_size, secs, thunk, ordinals = load_xbe()
-    kexports = json.load(open(os.path.join(ROOT, r"ngb-recomp-native\tools\kernel_exports.json")))
+    kexports = json.load(open(os.path.join(REPO, "tools", "kernel_exports.json")))
     kname = {}
     if isinstance(kexports, dict):
         for k, v in kexports.items():
