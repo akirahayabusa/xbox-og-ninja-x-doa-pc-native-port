@@ -57,4 +57,5 @@
     HN(0x00219855, "IDirectSoundStream_SetMixBinVolumes", Voice_SetMixBinVolumes, "s s", true),
     H(0x0021985a, IDirectSoundStream_Pause, "s s", true),
     H(0x0021985f, IDirectSoundStream_FlushEx, "s s s s", true),
+    H(0x00000000, IDirectSoundStream_PauseEx, "s s s s", true), // not called by BLACK (Tenchu 3: audio/dsound.cpp)
     HN(0x0021a20f, "IDirectSoundStream_SetMixBins", Voice_SetMixBins, "s s", true),

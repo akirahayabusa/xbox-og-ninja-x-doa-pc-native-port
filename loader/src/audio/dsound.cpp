@@ -1668,6 +1668,19 @@ HRESULT __stdcall IDirectSoundStream_Pause(void *p, uint32_t dwPause)
     return S_OK;
 }
 
+// The library's (CMcpxStream 0x372675 in Tenchu 3 Japan, ret 0xC after its wrappers' this): with a timestamp of 0 it is
+// Pause (0x3725E7) at once; a later one is queued for that time, done here at once as StopEx does (logged).
+HRESULT __stdcall IDirectSoundStream_PauseEx(void *p, uint32_t tsLo, uint32_t tsHi, uint32_t dwPause)
+{
+    STRACE("%p, %u", p, dwPause);
+    if (tsLo || tsHi) {
+        static bool logged;
+        if (!logged) logf("[dsound] stream PauseEx at time 0x%08x%08x: paused at once", tsHi, tsLo);
+        logged = true;
+    }
+    return IDirectSoundStream_Pause(p, dwPause);
+}
+
 HRESULT __stdcall IDirectSoundStream_FlushEx(void *p, uint32_t tsLo, uint32_t tsHi, uint32_t flags)
 {
     STRACE("%p, 0x%x", p, flags);
@@ -1818,6 +1831,7 @@ static const xd3d::HleImpl kImpls[] = {
     HLE_IMPL(IDirectSoundBuffer_SetBufferData),
     HLE_IMPL(IDirectSoundStream_Pause),
     HLE_IMPL(IDirectSoundStream_FlushEx),
+    HLE_IMPL(IDirectSoundStream_PauseEx),
     HLE_IMPL(IDirectSoundBuffer_Lock),
     HLE_IMPL(IDirectSoundBuffer_Unlock),
     HLE_IMPL(IDirectSoundBuffer_Stop),
