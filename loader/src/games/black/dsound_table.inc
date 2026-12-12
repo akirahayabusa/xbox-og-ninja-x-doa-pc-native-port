@@ -59,4 +59,9 @@
     H(0x0021985f, IDirectSoundStream_FlushEx, "s s s s", true),
     H(0x00000000, IDirectSoundStream_PauseEx, "s s s s", true), // not called by BLACK (Tenchu 3: audio/dsound.cpp)
     H(0x00000000, IDirectSound_CreateSoundStream, "s s s s", true), // not called by BLACK (Tenchu 3: audio/dsound.cpp)
+    // a stream's 3D setters: the same CDirectSoundVoice code as a buffer's (Tenchu 3 JP 0x36E982 -> 0x36E7AC; not BLACK's)
+    HN(0x00000000, "IDirectSoundStream_SetMinDistance", IDirectSoundBuffer_SetMinDistance, "s s s", true),
+    HN(0x00000000, "IDirectSoundStream_SetMaxDistance", IDirectSoundBuffer_SetMaxDistance, "s s s", true),
+    HN(0x00000000, "IDirectSoundStream_SetRolloffFactor", IDirectSoundBuffer_SetRolloffFactor, "s s s", true),
+    HN(0x00000000, "IDirectSoundStream_SetPosition", IDirectSoundBuffer_SetPosition, "s s s s s", true),
     HN(0x0021a20f, "IDirectSoundStream_SetMixBins", Voice_SetMixBins, "s s", true),
