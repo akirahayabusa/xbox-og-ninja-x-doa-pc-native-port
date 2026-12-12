@@ -24,6 +24,7 @@
     H(0x00000000, D3DDevice_InsertCallback, "s s s", false),
     H(0x00000000, D3DDevice_InsertFence, "", true),
     H(0x00000000, D3DDevice_BlockOnFence, "s", false),
+    H(0x00000000, D3DDevice_SetBackBufferScale, "s s", false), // not called by BLACK (Tenchu 3: d3d/device.cpp)
     H(0x00000000, D3DDevice_KickPushBuffer, "", false),
     H(0x00000000, D3D_KickOffAndWaitForIdle, "", false),
     H(0x00000000, D3DDevice_SetTile, "s s", false),

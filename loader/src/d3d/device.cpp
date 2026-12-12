@@ -165,6 +165,14 @@ Surface *make_surface(uint32_t width, uint32_t height, uint32_t xfmt)
 // the front buffer's size, and the one host target serves with supersampling on and off.
 uint32_t g_ss_x = 1, g_ss_y = 1;
 bool g_game_fb; // the game's own frame buffers (game_frame_buffers)
+// The back buffer scale (D3DDevice_SetBackBufferScale; Tenchu 3, project/docs/40): the part of the back buffer the game
+// draws its frame into, from the top left, which Swap stretches over the screen (the library: Swap 0x340EB0 sees the
+// device's flag 0x4000 and blits through 0x3409F0, which reads the scale; Tenchu 3 Japan). 1, 1 after CreateDevice and
+// Reset (CDevice_InitializeFrameBuffers sets the scale fields to the multisample type's parts, 0x343B34-0x343B74).
+// Everything drawn into the back buffer follows it through the target scale (bind_render_target).
+float g_bb_scale_x = 1.0f, g_bb_scale_y = 1.0f;
+uint32_t g_ms_parts_x = 1, g_ms_parts_y = 1; // the multisample type's samples across and down (its device fields)
+bool bb_scaled() { return g_bb_scale_x != 1.0f || g_bb_scale_y != 1.0f; }
 
 void surface_size(const PixelContainer *s, uint32_t *w, uint32_t *h)
 {
@@ -631,7 +639,8 @@ const char kFxaaPS[] =
     "  return float4(range < max(0.0312, lMax * 0.125) ? cM : c, 1);\n" // no edge: leave the pixel alone
     "}\n";
 IDirect3DPixelShader9 *g_fxaa_ps;
-IDirect3DTexture9 *g_aa_tex[3]; // render-resolution intermediates: after the ramp, after the filter, seams filled
+IDirect3DTexture9 *g_aa_tex[4]; // render-resolution intermediates: after the ramp, after the filter, seams filled, the
+                                // back buffer's scaled part stretched over it (present_backbuffer)
 
 IDirect3DTexture9 *aa_target(int i, uint32_t w, uint32_t h)
 {
@@ -850,6 +859,21 @@ void present_backbuffer()
     IDirect3DSurface9 *s = nullptr;
     if (FAILED(bb.tex->GetSurfaceLevel(0, &s))) return;
     host3d::end_scene();
+    // A back buffer scale (D3DDevice_SetBackBufferScale): the frame is its top-left part, stretched over the whole
+    // frame first as the library's Swap does, then shown as any frame. Its depth does not match the stretched picture,
+    // so no seam fill then.
+    IDirect3DTexture9 *frame_tex = bb.tex;
+    if (bb_scaled()) {
+        if (IDirect3DTexture9 *t = aa_target(3, bb.w, bb.h)) {
+            IDirect3DSurface9 *st = nullptr;
+            t->GetSurfaceLevel(0, &st);
+            RECT part = {0, 0, std::max<LONG>(1, lroundf(bb.w * g_bb_scale_x)), std::max<LONG>(1, lroundf(bb.h * g_bb_scale_y))};
+            host3d::dev()->StretchRect(s, &part, st, nullptr, D3DTEXF_LINEAR);
+            s->Release();
+            s = st;
+            frame_tex = t;
+        }
+    }
     if (!g_gamma_ps) g_gamma_ps = compile_ps(kGammaPS, "gamma");
     IDirect3DTexture9 *ramp = ramp_texture();
     // The frame (Xbox size x render scale) is filtered into the window-sized part of the host back buffer,
@@ -875,10 +899,10 @@ void present_backbuffer()
         g_fxaa_ps = compile_ps(kFxaaPS, "fxaa", "ps_2_a");
         if (!g_fxaa_ps) g_cfg.aa = false;
     }
-    IDirect3DTexture9 *src = bb.tex; // the frame, with seams filled when that is on
+    IDirect3DTexture9 *src = frame_tex; // the frame, with seams filled when that is on
     // Seam fill on the frame, where a seam (one frame pixel wide) can still show: below 3 frame pixels per picture
     // pixel. From there the resolve averages it with the pixels around it (a third at most).
-    if (g_cfg.seam_fill && g_main_z && !g_msaa && (legacy || foot < 3.0f)) { // (MSAA: the depth it reads is not drawn)
+    if (g_cfg.seam_fill && g_main_z && !g_msaa && !bb_scaled() && (legacy || foot < 3.0f)) { // (MSAA: the depth it reads is not drawn)
         if (!g_seam_ps && !g_seam_tried) {
             g_seam_tried = true;
             g_seam_ps = compile_ps(kSeamPS, "seamfill", "ps_2_a");
@@ -1145,9 +1169,12 @@ void bind_render_target(Surface *rt, Surface *z)
     g_cur_xh = h.xh;
     g_cur_key = mem_key(rt->Data, rw, rh);
     d->SetDepthStencilSurface(zs);
-    if (g_cur_sx != h.sx || g_cur_sy != h.sy) { // a target of another scale: the scissor follows (SetRenderTarget
-        g_cur_sx = h.sx;                         // re-applies the viewport itself)
-        g_cur_sy = h.sy;
+    // the back buffer's part the game draws into (g_bb_scale_x): its Xbox pixels are that much smaller on the host
+    const bool bb = rt == g_backbuffer || (g_backbuffer && rt->Data == g_backbuffer->Data);
+    const float tsx = bb ? h.sx * g_bb_scale_x : h.sx, tsy = bb ? h.sy * g_bb_scale_y : h.sy;
+    if (g_cur_sx != tsx || g_cur_sy != tsy) { // a target of another scale: the scissor follows (SetRenderTarget
+        g_cur_sx = tsx;                       // re-applies the viewport itself)
+        g_cur_sy = tsy;
         if (g_scissor_on) {
             RECT r = host_rect(g_scissor.x1, g_scissor.y1, g_scissor.x2, g_scissor.y2);
             d->SetScissorRect(&r);
@@ -1706,8 +1733,34 @@ void set_multisample(const PresentParameters *pp)
     const bool super = (ms & 0x2000) != 0; // 0x1000: multisampling, which needs nothing here
     g_ss_x = super ? std::max(1u, (ms >> 4) & 0xF) : 1;
     g_ss_y = super ? std::max(1u, ms & 0xF) : 1;
+    g_ms_parts_x = (ms >> 4) & 0xF;
+    g_ms_parts_y = ms & 0xF;
+    g_bb_scale_x = g_bb_scale_y = 1.0f;
     dev_field<float>(0x096C) = (float)((ms >> 4) & 0xF); // back buffer scale x (GetBackBufferScale)
     dev_field<float>(0x0970) = (float)(ms & 0xF);        // back buffer scale y
+}
+
+// The back buffer scale (g_bb_scale_x): as the library's (0x340FA0 in Tenchu 3 Japan, ret 8), which keeps the scale
+// times the multisample type's parts in the device (+0x96C, +0x970: what GetBackBufferScale reads) and sets the
+// viewport and clip for the back buffer again (D3D_CommonSetMultiSampleModeAndScale). Here the target scale of the back
+// buffer follows it (bind_render_target), so the viewport, scissor, clears and pre-transformed vertices do.
+void fit_viewport();
+void __stdcall D3DDevice_SetScissors(uint32_t Count, BOOL Exclusive, const D3DRECT *pRects);
+void __stdcall D3DDevice_SetBackBufferScale(float x, float y)
+{
+    DTRACE("%g, %g", x, y);
+    pb_flush();
+    if (x != g_bb_scale_x || y != g_bb_scale_y) logf("[d3d] back buffer scale %g x %g", x, y);
+    g_bb_scale_x = x;
+    g_bb_scale_y = y;
+    dev_field<float>(0x096C) = x * (float)g_ms_parts_x;
+    dev_field<float>(0x0970) = y * (float)g_ms_parts_y;
+    Surface *rt = g_st.render_target ? g_st.render_target : g_backbuffer;
+    if (rt == g_backbuffer) bind_render_target(rt, g_st.depth_stencil);
+    // its D3D_CommonSetMultiSampleModeAndScale ends in SetViewport(NULL) (0x33CA63-0x33CA68): the viewport kept and set
+    // again at the new scale, the scissor off (0x33DC83-0x33DC89)
+    fit_viewport();
+    D3DDevice_SetScissors(0, FALSE, nullptr);
 }
 
 HRESULT __stdcall Direct3D_CreateDevice(uint32_t Adapter, uint32_t DeviceType, uint32_t hFocusWindow, uint32_t BehaviorFlags,
@@ -4055,6 +4108,7 @@ static const HleImpl kImpls[] = {
     HLE_IMPL(D3DDevice_GetTransform),
     HLE_IMPL(D3DDevice_AddRef),
     HLE_IMPL(D3DDevice_SetViewport),
+    HLE_IMPL(D3DDevice_SetBackBufferScale),
     HLE_IMPL(D3DDevice_GetViewportOffsetAndScale),
     HLE_IMPL(D3DDevice_SetScreenSpaceOffset),
     HLE_IMPL(D3D_WriteViewportTransform),
