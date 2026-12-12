@@ -56,6 +56,7 @@ Patches patches_for(const BuildProfile *p)
         break;
     case Game::Black:
     case Game::XboxDashboard:
+    case Game::Tenchu3: // none of its own yet (project/docs/40: each is added when a run shows it is needed)
         break;
     }
     return r;

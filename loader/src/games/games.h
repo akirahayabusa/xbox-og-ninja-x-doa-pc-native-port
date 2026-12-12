@@ -80,9 +80,11 @@ struct StubPrograms {
 // Each game's, as games/games.cpp lists them: its programs and its HLE tables (d3d/dispatch.h, docs/35 §5b)
 StubPrograms ninja_gaiden_programs(); // games/ninja_gaiden/programs.cpp
 StubPrograms doa_programs();          // games/doa/programs.cpp
+StubPrograms tenchu_programs();       // games/tenchu/programs.cpp
 void register_black_hle();            // games/black/hle_tables.cpp
 void register_ninja_gaiden_hle();     // games/ninja_gaiden/aux_tables.cpp: x2.1's (games/ngb/) and the generated ones
 void register_doa_hle();              // games/doa/doa_tables.cpp
+void register_tenchu_hle();           // games/tenchu/tenchu_tables.cpp
 
 // Every game's HLE tables registered, once (games/games.cpp; called by install_d3d_hooks)
 void register_game_hle();

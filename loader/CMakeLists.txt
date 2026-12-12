@@ -40,6 +40,8 @@ set(NGB_GAME_TABLE_SOURCES
   src/games/ninja_gaiden/programs.cpp
   src/games/doa/doa_tables.cpp
   src/games/doa/programs.cpp
+  src/games/tenchu/tenchu_tables.cpp
+  src/games/tenchu/programs.cpp
   src/games/games.cpp
   src/games/kept_stops.cpp
 )
@@ -242,6 +244,10 @@ ngb_game_program(doa2 5 "Dead or Alive 2 Ultimate" "Dead or Alive 2 Ultimate" "$
 ngb_game_program(doa3 6 "Dead or Alive 3" "Dead or Alive 3" "${DOA_ICON}")
 ngb_game_program(doax 7 "Dead or Alive Xtreme Beach Volleyball" "Dead or Alive Xtreme Beach Volleyball" "${DOA_ICON}")
 add_custom_target(doa DEPENDS doa1 doa2 doa3 doax)
+# Tenchu 3 (games/tenchu/): its image ends at 0x01BE6000 (.data's virtual size 0x17A4D1C, project/docs/40), past the
+# default reserve's 0x01090000. RESERVE 0x1C00000 ends it at 0x01C10000: 168 KB past the image's end in all four
+# builds, more than tools/check_xdk.py's 64 KB margin. No icon yet (the user sees it first: project/docs/40).
+ngb_game_program(tenchu3 8 "Tenchu Return from Darkness" "Tenchu: Return from Darkness" "" RESERVE 0x1C00000)
 
 # The launcher (project/docs/08): installs and starts the game, display / graphics card / controls / saves.
 add_executable(launcher WIN32 ../launcher/src/main.cpp ../launcher/src/ui.cpp ../launcher/src/prefs.cpp ../launcher/src/game.cpp

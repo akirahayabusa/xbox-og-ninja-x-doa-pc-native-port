@@ -15,7 +15,8 @@ Output holds addresses, sizes, names and conventions only, no game code.
 The programs come in groups, each written to its own folder with its own names (docs/35 §2.4 (5)), one row a game in
 GROUPS: Ninja Gaiden's to loader/src/games/ninja_gaiden/auxtab/ as above; Dead or Alive's to loader/src/games/doa/
 (selectors and lists with a _doa ending), from the DOA port project's work dir, given as a third argument (without it
-only Ninja Gaiden's are written).
+Dead or Alive's are not written); Tenchu 3's to loader/src/games/tenchu/ (_tenchu), from this project's work dir as
+Ninja Gaiden's.
 
 Usage: python -I tools/gen_aux_tables.py <port project work dir> loader/src [<DOA port project work dir>]
 """
@@ -300,6 +301,41 @@ GROUPS = [
         # doa1.xbe's: XPP's stores of eax into its globals at start-up (called through a pointer) are a function of
         # their own in its function table, part of the one before in the disc's
         native_more={'DOA1TU': [0x00224477]}),
+    # Tenchu: Return from Darkness / Tenchu 3 Kaiki no Shou (K2 / From Software, 2004; project/docs/38). XDK 5849 qfe 1,
+    # plain D3D8 / DSOUND as Dead or Alive Ultimate's. Its inputs are in this project's work dir (functions_<name>.csv,
+    # symbols_<name>.json), the XBEs where project/tools/xiso_take.py put them. T3EU: the European disc's default.xbe,
+    # which asks for the language and starts UK.xbe or France.xbe.
+    Group(
+        'Tenchu', os.path.join('games', 'tenchu'), '_tenchu', 'port', NOT_FOR_PLAIN_GAMES,
+        programs=['T3JP', 'T3US', 'T3UK', 'T3FR', 'T3EU'],
+        paths={'T3JP': os.path.join('tenchu3', 'jp', 'default.xbe'), 'T3US': os.path.join('tenchu3', 'us', 'default.xbe'),
+               'T3UK': os.path.join('tenchu3', 'eu', 'UK.xbe'), 'T3FR': os.path.join('tenchu3', 'eu', 'France.xbe'),
+               'T3EU': os.path.join('tenchu3', 'eu', 'default.xbe')},
+        # the voice library's entry, the one function of DOA2's shape (7 arguments, ret 0x1C)
+        named={'T3JP': {0x00400EF2: ('XAPILIB', 'XVoiceCreateMediaObjectEx', 7)}},
+        # DOA2's of the same library that it links, matched by name with the same instructions (addresses masked) or,
+        # unnamed, as the one function of that shape: GetType, GetVisibilityTestResult, SetIndices, GetLevelCount,
+        # FreeContiguousMemory (0x342240) and XPP's device type state read (0x3F9586). The rest of DOA2's it does not link
+        # (no function of their shape). 0x33CF10 (mov eax, [esp+4]; mov dword [eax], 1; ret 4: writes 1 through its one
+        # argument), the first stop of its first run (D3DX calls it from 0x34F157 after a texture check, project/docs/40);
+        # the same 13 bytes run natively in Doa1.xbe (0x162A90, D3DDevice_GetDirect3D there), Dead or Alive Ultimate's
+        # update.xbe (0x3DEC0) and Ninja Gaiden 2004's (0x3E270). D3DDevice_GetDeviceCaps 0x33CF20 (its second stop):
+        # copies 0x35 dwords from 0x4FC980, a table of .data initialised in the file that no code writes (the only
+        # reference to it is this function's; four byte matches in DOLBY are the DSP's image, never run as x86), the same
+        # 0xD4 bytes as Doa1.xbe's table, whose GetDeviceCaps (0x162AA0, the same instructions) runs natively.
+        # XAudioCreatePcmFormat 0x36FE20 (its fourth stop, called by the WMA player at 0x30037F through the jmp at 0x36D3D6):
+        # a WAVEFORMATEX from its four arguments into the caller's, no global, no call, ret 0x10; and that jmp.
+        # D3DDevice_SetVertexShaderConstantNotInline 0x33F9B0 (its sixth stop, from 0x4B37F): copies the constants into the
+        # library's own copy at 0x34B5E0 (unless bit 0x10 of 0x34C6A8), then calls NotInlineFast 0x33F8D0 (HLE) with the
+        # same registers: ecx the register, edx the data, the count pushed; ret 4.
+        native={'T3JP': [0x00341370, 0x0033D160, 0x0033E290, 0x0033FFF0, 0x00342240, 0x003F9586, 0x0033CF10,
+                         0x0033CF20, 0x0036FE20, 0x0036D3D6, 0x0033F9B0]},
+        # the American, English and French programs: the Japanese one's libraries 0x380 / 0x540 / 0x5C0 further back, every
+        # function at that shift with the same instructions (project/tools/lib_pairs.py, project/docs/38); their data at
+        # shifts of their own, from their own symbols
+        same_libraries={'T3US': ('T3JP', -0x380), 'T3UK': ('T3JP', -0x540), 'T3FR': ('T3JP', -0x5C0)},
+        # their disassemblies' wrong splits differ (project/docs/39)
+        agreed=[('T3JP', 'T3US', 'T3UK', 'T3FR')]),
 ]
 
 

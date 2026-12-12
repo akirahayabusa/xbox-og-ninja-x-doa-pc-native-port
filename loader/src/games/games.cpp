@@ -19,6 +19,7 @@ const GameModule kModules[] = {
     {"BLACK", nullptr, register_black_hle},
     {"Ninja Gaiden", ninja_gaiden_programs, register_ninja_gaiden_hle},
     {"Dead or Alive", doa_programs, register_doa_hle},
+    {"Tenchu", tenchu_programs, register_tenchu_hle},
 };
 
 template <class F> const StubProgram *find_program(F match)

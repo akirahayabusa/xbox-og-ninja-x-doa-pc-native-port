@@ -61,6 +61,7 @@ enum class Game : uint8_t {
     DeadOrAlive2,     // Dead or Alive Ultimate's DOA2
     DeadOrAlive3,     // Dead or Alive 3
     DeadOrAliveXtreme, // Dead or Alive Xtreme Beach Volleyball
+    Tenchu3,          // Tenchu: Return from Darkness / Tenchu 3 Kaiki no Shou (K2 / From Software; games/tenchu/)
 };
 // Which of its game's programs a build is: the game itself or a program it launches
 enum class Program : uint8_t {
@@ -70,7 +71,8 @@ enum class Program : uint8_t {
     Downloader, // Ninja Gaiden 2004's Xbox Live content downloader
     Updater,    // Ninja Gaiden 2004's Xbox Live title updater
     Dashboard,  // the Xbox Live dashboard
-    Boot,       // a disc's default.xbe that only starts one of its games (Dead or Alive Ultimate: DOA1 / DOA2)
+    Boot,       // a disc's default.xbe that only starts one of its games (Dead or Alive Ultimate: DOA1 / DOA2; Tenchu's
+                // European disc: UK / France)
 };
 
 struct BuildProfile {
@@ -439,6 +441,7 @@ inline const BuildProfile kProfileXod = {
 
 // Each game's builds kept with its own code (docs/35 §2.4)
 #include "games/doa/profiles.h"
+#include "games/tenchu/profiles.h"
 
 // Every program the port knows, by SHA-256, and the profile that runs it: shared/known_xbes.inc, the list the launcher
 // reads too (builds that differ only outside the code, as Redump's signed files, share a profile there)
