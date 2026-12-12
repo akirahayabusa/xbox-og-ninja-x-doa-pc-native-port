@@ -1125,6 +1125,14 @@ HRESULT __stdcall DirectSoundCreateStream(StreamDesc *pdssd, Stream **ppStream)
     return S_OK;
 }
 
+// IDirectSound_CreateSoundStream (Tenchu 3 JP 0x36F96F, ret 0x10): CDirectSound_CreateSoundStream on the interface's object.
+// DirectSoundCreateStream (JP 0x36FC67) is that call on the one DirectSound object (FUN_36FBB3) with pUnkOuter 0, so the
+// stream is the one it makes.
+HRESULT __stdcall IDirectSound_CreateSoundStream(Object *pThis, StreamDesc *pdssd, Stream **ppStream, void *pUnk)
+{
+    return DirectSoundCreateStream(pdssd, ppStream);
+}
+
 HRESULT __stdcall IDirectSound_CreateSoundBuffer(Object *pThis, BufferDesc *pdsbd, Buffer **ppBuffer, void *pUnk)
 {
     auto *b = new Buffer();
@@ -1817,6 +1825,7 @@ static const xd3d::HleImpl kImpls[] = {
     HLE_IMPL(DirectSoundCreate),
     HLE_IMPL(DirectSoundCreateStream),
     HLE_IMPL(IDirectSound_CreateSoundBuffer),
+    HLE_IMPL(IDirectSound_CreateSoundStream),
     HLE_IMPL(IDirectSound_Release),
     HLE_IMPL(DirectSoundUseLightHRTF),
     HLE_IMPL(DirectSoundDoWork),
