@@ -47,7 +47,6 @@ add_library(hayabusa SHARED
   src/games/black/fov.cpp
   src/games/doa/doa.cpp
   src/games/doa/doa_tables.cpp
-  src/games/hle_tables.cpp
   src/games/ngb/ngb_aspect.cpp
   src/games/ngb/ngb_music51.cpp
   src/games/ngb/ngb_exitmenu.cpp
@@ -113,7 +112,7 @@ add_library(hayabusa SHARED
   src/games/ninja_gaiden/aux_tables.cpp
   src/games/ninja_gaiden/programs.cpp
   src/games/doa/programs.cpp
-  src/games/programs.cpp
+  src/games/games.cpp
   src/d3d/dispatch.cpp
   src/d3d/hooks_dump.cpp
   src/xdk/oldxdk.cpp

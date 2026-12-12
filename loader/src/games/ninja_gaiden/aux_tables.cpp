@@ -26,9 +26,17 @@ const AuxLayout kAuxLayouts[] = {
 
 } // namespace xd3d
 
-void register_ninja_gaiden_aux_hle()
+namespace xd3d {
+void hle_impls_ngb(); // games/ngb/d3d_ngb.cpp: the XDK 5849 LTCG replacements its tables and the generated ones use
+}
+void register_ngb_hle(); // games/ngb/hle_tables.cpp: x2.1's own tables
+
+// Ninja Gaiden's (games.h): x2.1's LTCG replacements, x2.1's tables, the generated ones (bundled programs, 2004, the dashboard)
+void register_ninja_gaiden_hle()
 {
     using namespace xd3d;
+    hle_impls_ngb();
+    register_ngb_hle();
     hle_register_generated(hle_span(kAuxFuncs), hle_span(kAuxLayouts),
                            {hle_device_table_aux, hle_resource_table_aux, hle_draw_table_aux, hle_dsound_table_aux, hle_input_table_aux,
                             hle_ngb_extra_table_aux});

@@ -66,7 +66,7 @@ struct StubProgram {
     // nullptr: the saves' own (Ninja Gaiden's)
     const wchar_t *cache = nullptr;
 };
-const StubProgram *stub_program(int id); // nullptr: no such program (games/programs.cpp: every game's)
+const StubProgram *stub_program(int id); // nullptr: no such program (games/games.cpp: every game's)
 const StubProgram *stub_program_for_title(uint32_t title_id);
 // The program for another game of the same disc (Dead or Alive Ultimate: a game over in 1 starts 2): the one with self's
 // launcher.ini key whose xbe is this file name (case ignored). nullptr: none, or self has no xbe (Ninja Gaiden's)
@@ -75,15 +75,15 @@ struct StubPrograms {
     const StubProgram *data;
     size_t count;
 };
+// Each game's, as games/games.cpp lists them: its programs and its HLE tables (d3d/dispatch.h, docs/35 §5b)
 StubPrograms ninja_gaiden_programs(); // games/ninja_gaiden/programs.cpp
 StubPrograms doa_programs();          // games/doa/programs.cpp
-
-// The HLE tables (d3d/dispatch.h, docs/35 §5b): every game's groups registered, once (games/hle_tables.cpp)
-void register_game_hle();
 void register_black_hle();            // games/black/hle_tables.cpp
-void register_ngb_hle();              // games/ngb/hle_tables.cpp
-void register_ninja_gaiden_aux_hle(); // games/ninja_gaiden/aux_tables.cpp
+void register_ninja_gaiden_hle();     // games/ninja_gaiden/aux_tables.cpp: x2.1's (games/ngb/) and the generated ones
 void register_doa_hle();              // games/doa/doa_tables.cpp
+
+// Every game's HLE tables registered, once (games/games.cpp; called by install_d3d_hooks)
+void register_game_hle();
 
 void install_black();
 

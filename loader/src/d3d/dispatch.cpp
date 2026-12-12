@@ -39,6 +39,9 @@ std::vector<xd3d::HleImpl> &impls()
     static std::vector<xd3d::HleImpl> v;
     return v;
 }
+// A name registered twice (two tables, or two replacements): which one an entry got would hang on the order the games and
+// the core files register in, so the start stops (install_d3d_hooks), as for a name nobody registered
+bool g_hle_registered_twice;
 
 std::vector<LibFunc> g_funcs; // the build's D3D + DSOUND + XPP tables, sorted by address
 std::vector<bool> g_int3_hook;
@@ -280,6 +283,10 @@ bool install_d3d_hooks(const BuildProfile &profile)
     static const bool s_registered = (hle_impls_device(), hle_impls_resources(), hle_impls_draw(), hle_impls_dsound(),
                                       hle_impls_input(), register_game_hle(), true);
     (void)s_registered;
+    if (g_hle_registered_twice) {
+        logf("hooks: %s: a name of the HLE tables or replacements is registered twice (above): not started", profile.name);
+        return false;
+    }
     const HleGroup *group = nullptr;
     if (profile.tables)
         for (const HleGroup &g : groups())
@@ -292,6 +299,10 @@ bool install_d3d_hooks(const BuildProfile &profile)
     // A program of another XDK's D3D8: its layer (xdk/xdk.h), its replacements registered under its prefix before the
     // tables' are looked up below
     xdk_install(image_xbe());
+    if (g_hle_registered_twice) {
+        logf("hooks: %s: its XDK layer registers a replacement's name twice (above): not started", profile.name);
+        return false;
+    }
     // Addresses a build does not fix (the bundled programs keep these in their device object): the loader's own memory.
     static float s_vs_constants[192][4];
     static uint32_t s_push_segment;
@@ -453,7 +464,10 @@ bool install_d3d_hooks(const BuildProfile &profile)
 void hle_register(HleGroup group)
 {
     for (const HleGroup &g : groups())
-        if (!strcmp(g.name, group.name)) logf("hooks: HLE tables named %s registered twice: the first kept", group.name);
+        if (!strcmp(g.name, group.name)) {
+            logf("hooks: HLE tables named %s registered twice: a name is one program's tables (games/games.cpp)", group.name);
+            g_hle_registered_twice = true;
+        }
     groups().push_back(std::move(group));
 }
 
@@ -461,8 +475,10 @@ void hle_register_impls(const HleImpl *list, size_t count)
 {
     for (size_t i = 0; i < count; i++) {
         for (const HleImpl &m : impls())
-            if (!strcmp(m.name, list[i].name) && m.fn != list[i].fn)
-                logf("hooks: two replacements named %s: the first kept", list[i].name);
+            if (!strcmp(m.name, list[i].name) && m.fn != list[i].fn) {
+                logf("hooks: two replacements named %s (%p, %p): a name is one function's", list[i].name, m.fn, list[i].fn);
+                g_hle_registered_twice = true;
+            }
         impls().push_back(list[i]);
     }
 }
