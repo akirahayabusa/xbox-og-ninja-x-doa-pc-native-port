@@ -16,7 +16,7 @@
     H(0x00000000, D3DDevice_SetVerticalBlankCallback, "s", false), // not called by BLACK (bundled programs)
     H(0x00000000, D3DDevice_SetSwapCallback, "s", false),         // not called by BLACK (bundled programs)
     H(0x00000000, D3DDevice_GetBackBuffer2, "s", true),          // not called by BLACK (bundled programs)
-    // Dead or Alive Ultimate only (DOA_ONLY in tools/gen_aux_tables.py)
+    // the games on the plain D3D8 only (FOR_PLAIN_GAMES in tools/gen_aux_tables.py)
     H(0x00000000, D3DDevice_Reset, "s", true),
     H(0x00000000, D3DDevice_MakeSpace, "", true),
     H(0x00000000, D3DDevice_Begin, "s", false),

@@ -4,7 +4,7 @@
     H(0x0026c6d0, D3DDevice_CreateTexture2, "s s s s s s s", true),
     H(0x00269b30, D3D_CreateSurface2, "s s s s", true),
     H(0x0026c1e0, D3DDevice_CreateVertexBuffer2, "s", true),
-    H(0x00000000, D3DDevice_CreateIndexBuffer2, "s", true), // Dead or Alive 1 Ultimate, with the next (DOA_ONLY)
+    H(0x00000000, D3DDevice_CreateIndexBuffer2, "s", true), // Dead or Alive 1 Ultimate, with the next (FOR_PLAIN_GAMES)
     H(0x00000000, D3DDevice_CreatePalette2, "s", true),
     H(0x0026c230, D3DVertexBuffer_Lock2, "s s", true),
     H(0x0026c2c0, D3DPalette_Lock2, "s s", true),

@@ -17,7 +17,7 @@ import re
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # run with -I: the tools folder is not on the path
-from gen_aux_tables import DOA_ONLY  # the catalog's rows for Dead or Alive's programs only: never x2.1's
+from gen_aux_tables import FOR_PLAIN_GAMES  # the catalog's rows for the games on the plain D3D8 only: never x2.1's
 
 FILES = {'games/black/device_table.inc': 'device', 'games/black/draw_table.inc': 'draw',
          'games/black/resources_table.inc': 'resources', 'games/black/dsound_table.inc games/ngb/dsound_rows.inc': 'dsound'}
@@ -61,7 +61,7 @@ def main():
                 continue
             kind, addr, api, impl, params, ret = m.groups()
             api = api or impl
-            if api in DOA_ONLY:
+            if api in FOR_PLAIN_GAMES:
                 continue
             s = by_base.get(base_name(api))
             if not s:

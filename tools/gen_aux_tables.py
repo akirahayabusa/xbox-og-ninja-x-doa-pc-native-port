@@ -64,8 +64,10 @@ DOA = {'DOA2': 'DOA2', 'DOA1': 'Doa1', 'DOA3': 'DOA3', 'DOA3EU': 'DOA3EU', 'DOA3
 DOA_XBES = list(DOA)
 # XbSymbolDatabase's parameters are wrong here: the code (0x349500 in DOA2.xbe) takes one and ends in ret 4
 FIXED_PARAMS = {'D3DDevice_GetPixelShader'}
-# implementations written for them: the other programs never call these, or run the library's own (NATIVE_FUNCS)
-DOA_ONLY = {'XVoiceCreateMediaObjectEx', 'D3DDevice_Reset', 'D3DDevice_BeginVisibilityTest', 'D3DDevice_InsertCallback', 'D3DDevice_InsertFence',
+# The games on the plain D3D8 (Dead or Alive's, written for them first) and the programs bundled with Ninja Gaiden differ
+# in a few replacements, so each group of programs leaves some out (generate's `skip`):
+# - implementations written for the games: Ninja Gaiden's programs never call these, or run the library's own (NATIVE_FUNCS)
+FOR_PLAIN_GAMES = {'XVoiceCreateMediaObjectEx', 'D3DDevice_Reset', 'D3DDevice_BeginVisibilityTest', 'D3DDevice_InsertCallback', 'D3DDevice_InsertFence',
             'D3DDevice_BlockOnFence', 'D3DDevice_KickPushBuffer', 'D3D_KickOffAndWaitForIdle', 'D3DDevice_SetTile',
             'D3DDevice_SetFlickerFilter', 'D3DDevice_SetSoftDisplayFilter', 'D3DDevice_GetVertexShader',
             'D3DDevice_GetPixelShader', 'D3DDevice_GetTexture2', 'D3DDevice_GetPalette2', 'D3DDevice_GetMaterial', 'D3DDevice_CopyRects',
@@ -89,7 +91,8 @@ NAMED = {'DOA3': {0x001B4B60: ('D3D8', 'D3DVolumeTexture_GetLevelDesc', 3)},
 # CreateDevice, its state blocks). What it has instead is in its XDK's layer (xdk/, docs/35 step 3).
 NOT_DOA3 = {'D3DDevice_SetRenderStateNotInline', 'D3DDevice_SetTextureStageStateNotInline'}
 OLD_XDK = {'DOA3', 'DOA3EU', 'DOA3JP', 'DOA3AS'}  # US: D3D8 3925; the European, Japanese and Asian discs': 4134
-NOT_DOA = {'PersistDisplay'}  # they have their own (D3DDevice_PersistDisplay)
+# - the games have their own (D3DDevice_PersistDisplay)
+NOT_FOR_PLAIN_GAMES = {'PersistDisplay'}
 
 
 def xbe_file(work, x):
@@ -299,8 +302,9 @@ def trivial_functions(xbe_path, rows):
     return out
 
 
-def generate(xbes, work, src, out_rel, suffix):
-    """One group's tables into src/out_rel; suffix ends its lists' and selectors' names ('' for Ninja Gaiden's)."""
+def generate(xbes, work, src, out_rel, suffix, skip):
+    """One group's tables into src/out_rel; suffix ends its lists' and selectors' names ('' for Ninja Gaiden's); skip:
+    the replacements this group never gets (FOR_PLAIN_GAMES / NOT_FOR_PLAIN_GAMES)."""
     out_dir = os.path.join(src, out_rel)
     os.makedirs(out_dir, exist_ok=True)
     funcs, syms = {}, {}
@@ -411,7 +415,7 @@ def generate(xbes, work, src, out_rel, suffix):
                             break
                     if not s or s['addr'] in done or (tu != 'xdk' and s['addr'] in layer_done[x]):
                         continue
-                    if api in (NOT_DOA if x in DOA else DOA_ONLY) or (x in OLD_XDK and api in NOT_DOA3):
+                    if api in skip or (x in OLD_XDK and api in NOT_DOA3):
                         continue
                     p = params if api in FIXED_PARAMS else sources(s)
                     if len(p.split()) != len(params.split()):
@@ -453,9 +457,9 @@ def generate(xbes, work, src, out_rel, suffix):
 
 def main():
     work, src = sys.argv[1], sys.argv[2]
-    generate(XBES, work, src, os.path.join('games', 'ninja_gaiden', 'auxtab'), '')
+    generate(XBES, work, src, os.path.join('games', 'ninja_gaiden', 'auxtab'), '', FOR_PLAIN_GAMES)
     if len(sys.argv) > 3:
-        generate(DOA_XBES, sys.argv[3], src, os.path.join('games', 'doa'), '_doa')
+        generate(DOA_XBES, sys.argv[3], src, os.path.join('games', 'doa'), '_doa', NOT_FOR_PLAIN_GAMES)
 
 
 if __name__ == '__main__':

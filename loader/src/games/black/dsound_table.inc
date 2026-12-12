@@ -9,7 +9,7 @@
     H(0x00219877, DirectSoundDoWork, "", false),
     H(0x002195e3, IDirectSound_GetSpeakerConfig, "s s", true),
     H(0x002195ff, IDirectSound_DownloadEffectsImage, "s s s s s", true),
-    H(0x00000000, XAudioDownloadEffectsImage, "s s s s", true), // Dead or Alive 1 Ultimate (DOA_ONLY)
+    H(0x00000000, XAudioDownloadEffectsImage, "s s s s", true), // Dead or Alive 1 Ultimate (FOR_PLAIN_GAMES)
     H(0x00219626, IDirectSound_GetEffectData, "s s s s s", true),
     H(0x0021964d, IDirectSound_SetEffectData, "s s s s s s", true),
     HN(0x00219677, "IDirectSound_CommitEffectData", IDirectSound_Simple1, "s", true),
