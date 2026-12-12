@@ -2,9 +2,11 @@
 
 Writes <outdir>/files.txt (one line per entry: f|d, path, size) and copies out the named files, by default every *.xbe
 but dashupdate.xbe (the console's dashboard update, which no game runs). Paths are as on the disc, '/' between folders;
-names are matched with case ignored. A copied file is named by its path with '/' as '_'.
+names are matched with case ignored. A copied file is named by its path with '/' as '_'. With --all every file is
+copied, in its folders as on the disc (a disc to run from the command line; the launcher's install does the same
+for the games it knows).
 
-Usage: python -I project/tools/xiso_take.py <image> <outdir> [path ...]
+Usage: python -I project/tools/xiso_take.py <image> <outdir> [--all | path ...]
 """
 import os
 import struct
@@ -56,12 +58,22 @@ class Image:
 def main():
     if len(sys.argv) < 3:
         raise SystemExit(__doc__)
-    image, out, wanted = Image(sys.argv[1]), sys.argv[2], {p.lower() for p in sys.argv[3:]}
+    image, out = Image(sys.argv[1]), sys.argv[2]
+    everything = sys.argv[3:] == ['--all']
+    wanted = set() if everything else {p.lower() for p in sys.argv[3:]}
     os.makedirs(out, exist_ok=True)
     with open(os.path.join(out, 'files.txt'), 'w', encoding='utf-8') as listing:
         for path, is_dir, sector, size in image.walk():
             listing.write('%s\t%s\t%d\n' % ('d' if is_dir else 'f', path, size))
             p = path.lower()
+            if everything:
+                if is_dir:
+                    os.makedirs(os.path.join(out, *path.split('/')), exist_ok=True)
+                    continue
+                with open(os.path.join(out, *path.split('/')), 'wb') as f:
+                    for at in range(0, size, 1 << 24):  # 16 MB at a time: the archives are hundreds of MB
+                        f.write(image.read(sector + at // SECTOR, min(1 << 24, size - at)))
+                continue
             if is_dir or not (p in wanted if wanted else p.endswith('.xbe') and p not in SKIPPED):
                 continue
             with open(os.path.join(out, path.replace('/', '_')), 'wb') as f:
