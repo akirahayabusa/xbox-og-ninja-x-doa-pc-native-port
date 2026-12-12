@@ -11,14 +11,18 @@
  * Ninja Gaiden Black: image 0x10000-0xE17000 (size_of_image 0xE07000); Ninja Gaiden (2004) title update 1.06.04:
  * 0x10000-0xE9D000 (size_of_image 0xE8C020); its European disc 1.10.05: 0x10000-0xECEC20 (size_of_image 0xEBEC20),
  * Dead or Alive 2 Ultimate's DOA2.xbe: 0x10000-0x106DAE0. So the reserve is 0x1080000 (only address space: the
- * pages are committed when touched; 0xF00000 before Dead or Alive). tools/check_xdk.py fails a program that ends
+ * pages are committed when touched; 0xF00000 before Dead or Alive). A game whose image is larger gives its program its
+ * own size (loader/CMakeLists.txt ngb_game_program ... RESERVE), so the others' stay as they are; hayabusa.dll
+ * refuses an XBE that reaches past the program's image (image.cpp). tools/check_xdk.py fails a program that ends
  * less than 64 KB before the reserve's end.
  * hayabusa.dll (loaded through the import table) copies the XBE over this whole image, including these
  * PE headers and this code, so nothing here may run after BlackMain is entered. BlackMain never returns.
  */
 #include <windows.h>
 
+#ifndef XBOX_RESERVE_SIZE
 #define XBOX_RESERVE_SIZE 0x01080000u
+#endif
 
 static unsigned char g_xbox_image_reserve[XBOX_RESERVE_SIZE];
 

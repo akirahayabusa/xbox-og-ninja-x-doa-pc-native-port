@@ -2,9 +2,11 @@
 whether it has the network library (XNET: net/online.cpp turns online off without it), and whether it fits the stub's
 reserve with room to spare (docs/35 §7 item 3: Dead or Alive 2's program once ended 9 KB before it).
 
-  python -I tools/check_xdk.py [--margin KB] FOLDER...
+  python -I tools/check_xdk.py [--margin KB] [--program TARGET] FOLDER...
 
-Exit status 1 if a program ends closer than the margin (default 64 KB) to the end of the reserve (loader/stub/stub.c).
+Exit status 1 if a program ends closer than the margin (default 64 KB) to the end of the reserve of the game program that
+runs it: --program names it (its target in loader/CMakeLists.txt, e.g. doa2, or its file name), whose RESERVE there is
+read; without it, or for a program given none, the stub's default (loader/stub/stub.c). The numbers are only there.
 """
 import os
 import re
@@ -13,12 +15,31 @@ import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 STUB = os.path.join(HERE, '..', 'loader', 'stub', 'stub.c')
+CMAKE = os.path.join(HERE, '..', 'loader', 'CMakeLists.txt')
 
 
-def reserve_end():
+def programs():
+    """{target: (file name, reserve size or None)} from CMakeLists.txt's ngb_game_program(target game "name" ... [RESERVE n])"""
+    out = {}
+    for m in re.finditer(r'^ngb_game_program\((\w+) \d+ "([^"]+)"([^\n]*)\)', open(CMAKE, encoding='utf-8').read(), re.M):
+        r = re.search(r'RESERVE (0x[0-9A-Fa-f]+)', m.group(3))
+        out[m.group(1)] = (m.group(2), int(r.group(1), 16) if r else None)
+    return out
+
+
+def reserve_end(program=None):
     s = open(STUB, encoding='utf-8').read()
     size = int(re.search(r'#define XBOX_RESERVE_SIZE (0x[0-9A-Fa-f]+)u', s).group(1), 16)
-    return 0x10000 + size  # linked at /BASE:0x10000, the array right after the headers: an upper bound
+    where = 'loader/stub/stub.c'
+    if program:
+        found = [(t, v) for t, v in programs().items() if program in (t, v[0], v[0] + '.exe')]
+        if not found:
+            sys.exit('no game program %s in loader/CMakeLists.txt (%s)' % (program, ', '.join(programs())))
+        if found[0][1][1]:
+            size, where = found[0][1][1], 'RESERVE of %s in loader/CMakeLists.txt' % found[0][0]
+        else:
+            where = '%s: the default of loader/stub/stub.c' % found[0][0]
+    return 0x10000 + size, where  # linked at /BASE:0x10000, the array right after the headers: an upper bound
 
 
 def read_xbe(path):
@@ -59,7 +80,11 @@ def main():
     if args[:1] == ['--margin']:
         margin = int(args[1]) * 1024
         args = args[2:]
-    end = reserve_end()
+    program = None
+    if args[:1] == ['--program']:
+        program = args[1]
+        args = args[2:]
+    end, where = reserve_end(program)
     bad = 0
     for root in args:
         for dirpath, _, files in os.walk(root):
@@ -81,7 +106,7 @@ def main():
                     os.path.relpath(p, root if len(args) == 1 else os.path.dirname(root)), d3d, libs.get('DSOUND', 0),
                     layer(libs), 'XNET' if 'XNET' in sections else 'no XNET', xbe_end, spare // 1024,
                     '' if ok else '  <- under %d KB' % (margin // 1024)))
-    print('reserve ends 0x%08x (loader/stub/stub.c); %d program(s) without %d KB to spare' % (end, bad, margin // 1024))
+    print('reserve ends 0x%08x (%s); %d program(s) without %d KB to spare' % (end, where, bad, margin // 1024))
     sys.exit(1 if bad else 0)
 
 

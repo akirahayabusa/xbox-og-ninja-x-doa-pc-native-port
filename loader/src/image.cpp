@@ -67,8 +67,11 @@ bool image_map(const Xbe &xbe)
     uint32_t exe_end = xbe.base + nt->OptionalHeader.SizeOfImage;
     uint32_t xbe_end = (xbe.base + xbe.size_of_image + PAGE - 1) & ~(PAGE - 1);
     if (xbe_end > exe_end) {
-        logf("image: black.exe covers 0x%08x-0x%08x but the XBE needs up to 0x%08x (enlarge the stub's reserve)", xbe.base, exe_end,
-             xbe_end);
+        wchar_t exe_path[MAX_PATH] = L"";
+        GetModuleFileNameW(nullptr, exe_path, MAX_PATH);
+        logc("image: '%s' (title %08X) needs 0x%08x-0x%08x, but this program (%s) keeps only 0x%08x-0x%08x for it: not "
+             "mapped (its program's RESERVE in loader/CMakeLists.txt, tools/check_xdk.py)", narrow(xbe.title).c_str(), xbe.title_id,
+             xbe.base, xbe_end, narrow(exe_path).c_str(), xbe.base, exe_end);
         return false;
     }
 
