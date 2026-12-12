@@ -173,6 +173,20 @@ bool g_game_fb; // the game's own frame buffers (game_frame_buffers)
 float g_bb_scale_x = 1.0f, g_bb_scale_y = 1.0f;
 uint32_t g_ms_parts_x = 1, g_ms_parts_y = 1; // the multisample type's samples across and down (its device fields)
 bool bb_scaled() { return g_bb_scale_x != 1.0f || g_bb_scale_y != 1.0f; }
+bool g_ms_samples; // a multisampling type (0x1000 without 0x2000) with more than one part
+
+// The back buffer in memory units: with a multisample type the library makes its back buffer the type's parts times
+// the picture (CDevice_InitializeFrameBuffers 0x343CBE-0x343CC3, Tenchu 3 Japan: 1280x480 for 640x480 at 0x1021), and
+// CopyRects counts in those samples (Tenchu 3's cutscenes copy the whole back buffer into a 1280x480 texture of their
+// own and draw from it the part GetBackBufferScale gives: 640 * 0x96C texels across). Here the back buffer has the
+// picture's size, so a sample is 1 / parts of its Xbox pixel. 1, 1 for any other surface, without multisampling, with
+// supersampling (g_ss_x: its copies stay as they were; nothing has shown them otherwise) and with cfg:mscopy:0.
+void bb_samples(const Surface *s, uint32_t *px, uint32_t *py)
+{
+    const bool bb = g_ms_samples && g_cfg.ms_copy && g_backbuffer && s && s->Data == g_backbuffer->Data;
+    *px = bb ? g_ms_parts_x : 1;
+    *py = bb ? g_ms_parts_y : 1;
+}
 
 void surface_size(const PixelContainer *s, uint32_t *w, uint32_t *h)
 {
@@ -1735,6 +1749,7 @@ void set_multisample(const PresentParameters *pp)
     g_ss_y = super ? std::max(1u, ms & 0xF) : 1;
     g_ms_parts_x = (ms >> 4) & 0xF;
     g_ms_parts_y = ms & 0xF;
+    g_ms_samples = (ms & 0x1000) && !super && g_ms_parts_x * g_ms_parts_y > 1;
     g_bb_scale_x = g_bb_scale_y = 1.0f;
     dev_field<float>(0x096C) = (float)((ms >> 4) & 0xF); // back buffer scale x (GetBackBufferScale)
     dev_field<float>(0x0970) = (float)(ms & 0xF);        // back buffer scale y
@@ -3919,6 +3934,12 @@ HRESULT __stdcall D3DDevice_CopyRects(Surface *pSource, const RECT *pSourceRects
         }
     };
     if (it != g_rts.end() && it->second.tex) {
+        // the back buffer's rectangles in its samples (bb_samples): the whole of it and the host pixels a sample covers
+        uint32_t spx, spy, dpx, dpy;
+        bb_samples(pSource, &spx, &spy);
+        bb_samples(pDest, &dpx, &dpy);
+        sw *= spx, sh *= spy, dw *= dpx, dh *= dpy;
+        whole = {0, 0, (LONG)sw, (LONG)sh};
         HostRT &d = host_rt(pDest), &s = host_rt(pSource); // (the map keeps its elements in place)
         ms_resolve(s);
         ms_resolve(d);
@@ -3927,8 +3948,9 @@ HRESULT __stdcall D3DDevice_CopyRects(Surface *pSource, const RECT *pSourceRects
             host3d::end_scene();
             each([&](const RECT &r, POINT p) {
                 auto at = [](LONG v, float k) { return (LONG)lroundf(v * k); };
-                RECT a = {at(r.left, s.sx), at(r.top, s.sy), at(r.right, s.sx), at(r.bottom, s.sy)};
-                RECT b = {at(p.x, d.sx), at(p.y, d.sy), at(p.x + r.right - r.left, d.sx), at(p.y + r.bottom - r.top, d.sy)};
+                const float ax = s.sx / spx, ay = s.sy / spy, bx = d.sx / dpx, by = d.sy / dpy;
+                RECT a = {at(r.left, ax), at(r.top, ay), at(r.right, ax), at(r.bottom, ay)};
+                RECT b = {at(p.x, bx), at(p.y, by), at(p.x + r.right - r.left, bx), at(p.y + r.bottom - r.top, by)};
                 bool same = a.right - a.left == b.right - b.left && a.bottom - a.top == b.bottom - b.top;
                 HRESULT hr = host3d::dev()->StretchRect(from, &a, to, &b, same ? D3DTEXF_POINT : D3DTEXF_LINEAR);
                 if (FAILED(hr)) KNOTE_ONCE("CopyRects: StretchRect failed (0x%08lx)", (unsigned long)hr);
