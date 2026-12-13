@@ -114,6 +114,7 @@ add_library(hayabusa SHARED
   src/games/ninja_gaiden/programs.cpp
   src/games/doa/programs.cpp
   src/games/games.cpp
+  src/games/kept_stops.cpp
   src/d3d/dispatch.cpp
   src/d3d/hle_groups.cpp
   src/d3d/thunk.cpp
@@ -272,6 +273,16 @@ target_include_directories(thunk_test PRIVATE src)
 target_compile_options(thunk_test PRIVATE /W3 /utf-8 /EHsc)
 add_custom_command(TARGET thunk_test POST_BUILD COMMAND thunk_test COMMENT "thunk test")
 add_dependencies(hayabusa thunk_test)
+# What the games can reach of the hooked libraries against this build's HLE tables (tests/reach_test.cpp; docs/41 §9):
+# the tables and the games' registration as the loader has them, the lists generated from the programs (tests/reach/)
+add_executable(reach_test ../tests/reach_test.cpp src/d3d/hle_groups.cpp src/games/games.cpp src/games/kept_stops.cpp
+  src/games/black/hle_tables.cpp src/games/ngb/hle_tables.cpp src/games/ninja_gaiden/aux_tables.cpp
+  src/games/ninja_gaiden/programs.cpp src/games/doa/doa_tables.cpp src/games/doa/programs.cpp)
+target_include_directories(reach_test PRIVATE src ../shared ../tests)
+target_compile_definitions(reach_test PRIVATE WIN32_LEAN_AND_MEAN NOMINMAX _CRT_SECURE_NO_WARNINGS UNICODE _UNICODE)
+target_compile_options(reach_test PRIVATE /W3 /utf-8 /EHsc)
+add_custom_command(TARGET reach_test POST_BUILD COMMAND reach_test COMMENT "reach test")
+add_dependencies(hayabusa reach_test)
 
 # The keyboard's two players and the players' pad remapping (input/padkeys.cpp), alone, with a keyboard of its own
 # (tests/padkeys_test.cpp, from doa-native: DOA's release ran it)

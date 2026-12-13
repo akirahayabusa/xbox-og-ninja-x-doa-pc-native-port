@@ -87,6 +87,23 @@ void register_doa_hle();              // games/doa/doa_tables.cpp
 // Every game's HLE tables registered, once (games/games.cpp; called by install_d3d_hooks)
 void register_game_hle();
 
+// A library stop kept as it is (games/kept_stops.inc, docs/41 §9): the user's decision not to implement a function the
+// port cannot reach. Read when one is reached (d3d/dispatch.cpp, its log line) and by tests/reach_test.cpp.
+struct BuildProfile;
+struct KeptStop {
+    const BuildProfile *profile;
+    uint32_t addr;
+    const char *name;
+    const char *where; // its docs/41 section
+    const char *why;
+};
+struct KeptStops {
+    const KeptStop *data;
+    size_t count;
+};
+KeptStops kept_stops();
+const KeptStop *kept_stop(const BuildProfile *profile, uint32_t addr); // nullptr: not kept
+
 void install_black();
 
 // Dead or Alive (games/doa/doa.cpp)
