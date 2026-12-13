@@ -74,6 +74,12 @@ struct HleGroup {
 };
 void hle_register(HleGroup group);
 void hle_register_impls(const HleImpl *impls, size_t count);
+// What is registered (d3d/hle_groups.cpp): the tables of this name (nullptr: none), the replacements, whether a name of
+// either was registered twice; a group's entry at an address (at one address the later list wins), nullptr: none
+const HleGroup *hle_group(const char *name);
+const std::vector<HleImpl> &hle_impls();
+bool hle_registered_twice();
+const HleEntry *hle_entry_at(const HleGroup &group, uint32_t addr);
 
 // Generated groups (tools/gen_aux_tables.py): per XBE name its functions, its layout, and one selector per core file's
 // entries, in the order the group lists them
