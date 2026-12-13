@@ -813,6 +813,7 @@ static const xd3d::HleImpl kImpls[] = {
     HLE_IMPL(XVoiceCreateMediaObjectEx), // input/voice.cpp
     HLE_IMPL_STATIC_ONLY(XMountMUA, "docs/41 §2"), // input/memunit.cpp
     HLE_IMPL_STATIC_ONLY(XMountMURootA, "docs/41 §2"),
+    HLE_IMPL_STATIC_ONLY(MU_CreateDeviceObject, "docs/41 §2"),
     HLE_IMPL_STATIC_ONLY(XUnmountMU, "docs/41 §2"),
     HLE_IMPL_STATIC_ONLY(XReadMUMetaData, "docs/41 §2"),
 };

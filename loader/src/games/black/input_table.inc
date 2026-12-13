@@ -12,4 +12,5 @@
     H(0x00000000, XVoiceCreateMediaObjectEx, "s s s s s s s", true), // not called by BLACK (Dead or Alive Ultimate: input/voice.cpp)
     H(0x00000000, XMountMUA, "s s s", true), // not called by BLACK (Dead or Alive: input/memunit.cpp)
     H(0x00000000, XMountMURootA, "s s s", true), // not called by BLACK (the Xbox Live dashboard: input/memunit.cpp)
+    H(0x00000000, MU_CreateDeviceObject, "s s s", true), // the library's own (the dashboard calls it: input/memunit.cpp)
     H(0x00000000, XUnmountMU, "s s", true), // not called by BLACK (Dead or Alive: input/memunit.cpp)

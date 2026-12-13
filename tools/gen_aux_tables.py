@@ -234,7 +234,9 @@ GROUPS = [
         # the dashboard calls two of the plain games' replacements from its own code (.text 0x4D323, 0x71E1B): its
         # D3DDevice_Reset (0xE8270) and XAudioDownloadEffectsImage (0x1034BF, its "dspimage" section) are instruction
         # for instruction Dead or Alive 1's (0x163A10 / 0x1AB55A: 66 and 172 instructions, addresses aside; docs/41 §4)
-        keep={'XOD': {'D3DDevice_Reset', 'XAudioDownloadEffectsImage'}}, skip_more={'XOD': {'Reset'}}),
+        keep={'XOD': {'D3DDevice_Reset', 'XAudioDownloadEffectsImage'}}, skip_more={'XOD': {'Reset'}},
+        # the dashboard's own code calls XAPI's MU_CreateDeviceObject (0x66CB2: port, slot, ANSI_STRING; ret 0xC; docs/41 §2)
+        named={'XOD': {0x00145EE8: ('XAPILIB', 'MU_CreateDeviceObject', 3)}}),
     # Dead or Alive (moved from the DOA port's tools/gen_aux_tables.py at doa-v1.1.0-final). Its inputs are in the DOA
     # port project's work dir: functions_<file>.csv, symbols_<file>.json and xbe/<file>.xbe, by these names.
     Group(
