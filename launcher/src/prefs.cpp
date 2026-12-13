@@ -25,9 +25,10 @@ int kWins[kAspectCount][5][2] = {{{0, 0}, {1280, 720}, {1600, 900}, {1920, 1080}
 int g_pending_gpu = -1;                                                // a graphics card preference not saved yet
 std::wstring render_size(double scale, int aspect)
 {
-    // the 720x480 buffer widened to the shape: x 0.75 x aw / ah (16:9: 4/3, 4:3: 1; loader setup_render_scale)
+    // the game's buffer (GameInfo::buffer_w x buffer_h) widened to the shape: x 0.75 x aw / ah (16:9: 4/3, 4:3: 1),
+    // within Direct3D 9's 8192 (loader d3d/device.cpp setup_render_scale, host_w / host_h)
     double k = 0.75 * kAspects[aspect][0] / kAspects[aspect][1];
-    int w = (int)std::lround(std::min(720.0 * scale * k, 8192.0)), h = (int)std::lround(480.0 * scale);
+    int w = (int)std::lround(std::min(game().buffer_w * scale * k, 8192.0)), h = (int)std::lround(game().buffer_h * scale);
     return std::to_wstring(w) + L"\u00D7" + std::to_wstring(h);
 }
 std::wstring aspect_name(int aspect) { return std::to_wstring(kAspects[aspect][0]) + L":" + std::to_wstring(kAspects[aspect][1]); }

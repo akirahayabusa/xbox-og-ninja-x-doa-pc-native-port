@@ -204,8 +204,8 @@ constexpr int kDupRowsMax = 60; // same-number rows with a Remove button (30 num
 static_assert(kHitClearCache < kHitOpenSaves && kHitExport < kHitRestore, "button ids overlap");
 static_assert(kHitPadMap + 16 * 16 + 16 < kHitDupRemove && kHitDupRemove + kDupRowsMax <= kHitUninstall, "button ids overlap");
 constexpr int kMsaaLevels[3] = {2, 4, 8}; // the anti-aliasing list's MSAA rows (hayabusa.ini msaa)
-// Render resolution: "the window's size" or 1x to 10x the game's 720x480 buffer (the game asks for 720x480 at
-// CreateDevice; hayabusa.log). Widescreen widens the width by 4/3 (anamorphic); a width is at most 8192, Direct3D 9's
+// Render resolution: "the window's size" or 1x to 10x the game's buffer (GameInfo::buffer_w x buffer_h: the one it
+// asks for at CreateDevice, 720x480 for Ninja Gaiden and Dead or Alive, 640x480 for Tenchu 3; hayabusa.log). Widescreen widens the width by 4/3 (anamorphic); a width is at most 8192, Direct3D 9's
 // texture limit (loader d3d/device.cpp setup_render_scale: 10x widescreen renders 8192x4800, r289).
 constexpr int kMaxScale = 10;
 constexpr int kAspectMonitor = 4;

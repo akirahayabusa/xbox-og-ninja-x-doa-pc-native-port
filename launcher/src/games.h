@@ -52,6 +52,10 @@ struct GameInfo {
     int hero;                  // its key art (resource id); 0: none (Painter::no_art)
     float hero_h;              // how tall the key art is drawn (900 wide at the top right)
     Extra extra;
+    // the back buffer it asks for at CreateDevice (loader d3d/device.cpp g_width x g_height, which the render scale
+    // multiplies: setup_render_scale), as each build's log shows ("rendering at ... the Xbox's WxH"): the render sizes
+    // the Graphics page lists
+    int buffer_w = 720, buffer_h = 480;
     const int *aspects;        // the picture shapes offered, in the list's order (indexes into kAspects)
     int aspect_count;
     Str aspect_note;           // under the shapes' list

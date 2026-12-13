@@ -124,6 +124,7 @@ const GameInfo kGames[kGameCount] = {
         g.kicker = L"TENCHU 3  \x00B7  NATIVE PC PORT"; g.tab = Str::TabTenchu3; g.name = Str::NameTenchu3;
         g.title = Str::TitleTenchu3; g.subtitle = Str::SubTenchu3; g.is_this = Str::GameIsTenchu3;
         g.help_from_image = Str::HelpFromImageTenchu3; g.hero = 0; g.hero_h = 450; g.extra = Extra::None;
+        g.buffer_w = 640; // all four programs, the European disc's (PAL) too: run/t3_snd7, t3_us1, t3_eu2, t3_fr2
         g.aspects = kAspectsTenchu; g.aspect_count = 1; g.aspect_note = Str::AspectNoteTenchu3;
         return g;
     }(),

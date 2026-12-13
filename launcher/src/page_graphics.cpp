@@ -132,7 +132,8 @@ void Painter::shadow_list(float x, float y)
 void Painter::resolution_list(float x, float y, float right)
 {
     int asp = aspect_index(), wasp = asp == 3 ? 0 : asp; // the widescreen column: the chosen shape (16:9 when 4:3)
-    bool wide = asp != 3;
+    bool wide = asp != 3, any_wide = false; // a game with only 4:3 (Tenchu 3) has no widescreen column
+    for (int i = 0; i < game().aspect_count; i++) any_wide |= game().aspects[i] != 3;
     std::string rd = game_ini("render"), sc = game_ini("scale");
     double scale = sc.empty() ? 3.0 : atof(sc.c_str());
     std::vector<ListRow> rows;
@@ -141,7 +142,7 @@ void Painter::resolution_list(float x, float y, float right)
         std::wstring a = std::to_wstring(i) + L"\u00D7";
         if (i == 1) a += S(Str::ResOriginal);
         if (i == 3) a += S(Str::ResDefault);
-        rows.push_back({a, aspect_name(wasp) + L"  " + render_size(i, wasp), L"4:3  " + render_size(i, 3), wide ? 1 : 2});
+        rows.push_back({a, any_wide ? aspect_name(wasp) + L"  " + render_size(i, wasp) : L"", L"4:3  " + render_size(i, 3), wide ? 1 : 2});
     }
     int sel = -1;
     ListRow shown;
