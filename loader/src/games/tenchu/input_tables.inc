@@ -11,6 +11,7 @@ static const HleEntry kAuxInputT3JP[] = {
     {0x003f95c7u, "XGetDevices", "XGetDevices", "s", true},
     {0x003f9904u, "XGetDeviceEnumerationStatus", "XGetDeviceEnumerationStatus", "", true},
     {0x003fa981u, "XInputGetCapabilities", "XInputGetCapabilities", "s s", true},
+    {0x0040111eu, "XReadMUMetaData", "XReadMUMetaData", "s s s s s", true},
     {0x003f95c2u, "XInitDevices", "XInitDevices", "s s", false}, // jmp thunk to 0x003f8853
     {0, nullptr, nullptr, "", false},
 };
@@ -25,6 +26,7 @@ static const HleEntry kAuxInputT3US[] = {
     {0x003f9247u, "XGetDevices", "XGetDevices", "s", true},
     {0x003f9584u, "XGetDeviceEnumerationStatus", "XGetDeviceEnumerationStatus", "", true},
     {0x003fa601u, "XInputGetCapabilities", "XInputGetCapabilities", "s s", true},
+    {0x00400d9eu, "XReadMUMetaData", "XReadMUMetaData", "s s s s s", true},
     {0x003f9242u, "XInitDevices", "XInitDevices", "s s", false}, // jmp thunk to 0x003f84d3
     {0, nullptr, nullptr, "", false},
 };
@@ -39,6 +41,7 @@ static const HleEntry kAuxInputT3UK[] = {
     {0x003f9087u, "XGetDevices", "XGetDevices", "s", true},
     {0x003f93c4u, "XGetDeviceEnumerationStatus", "XGetDeviceEnumerationStatus", "", true},
     {0x003fa441u, "XInputGetCapabilities", "XInputGetCapabilities", "s s", true},
+    {0x00400bdeu, "XReadMUMetaData", "XReadMUMetaData", "s s s s s", true},
     {0x003f9082u, "XInitDevices", "XInitDevices", "s s", false}, // jmp thunk to 0x003f8313
     {0, nullptr, nullptr, "", false},
 };
@@ -53,6 +56,7 @@ static const HleEntry kAuxInputT3FR[] = {
     {0x003f9007u, "XGetDevices", "XGetDevices", "s", true},
     {0x003f9344u, "XGetDeviceEnumerationStatus", "XGetDeviceEnumerationStatus", "", true},
     {0x003fa3c1u, "XInputGetCapabilities", "XInputGetCapabilities", "s s", true},
+    {0x00400b5eu, "XReadMUMetaData", "XReadMUMetaData", "s s s s s", true},
     {0x003f9002u, "XInitDevices", "XInitDevices", "s s", false}, // jmp thunk to 0x003f8293
     {0, nullptr, nullptr, "", false},
 };
