@@ -3,16 +3,16 @@
   python -I project/tools/lib_reach.py up   <xbe> <disasm dir> <functions.csv> <tables dir> <table suffix> <hex>...
   python -I project/tools/lib_reach.py dtor <xbe> <disasm dir> <functions.csv> <tables dir> <table suffix> <hex>
 
-up: the callers of each function, upward. A chain stops at a function the game's tables replace whole (a row whose
-impl is a name, not nullptr: its body never runs) and is printed "[HLE]"; a row with impl nullptr runs the library's
-own code, "[run natively]". Only rows with an address are read: a replacement found by name (address 0 in the
-catalogue) is not seen, so its chain goes on upward (it can say reachable wrongly, never unreachable). For every function on the way: the places in the XBE holding its
-address as a 32-bit value, with their section (a vtable or callback the call graph does not show; .XTLID is the
-library's table of function numbers and addresses, which no code reads).
+up: the callers of each function, upward. A chain stops at a function the game's tables replace whole (a row whose impl
+is a name, not nullptr: its body never runs) and is printed "[HLE]"; a row with impl nullptr runs the library's own
+code, "[run natively]". Only rows with an address are read: a replacement found by name (address 0 in the catalogue) is
+not seen, so its chain goes on upward (it can say reachable wrongly, never unreachable). For every function on the way:
+the places in the XBE holding its address as a 32-bit value, with their section (a vtable or callback the call graph
+does not show; .XTLID is the library's table of function numbers and addresses, which no code reads).
 
-dtor: for a C++ deleting destructor (call the destructor; when bit 0 of the argument is set, free): the "sub ecx, N; jmp"
-adjustor thunks that jump to it, the vtable slots holding it or a thunk, the code installing those vtables (the class's
-constructors and destructor), then "up" from those.
+dtor: for a C++ deleting destructor (call the destructor; when bit 0 of the argument is set, free): the "sub ecx, N;
+jmp" adjustor thunks that jump to it, the vtable slots holding it or a thunk, the code installing those vtables (the
+class's constructors and destructor), then "up" from those.
 
 <disasm dir>: route A's tools.disasm output (xrefs.json). <functions.csv>: address,name,size,section,refs.
 <tables dir>: games/<game>/ (its *_tables.inc); <table suffix>: the table name's end (DOA1, DOA2TU, TENCHU3US...).
