@@ -1,2 +1,2 @@
 7be20995881e8ab6
-restamped 2026-12-13: 0c968c0 took one statement perf::add_compile(); out of ffp_ps.cpp, pshader.cpp, vshader.cpp; code_of of the generator's files 96f730953305af7e..58dd11b differs in those 3 statements only (no HLSL text); shader_seed.bin unchanged; 58dd11b doa3_more6 28/48; the 20 missing are new fixed-function keys (14 a texture on stage 3, 3 another alpha argument, 2 alpha kill (one of them also the stage 3 texture), 2 the quad filter on stage 3), not one key's other HLSL; entries both runs made: 27, same names
+2026-12-13: 53 + 20 of 58dd11b's doa3_more6 run (new fixed-function draw states, make_shader_seed.py --base); then a run of it again without a seed: 36 of 36 (100%)

@@ -1,2 +1,2 @@
 7be20995881e8ab6
-restamped 2026-12-13: 0c968c0 took one statement perf::add_compile(); out of ffp_ps.cpp, pshader.cpp, vshader.cpp; code_of of the generator's files 96f730953305af7e..58dd11b differs in those 3 statements only (no HLSL text); shader_seed.bin unchanged; 58dd11b doa2_more4 49/54; the 5 missing come in c27745d's run too (the old generator: draw states after the seed, not this change); entries both runs made: 55, same names
+2026-12-13: 105 + 5 of 58dd11b's doa2_more4 run (new fixed-function draw states, make_shader_seed.py --base); then a run of it again without a seed: 55 of 55 (100%)
