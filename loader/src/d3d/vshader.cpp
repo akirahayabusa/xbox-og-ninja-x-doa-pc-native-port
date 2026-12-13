@@ -356,7 +356,6 @@ IDirect3DVertexShader9 *vs_host_shader(VertexShader *vs, uint32_t undivided_stag
     if (vs->host_vs || vs->translate_failed) return vs->host_vs;
     std::string hlsl = vsh_to_hlsl(vs->program, vs->program_insts, vs_input_mask(vs));
     perf::Scope perf_scope(perf::kCompile);
-    perf::add_compile();
     ID3DBlob *code = nullptr, *errors = nullptr;
     static const char *const kProfiles[] = {"vs_2_0", "vs_2_a", nullptr};
     const char *used = "vs_2_0";

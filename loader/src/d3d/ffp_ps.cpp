@@ -324,7 +324,6 @@ IDirect3DPixelShader9 *ffp_pixel_shader(bool has_diffuse, bool has_specular, boo
     }
     std::string hlsl = build_hlsl(k, specular, def_diffuse, def_specular, first, fog);
     perf::Scope perf_scope(perf::kCompile);
-    perf::add_compile();
     ID3DBlob *code = nullptr, *errors = nullptr;
     static const char *const kProfiles[] = {"ps_2_0", "ps_2_a", nullptr};
     const char *used = nullptr;

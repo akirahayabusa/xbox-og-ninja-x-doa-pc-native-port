@@ -248,6 +248,7 @@ HRESULT cached_compile(const std::string &hlsl, const char *name, const char *pr
     HRESULT hr = cached > 0 ? S_OK : E_FAIL;
     if (!cached) {
         perf::DetScope ds(perf::kDetD3DCompile);
+        perf::add_compile();
         hr = D3DCompile(hlsl.data(), hlsl.size(), name, nullptr, nullptr, "main", profile, flags, 0, code, errors);
         write_entry(path, hlsl, profile, flags, SUCCEEDED(hr) ? *code : nullptr);
     }
@@ -299,6 +300,7 @@ void compile_worker()
         QueryPerformanceCounter(&t0);
         for (const std::string &p : j.profiles) {
             ID3DBlob *code = nullptr, *errors = nullptr;
+            perf::add_compile();
             HRESULT hr = D3DCompile(j.hlsl.data(), j.hlsl.size(), j.name.c_str(), nullptr, nullptr, "main", p.c_str(), j.flags, 0,
                                     &code, &errors);
             std::wstring path = entry_path(j.hlsl, p.c_str(), j.flags);

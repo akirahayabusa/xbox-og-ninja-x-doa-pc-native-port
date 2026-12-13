@@ -182,7 +182,6 @@ IDirect3DPixelShader9 *ps_host_shader()
     }
     std::string hlsl = psh_to_hlsl(def, cube, depth, shadow, kill, bump_div, pcf, zoff);
     perf::Scope perf_scope(perf::kCompile);
-    perf::add_compile();
     ID3DBlob *code = nullptr, *errors = nullptr;
     static const char *const kProfiles[] = {"ps_2_0", "ps_2_a", "ps_2_b", nullptr};
     const char *used = nullptr;

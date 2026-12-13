@@ -34,10 +34,11 @@ void frame_end(uint32_t render_w, uint32_t render_h); // after Present: the next
 // Counters (any thread).
 void add_draw(uint32_t vertices, uint32_t bytes);
 void add_texture_upload(uint32_t bytes);
-void add_compile();
+void add_compile(); // a D3DCompile run starts (d3d/shader_cache.cpp, any thread): a shader made new
 void add_rt_copy();
 void add_file_read(uint32_t bytes); // game file reads (kernel NtReadFile)
-void add_shader_build(double ms, bool from_cache); // one cached_compile (d3d/shader_cache.cpp): its time
+// One shader got on the render thread (d3d/shader_cache.cpp): its time; from_cache: read from the disk cache
+void add_shader_build(double ms, bool from_cache);
 // Always on, recording or not: a frame over 50 ms is logged as "[hitch]" with what that frame did (shader compiles,
 // texture uploads, render target copies, file reads), so a stutter the player meets shows in hayabusa.log.
 
