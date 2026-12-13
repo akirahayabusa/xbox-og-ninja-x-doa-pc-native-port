@@ -195,13 +195,20 @@ uint32_t __stdcall D3DResource_AddRef(Resource *pThis)
     return pThis->Common & COMMON_REFCOUNT_MASK;
 }
 
+// As the library's (Tenchu US 0x340FA0): the last reference destroys the resource only while the device holds none
+// of its own (COMMON_INTREFCOUNT_MASK, which the library's SetIndices, run natively, adds 0x80000 to); otherwise the
+// count goes to 0 and the device's release calls D3D_DestroyResource when it lets go.
 uint32_t __stdcall D3DResource_Release(Resource *pThis)
 {
     DTRACE("%p", pThis);
     uint32_t n = pThis->Common & COMMON_REFCOUNT_MASK;
     if (n == 0) return 0;
+    if (n == 1 && !(pThis->Common & COMMON_INTREFCOUNT_MASK)) {
+        pThis->Common--;
+        destroy(pThis);
+        return 0;
+    }
     pThis->Common--;
-    if (n == 1) destroy(pThis);
     return n - 1;
 }
 
