@@ -1,2 +1,2 @@
-96f730953305af7e
-checked: runs without seeds not in it, run/seed_verify2 doa2_more4 42/42, doa2_ta 46/46, doa2_story3 40/41, doa2_tag 44/47 (then folded in); before/after on the integrated GPU run/ab_igpu_doa4: building 3.1 ms vs 1.1.0's 2.8, 2026-12-12
+7be20995881e8ab6
+restamped 2026-12-13: 0c968c0 took one statement perf::add_compile(); out of ffp_ps.cpp, pshader.cpp, vshader.cpp; code_of of the generator's files 96f730953305af7e..58dd11b differs in those 3 statements only (no HLSL text); shader_seed.bin unchanged; 58dd11b doa2_more4 49/54; the 5 missing come in c27745d's run too (the old generator: draw states after the seed, not this change); entries both runs made: 55, same names

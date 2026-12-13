@@ -1,2 +1,2 @@
-96f730953305af7e
-proved 2026-12-12: Black x21 200 s run without a seed, 93 of 93 shaders in the seed (100%); 70 s run 9 of 9
+7be20995881e8ab6
+restamped 2026-12-13: 0c968c0 took one statement perf::add_compile(); out of ffp_ps.cpp, pshader.cpp, vshader.cpp; code_of of the generator's files 96f730953305af7e..58dd11b differs in those 3 statements only (no HLSL text); shader_seed.bin unchanged; 58dd11b x21 200 s run without a seed: 92 of 92 in the seed (100%)

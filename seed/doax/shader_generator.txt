@@ -1,2 +1,2 @@
-96f730953305af7e
-checked: run/seed_verify doax_ex2 49/49, run/seed_verify2 doax_ex4 52/52 (100%; then folded in), 2026-12-12
+7be20995881e8ab6
+restamped 2026-12-13: 0c968c0 took one statement perf::add_compile(); out of ffp_ps.cpp, pshader.cpp, vshader.cpp; code_of of the generator's files 96f730953305af7e..58dd11b differs in those 3 statements only (no HLSL text); shader_seed.bin unchanged; 58dd11b doax_ex2 48/48 (100%), the same 48 entry names as c27745d's run of it

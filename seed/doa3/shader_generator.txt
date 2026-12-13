@@ -1,2 +1,2 @@
-96f730953305af7e
-checked: run/seed_verify2 doa3_more6 31/31, doa3_story8 27/27 (100%; then folded in); run/ab_igpu_doa4: building 2.9 ms vs 1.1.0's 2.5, 2026-12-12
+7be20995881e8ab6
+restamped 2026-12-13: 0c968c0 took one statement perf::add_compile(); out of ffp_ps.cpp, pshader.cpp, vshader.cpp; code_of of the generator's files 96f730953305af7e..58dd11b differs in those 3 statements only (no HLSL text); shader_seed.bin unchanged; 58dd11b doa3_more6 28/48; the 20 missing are new fixed-function keys (14 a texture on stage 3, 3 another alpha argument, 2 alpha kill (one of them also the stage 3 texture), 2 the quad filter on stage 3), not one key's other HLSL; entries both runs made: 27, same names
