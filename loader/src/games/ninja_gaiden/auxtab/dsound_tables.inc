@@ -201,6 +201,7 @@ static const HleEntry kAuxDsoundXOD[] = {
     {0x001045aau, "IDirectSound_CreateSoundBuffer", "IDirectSound_CreateSoundBuffer", "s s s s", true},
     {0x001023aau, "IDirectSound_Release", "IDirectSound_Release", "s", true},
     {0x00103496u, "DirectSoundDoWork", "DirectSoundDoWork", "", false},
+    {0x001034bfu, "XAudioDownloadEffectsImage", "XAudioDownloadEffectsImage", "s s s s", true},
     {0x0010330eu, "IDirectSound_SetEffectData", "IDirectSound_SetEffectData", "s s s s s s", true},
     {0x00103338u, "IDirectSound_SetMixBinHeadroom", "IDirectSound_SetMixBinHeadroom", "s s s", true},
     {0x001023c5u, "IDirectSoundBuffer_Release", "IDirectSoundBuffer_Release", "s", true},

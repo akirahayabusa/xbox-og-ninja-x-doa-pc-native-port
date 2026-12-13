@@ -309,6 +309,7 @@ static const HleEntry kAuxDeviceXOD[] = {
     {0x000ea600u, "D3DDevice_Clear", "D3DDevice_Clear", "s s s s s s", true},
     {0x000ea330u, "D3DDevice_Swap", "D3DDevice_Swap", "s", true},
     {0x000e85a0u, "D3DDevice_GetBackBuffer2", "D3DDevice_GetBackBuffer2", "s", true},
+    {0x000e8270u, "D3DDevice_Reset", "D3DDevice_Reset", "s", true},
     {0x000e8320u, "D3DDevice_SetRenderTarget", "D3DDevice_SetRenderTarget", "s s", true},
     {0x000e8920u, "D3DDevice_GetDepthStencilSurface2", "D3DDevice_GetDepthStencilSurface2", "", true},
     {0x000e7eb0u, "D3DDevice_SetTransform", "D3DDevice_SetTransform", "s s", false},

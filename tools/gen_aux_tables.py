@@ -143,7 +143,8 @@ DSOUND_MASK_ROWS = [
 #   programs         its programs, in the tables' order; files: their input file names where not the program's name
 #   paths            where each program's XBE is, relative to the work dir; xbe_dir: <dir>/<file>.xbe for every one; else
 #                    ../game/x21/<name>.xbe
-#   skip             the replacements the group never gets; skip_more: more for some of its programs
+#   skip             the replacements the group never gets; skip_more: more for some of its programs; keep: some of
+#                    skip a program of it does get (its code calls them: the dashboard's Reset, its effects image)
 #   from_x21         builds of x2.1's own libraries: their entries and D3D data layout are x2.1's (tools/x21_map.py)
 #   extra_sections   library sections also replaced in a program
 #   named            functions XbSymbolDatabase does not know, named from the code: {program: {address: (lib, name, args)}}
@@ -156,11 +157,11 @@ DSOUND_MASK_ROWS = [
 class Group:
     def __init__(self, name, out, suffix, work, skip, programs=None, files=None, paths=None, xbe_dir=None, skip_more=None,
                  from_x21=(), extra_sections=None, named=None, native=None, same_libraries=None, native_more=None, agreed=(),
-                 xdk_layers=None):
+                 xdk_layers=None, keep=None):
         self.name, self.out, self.suffix, self.work, self.skip = name, out, suffix, work, skip
         self.files = files or {}
         self.programs = programs or list(self.files)
-        self.paths, self.xbe_dir, self.skip_more = paths or {}, xbe_dir, skip_more or {}
+        self.paths, self.xbe_dir, self.skip_more, self.keep = paths or {}, xbe_dir, skip_more or {}, keep or {}
         self.from_x21, self.extra_sections = set(from_x21), extra_sections or {}
         self.named, self.native = dict(named or {}), dict(native or {})
         self.same_libraries, self.agreed, self.xdk_layers = same_libraries or {}, list(agreed), xdk_layers or {}
@@ -169,7 +170,7 @@ class Group:
             if frm in self.named:
                 self.named[x] = {a + shift: v for a, v in self.named[frm].items()}
         assert all(x in self.programs for d in (self.paths, self.named, self.native, self.same_libraries, self.xdk_layers,
-                                                self.skip_more, self.extra_sections) for x in d), name
+                                                self.skip_more, self.extra_sections, self.keep) for x in d), name
 
     def xbe(self, work, x):
         if self.xbe_dir:
@@ -229,7 +230,11 @@ GROUPS = [
                            0x0008C9FB],
                 # the dashboard's Xbox Live part: the same functions of the same D3D library (matched by name and bytes)
                 'XOD': [0x000EBEF0, 0x000EBE60, 0x000EBFA0, 0x000EBFE0, 0x000E8FE0, 0x000EA4F0, 0x000E7EA0,
-                        0x0014C793]}),
+                        0x0014C793]},
+        # the dashboard calls two of the plain games' replacements from its own code (.text 0x4D323, 0x71E1B): its
+        # D3DDevice_Reset (0xE8270) and XAudioDownloadEffectsImage (0x1034BF, its "dspimage" section) are instruction
+        # for instruction Dead or Alive 1's (0x163A10 / 0x1AB55A: 66 and 172 instructions, addresses aside; docs/41 §4)
+        keep={'XOD': {'D3DDevice_Reset', 'XAudioDownloadEffectsImage'}}),
     # Dead or Alive (moved from the DOA port's tools/gen_aux_tables.py at doa-v1.1.0-final). Its inputs are in the DOA
     # port project's work dir: functions_<file>.csv, symbols_<file>.json and xbe/<file>.xbe, by these names.
     Group(
@@ -510,7 +515,7 @@ def generate(g, work, src):
                             break
                     if not s or s['addr'] in done or (tu != 'xdk' and s['addr'] in layer_done[x]):
                         continue
-                    if api in skip or api in g.skip_more.get(x, ()):
+                    if (api in skip and api not in g.keep.get(x, ())) or api in g.skip_more.get(x, ()):
                         continue
                     p = params if api in FIXED_PARAMS else sources(s)
                     if len(p.split()) != len(params.split()):
