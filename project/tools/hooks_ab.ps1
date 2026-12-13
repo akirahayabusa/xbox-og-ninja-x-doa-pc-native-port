@@ -26,11 +26,37 @@ foreach ($r in $runs) {
         $prog = Join-Path $side.bin $r.exe
         $hadPref = $null -ne (Get-ItemProperty $prefs -Name $prog -ErrorAction SilentlyContinue)
         if (-not $hadPref) { Set-ItemProperty $prefs -Name $prog -Value 'GpuPreference=2;' }
+        # A program that starts another (XLaunchNewImage) passes the next one the same --hooks-dump, and its log name
+        # with the next program's stem (kernel/k_misc.cpp relaunch: "game.log" for default.xbe): so the log is named
+        # by this program (game.<stem>.log, kept), and its dump is copied as soon as it is written (at the hooks'
+        # install, well before the program could start another), before the next program writes over it.
+        $stem = [IO.Path]::GetFileNameWithoutExtension($r.xbe)
+        $logFile = "$d\game.$stem.log"
+        Remove-Item -LiteralPath "$d\hooks.txt", "$d\hooks.first.txt" -ErrorAction SilentlyContinue
         try {
             $p = Start-Process -FilePath $prog -WorkingDirectory $side.bin -PassThru -ArgumentList @(
                 "`"$($r.xbe)`"", '--background', '--offline', '--window', '1280x720', '--timeout', $Seconds,
-                '--hdd', "`"$d\hdd`"", '--log', "`"$d\game.log`"", '--hooks-dump', "`"$d\hooks.txt`"")
-            if (-not $p.WaitForExit(($Seconds + 60) * 1000)) { Stop-Process -Id $p.Id -Force; "$($r.tag) $($side.n): killed" }
+                '--hdd', "`"$d\hdd`"", '--log', "`"$logFile`"", '--hooks-dump', "`"$d\hooks.txt`"")
+            $deadline = (Get-Date).AddSeconds($Seconds + 60)
+            while (-not $p.HasExited -and (Get-Date) -lt $deadline) {
+                if (-not (Test-Path -LiteralPath "$d\hooks.first.txt") -and (Test-Path -LiteralPath "$d\hooks.txt") -and
+                    (Select-String -LiteralPath $logFile -Pattern 'starting XBE entry point' -SimpleMatch -Quiet -ErrorAction SilentlyContinue)) {
+                    # the entry point is logged after the hooks are installed and the dump written (main.cpp)
+                    Copy-Item -LiteralPath "$d\hooks.txt" "$d\hooks.first.txt"
+                }
+                Start-Sleep -Milliseconds 50
+            }
+            if (-not $p.HasExited) { Stop-Process -Id $p.Id -Force; "$($r.tag) $($side.n): killed" }
+            # not copied while it ran (it ended, or started another program, between two looks): hooks.txt is still its
+            # own when it started none, or when the loader named the next program's dump apart (hooks.<stem>.txt, from
+            # the per-program dumps on); a dump this program logged as empty is empty whatever came after
+            if (-not (Test-Path -LiteralPath "$d\hooks.first.txt")) {
+                $relaunched = Select-String -LiteralPath $logFile -Pattern 'XLaunchNewImage' -SimpleMatch -Quiet -ErrorAction SilentlyContinue
+                $apart = Get-ChildItem -LiteralPath $d -Filter 'hooks.*.txt' | Where-Object { $_.Name -ne 'hooks.first.txt' }
+                $empty = Select-String -LiteralPath $logFile -Pattern 'hooks: --hooks-dump: 0 lines written' -SimpleMatch -Quiet -ErrorAction SilentlyContinue
+                if ((Test-Path -LiteralPath "$d\hooks.txt") -and (-not $relaunched -or $apart)) { Copy-Item -LiteralPath "$d\hooks.txt" "$d\hooks.first.txt" }
+                elseif ($empty) { New-Item -ItemType File -Force "$d\hooks.first.txt" | Out-Null }
+            }
         } finally { if (-not $hadPref) { Remove-ItemProperty $prefs -Name $prog -ErrorAction SilentlyContinue } }
         # a program that starts another (XLaunchNewImage: the downloader, Dead or Alive's boot program) ends as it starts the
         # new one: wait for every process of this build to end before the disk is deleted
@@ -41,7 +67,7 @@ foreach ($r in $runs) {
             try { Remove-Item -Recurse -Force -LiteralPath "$d\hdd" -ErrorAction Stop } catch { Start-Sleep -Seconds 1 }
         }
         if (Test-Path -LiteralPath "$d\hdd") { "$($r.tag) $($side.n): its disk could not be deleted"; exit 1 }
-        $log = if (Test-Path -LiteralPath "$d\game.log") { Get-Content -LiteralPath "$d\game.log" -Raw } else { '' }
+        $log = if (Test-Path -LiteralPath $logFile) { Get-Content -LiteralPath $logFile -Raw } else { '' }
         $chained = ([regex]::Matches($log, 'XLaunchNewImage')).Count
         $recognised = $log -match ("xbe: sha256 " + $r.sha + " \((?!UNKNOWN)")
         $setup = @()
@@ -51,9 +77,9 @@ foreach ($r in $runs) {
             if ($t -match '^(xbe: sha256|fs patch:|kernel: |hooks:|\[dsound\] I3DL2|game load:|fiber:|rdtsc:|exit menu:|ng04 exit menu:|music 5\.1:|\[cputex\]|\[sound\]|\[hud\]|live boxes:|image: game code|aspect|wide)') { $setup += $t }
         }
         $setup | Set-Content -LiteralPath "$d\setup.txt" -Encoding utf8
-        $hooks = if (Test-Path -LiteralPath "$d\hooks.txt") { Get-Content -LiteralPath "$d\hooks.txt" -Raw } else { $null }
+        $hooks = if (Test-Path -LiteralPath "$d\hooks.first.txt") { [string](Get-Content -LiteralPath "$d\hooks.first.txt" -Raw) } else { $null }
         $res[$side.n] = @{ hooks = $hooks; setup = ($setup -join "`n"); n = if ($hooks) { ($hooks -split "`n").Count } else { 0 };
-                           chained = $chained; ok = $recognised -and $hooks }
+                           chained = $chained; ok = $recognised -and (Test-Path -LiteralPath "$d\hooks.first.txt") }
     }
     if (-not ($res.old.ok -and $res.new.ok)) {
         $bad++
