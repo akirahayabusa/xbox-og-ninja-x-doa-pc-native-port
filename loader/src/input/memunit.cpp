@@ -28,6 +28,15 @@ uint32_t __stdcall XMountMUA(uint32_t dwPort, uint32_t dwSlot, char *pchDrive)
     return xk::RtlNtStatusToDosError(kNoDevice);
 }
 
+// As XMountMUA (the Xbox Live dashboard's 0x1460D4, ret 0xC: the same steps, mapping the unit's root instead of the
+// title's folder), for an empty slot the same result.
+uint32_t __stdcall XMountMURootA(uint32_t dwPort, uint32_t dwSlot, char *pchDrive)
+{
+    DTRACE("%u, %u, %p", dwPort, dwSlot, pchDrive);
+    if (pchDrive) *pchDrive = 0;
+    return xk::RtlNtStatusToDosError(kNoDevice);
+}
+
 // A unit not mounted: ERROR_INVALID_DRIVE, before anything else (the library's first test of its mounted mask).
 uint32_t __stdcall XUnmountMU(uint32_t dwPort, uint32_t dwSlot)
 {

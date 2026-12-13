@@ -99,6 +99,7 @@ static const HleEntry kAuxInputXOD[] = {
     {0x001459b7u, "XInputOpen", "XInputOpen", "s s s s", true},
     {0x00145a0du, "XInputClose", "XInputClose", "s", false},
     {0x00145bf1u, "XInputGetState", "XInputGetState", "s s", true},
+    {0x001460d4u, "XMountMURootA", "XMountMURootA", "s s s", true},
     {0x00146240u, "XUnmountMU", "XUnmountMU", "s s", true},
     {0x00145928u, "XGetDevices", "XGetDevices", "s", true},
     {0x001458e7u, "XGetDevicesWithMasks", "XGetDevicesWithMasks", "s s s", true},
