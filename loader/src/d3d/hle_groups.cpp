@@ -3,6 +3,7 @@
 #include "d3d/dispatch.h"
 
 #include <cstring>
+#include <map>
 
 namespace {
 
@@ -41,13 +42,26 @@ bool hle_registered_twice()
     return g_twice;
 }
 
+std::vector<const HleEntry *> hle_entries_in_effect(const HleGroup &group)
+{
+    std::vector<const HleEntry *> out;
+    std::map<uint32_t, size_t> at; // address -> its place in out
+    for (const HleSpan<HleEntry> &list : group.entries)
+        for (size_t i = 0; i < list.count; i++) {
+            const HleEntry &e = list.data[i];
+            if (!e.addr) continue;
+            auto it = at.find(e.addr);
+            if (it == at.end()) at[e.addr] = out.size(), out.push_back(&e);
+            else out[it->second] = &e;
+        }
+    return out;
+}
+
 const HleEntry *hle_entry_at(const HleGroup &group, uint32_t addr)
 {
-    const HleEntry *found = nullptr;
-    for (const HleSpan<HleEntry> &list : group.entries)
-        for (size_t i = 0; i < list.count; i++)
-            if (list.data[i].addr == addr) found = &list.data[i];
-    return found;
+    for (const HleEntry *e : hle_entries_in_effect(group))
+        if (e->addr == addr) return e;
+    return nullptr;
 }
 
 void hle_register(HleGroup group)

@@ -1,7 +1,8 @@
 // What the games can reach of the hooked libraries, against the HLE tables of this build: run by every build (loader
 // CMakeLists.txt reach_test; a failure fails it). The tables are the loader's own, registered as it registers them
 // (games/games.cpp register_game_hle), each program's found by its SHA-256 as the loader finds it
-// (build_profile.h build_profile_for, BuildProfile::tables, d3d/hle_groups.cpp hle_entry_at).
+// (build_profile.h build_profile_for, BuildProfile::tables, d3d/hle_groups.cpp hle_entry_at: the rows in effect, the
+// rule install_d3d_hooks takes them by too).
 //
 // The lists (tests/reach/, docs/41 §9) are generated from the programs themselves (project/tools/gen_reach_lists.py:
 // their XBEs and the loader's --hooks-dump of each, on a machine that has them):
@@ -20,7 +21,11 @@
 //   - a blocker or a stop of blockers.inc runs natively now (a row without a replacement): the chain opens;
 //   - a program with HLE tables is not in the lists (nor waived: not on the machine that wrote them), or one in the
 //     lists is not known (regenerate).
-// What it cannot see: the loader's own rules (R), a new program's code, an address computed at run time.
+// What it cannot see: a new program's code, an address computed at run time, and the loader's own rules (R): they
+// read the game's memory (dsound_native_code finds the library's code by its bytes, the initializers are the C++
+// initializer tables' contents), so R is what the generator read from the hooks dump and is not worked out again at
+// the build. A change to dsound_native_code or to the initializer tables' rule needs the hooks dumps and the lists
+// made again (project/tools/hooks_ab.ps1, then gen_reach_lists.py).
 //
 //   reach_test               the checks
 //   reach_test --states      reads "<sha256> <hex address>" lines, writes each line's state now (H / N / -, or ? for

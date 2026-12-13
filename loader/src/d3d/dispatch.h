@@ -75,10 +75,16 @@ struct HleGroup {
 void hle_register(HleGroup group);
 void hle_register_impls(const HleImpl *impls, size_t count);
 // What is registered (d3d/hle_groups.cpp): the tables of this name (nullptr: none), the replacements, whether a name of
-// either was registered twice; a group's entry at an address (at one address the later list wins), nullptr: none
+// either was registered twice
 const HleGroup *hle_group(const char *name);
 const std::vector<HleImpl> &hle_impls();
 bool hle_registered_twice();
+// The rows in effect, the one rule of which row a function gets (install_d3d_hooks and tests/reach_test.cpp both
+// take it from here): at one address the later list's row wins (a game's own rows after the shared ones); a row at
+// address 0 is not in this build, it is there for the others to find by name (gen_aux_tables.py: WSAStartup for
+// Ninja Gaiden 2004; installing it wrote a jump at 0, r830). hle_entries_in_effect: one a function, in the order the
+// lists first name them; hle_entry_at: the one at addr, nullptr: none
+std::vector<const HleEntry *> hle_entries_in_effect(const HleGroup &group);
 const HleEntry *hle_entry_at(const HleGroup &group, uint32_t addr);
 
 // Generated groups (tools/gen_aux_tables.py): per XBE name its functions, its layout, and one selector per core file's

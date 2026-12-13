@@ -96,6 +96,17 @@ LONG CALLBACK int3_handler(EXCEPTION_POINTERS *ep)
 
 namespace xd3d {
 
+namespace {
+// The replacement registered under name (two of one name stop the start: hle_registered_twice), nullptr: none
+const HleImpl *find_impl(const char *name)
+{
+    const HleImpl *found = nullptr;
+    for (const HleImpl &m : hle_impls())
+        if (!strcmp(m.name, name)) found = &m;
+    return found;
+}
+} // namespace
+
 bool install_d3d_hooks(const BuildProfile &profile)
 {
     // Whose HLE tables: the group of the build's name (BuildProfile::tables; registered by the games, games/games.h). A
@@ -152,31 +163,27 @@ bool install_d3d_hooks(const BuildProfile &profile)
         return false;
     };
 
+    // The rows in effect (hle_entries_in_effect: which row a function gets is decided there only); every row's
+    // replacement must be registered, the ones not in effect too
     std::vector<Hle> all;
     if (group) {
+        size_t rows = 0;
         for (const HleSpan<HleEntry> &list : group->entries)
-            for (size_t i = 0; i < list.count; i++) {
+            for (size_t i = 0; i < list.count; i++, rows++) {
                 const HleEntry &e = list.data[i];
-                void *fn = nullptr;
-                const char *static_only = nullptr;
-                if (e.impl) {
-                    for (const HleImpl &m : hle_impls())
-                        if (!strcmp(m.name, e.impl)) fn = m.fn, static_only = m.static_only;
-                    if (!fn) {
-                        logf("hooks: %s: %s (0x%08x) is to be replaced by %s, which no file registers", profile.name, e.name, e.addr, e.impl);
-                        return false;
-                    }
+                if (e.impl && !find_impl(e.impl)) {
+                    logf("hooks: %s: %s (0x%08x) is to be replaced by %s, which no file registers", profile.name, e.name, e.addr, e.impl);
+                    return false;
                 }
-                all.push_back({e.addr, e.name, fn, e.params, e.returns, static_only});
             }
-        logf("hooks: %s: %zu HLE entries; every other function in the hooked sections stops on first call", profile.name, all.size());
+        for (const HleEntry *e : hle_entries_in_effect(*group)) {
+            const HleImpl *m = e->impl ? find_impl(e->impl) : nullptr;
+            all.push_back({e->addr, e->name, m ? m->fn : nullptr, e->params, e->returns, m ? m->static_only : nullptr});
+        }
+        logf("hooks: %s: %zu HLE entries; every other function in the hooked sections stops on first call", profile.name, rows);
     } else {
         logf("hooks: %s has no HLE tables: every function in the hooked sections stops on first call", profile.name);
     }
-    // An entry at address 0 is not in this build: it is there for the others to find by name (gen_aux_tables.py),
-    // e.g. WSAStartup for Ninja Gaiden 2004; Ninja Gaiden Black takes its extra table as it is, and installing that
-    // entry wrote a jump at 0 (r830).
-    all.erase(std::remove_if(all.begin(), all.end(), [](const Hle &r) { return r.addr == 0; }), all.end());
     // C++ static initializers of the libraries (run by _cinit before main) only set up globals: keep them.
     // The initializer table ranges come from the build profile (read from XAPI's _rtinit / _cinit).
     std::vector<uint32_t> initializers;
@@ -208,9 +215,8 @@ bool install_d3d_hooks(const BuildProfile &profile)
             if (dumping) dump.push_back({f.addr, f.name, 'W'});
             continue;
         }
-        const Hle *h = nullptr;
-        for (const Hle &r : all)
-            if (r.addr == f.addr) h = &r;
+        auto in_effect = std::find_if(all.begin(), all.end(), [&](const Hle &r) { return r.addr == f.addr; });
+        const Hle *h = in_effect != all.end() ? &*in_effect : nullptr; // (one row an address: hle_entries_in_effect)
         if (!h && (std::find(keep.begin(), keep.end(), f.addr) != keep.end() ||
                    std::find(initializers.begin(), initializers.end(), f.addr) != initializers.end())) {
             native++;
