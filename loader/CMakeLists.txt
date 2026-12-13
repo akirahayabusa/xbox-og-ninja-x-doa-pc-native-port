@@ -31,9 +31,23 @@ function(ngb_version_info target type desc file)
   target_sources(${target} PRIVATE "${CMAKE_CURRENT_BINARY_DIR}/version_${target}.rc")
 endfunction()
 
+# The games' HLE tables and their registration (games/games.cpp: which programs, which tables): the runtime and
+# reach_test both build them, so a game is added here once.
+set(NGB_GAME_TABLE_SOURCES
+  src/games/black/hle_tables.cpp
+  src/games/ngb/hle_tables.cpp
+  src/games/ninja_gaiden/aux_tables.cpp
+  src/games/ninja_gaiden/programs.cpp
+  src/games/doa/doa_tables.cpp
+  src/games/doa/programs.cpp
+  src/games/games.cpp
+  src/games/kept_stops.cpp
+)
+
 # hayabusa.dll, the runtime of every game program (blackrt.dll before 2026-12-11, the user's decision when Dead or Alive
 # came in: one runtime, Dead or Alive port's name): XBE loader, HLE kernel, hooks. Everything that is real code lives here.
 add_library(hayabusa SHARED
+  ${NGB_GAME_TABLE_SOURCES}
   src/main.cpp
   src/log.cpp
   src/xbe.cpp
@@ -41,12 +55,10 @@ add_library(hayabusa SHARED
   src/xthread.cpp
   src/hooks.cpp
   src/games/black/black.cpp
-  src/games/black/hle_tables.cpp
   src/games/black/timing.cpp
   src/game_load.cpp
   src/games/black/fov.cpp
   src/games/doa/doa.cpp
-  src/games/doa/doa_tables.cpp
   src/games/ngb/ngb_aspect.cpp
   src/games/ngb/ngb_music51.cpp
   src/games/ngb/ngb_exitmenu.cpp
@@ -109,12 +121,6 @@ add_library(hayabusa SHARED
   src/fiber.cpp
   src/kernel/k_content.cpp
   src/games/ngb/d3d_ngb.cpp
-  src/games/ngb/hle_tables.cpp
-  src/games/ninja_gaiden/aux_tables.cpp
-  src/games/ninja_gaiden/programs.cpp
-  src/games/doa/programs.cpp
-  src/games/games.cpp
-  src/games/kept_stops.cpp
   src/d3d/dispatch.cpp
   src/d3d/hle_groups.cpp
   src/d3d/thunk.cpp
@@ -275,9 +281,7 @@ add_custom_command(TARGET thunk_test POST_BUILD COMMAND thunk_test COMMENT "thun
 add_dependencies(hayabusa thunk_test)
 # What the games can reach of the hooked libraries against this build's HLE tables (tests/reach_test.cpp; docs/41 §9):
 # the tables and the games' registration as the loader has them, the lists generated from the programs (tests/reach/)
-add_executable(reach_test ../tests/reach_test.cpp src/d3d/hle_groups.cpp src/games/games.cpp src/games/kept_stops.cpp
-  src/games/black/hle_tables.cpp src/games/ngb/hle_tables.cpp src/games/ninja_gaiden/aux_tables.cpp
-  src/games/ninja_gaiden/programs.cpp src/games/doa/doa_tables.cpp src/games/doa/programs.cpp)
+add_executable(reach_test ../tests/reach_test.cpp src/d3d/hle_groups.cpp ${NGB_GAME_TABLE_SOURCES})
 target_include_directories(reach_test PRIVATE src ../shared ../tests)
 target_compile_definitions(reach_test PRIVATE WIN32_LEAN_AND_MEAN NOMINMAX _CRT_SECURE_NO_WARNINGS UNICODE _UNICODE)
 target_compile_options(reach_test PRIVATE /W3 /utf-8 /EHsc)
