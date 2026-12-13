@@ -299,6 +299,22 @@ InsigniaDNS.exe」。原先只写了「关掉 TUN」。提示「DNS 被代理的
 - 页面比窗口高时可以滚动（dccfc07）；截断的文字鼠标悬停显示全文；状态用大白话（156e0ea）。
 - 测试参数（配 `--snap`）：`--import-now`、`--dash-now`、`--rebuild-now`、`--show-ask N`、`--show-help register`。
 
+## 离线：网卡模型拔了网线（2026-12-14）
+
+- 现象（用户，天诛3）：游戏里网络关闭（加载器离线），进账号选择后画面不动、不能后退，音乐照常。
+- 原因（反汇编，美版）：离线时 XNetStartup 被换成直接报 WSAENETDOWN（games/ngb/d3d_ngb.cpp）。0x3D210 调 XNetStartup（0x3D22D），
+  失败就提前返回，不调 WSAStartup 和 XOnlineStartup（0x3CBCB5）；调用者 0x2BCD2 不看返回值，照样进状态 1。状态 4 调
+  XOnlineGetUsers（0x3CB6B6 → 0x3CC617，[0x1BD4B54] 为 0 时返回 0x80150005），非 0 就跳 0x2BE90 每帧重试，没有后退处理。
+  线程采样：30 次里 28 次在主机等待，游戏循环照常（一直在等账号，不是死锁）。
+- 修法：离线时所有程序都用"网线没插"的网卡模型（net/nvnet.cpp；原来只给没有构建配置的程序，即 Insignia 设置助手）：
+  XNET 照原样启动，没有链路，发的帧全丢，不读主机身份，什么也不发；游戏用自己的方式发现连不上，和没插网线的主机一样。
+  dispatch.cpp 跳过 XNetStartup / WSAStartup 两行、MmGetPhysicalAddress 给 XNET 的 0x80000000 标记，都改为"网卡模型在"就生效
+  （nvnet_model_on）。对照：`--offline-net-stub`（原来的桩）。
+- 钩子对照（run/hooks_1214，52 个程序，改前 work/tenchu3/bin_pre1214 对改后，去掉替换函数名后比）：30 个程序的差别只有
+  XNetStartup（26 个）/ WSAStartup（24 个）两行由"替换"变为"照游戏原样"，以及随之少 1～2 的替换计数；其余 22 个相同，0 个失败。
+- 未证实：真机不插网线时天诛账号选择的表现（推断：XNet / XOnline 启动，登录时失败）；各游戏离线时线上菜单的实际表现
+  （待用户试玩）。
+
 ## 未完成 / 已知问题
 
 - 没实测：从排行榜建账号再回到游戏；2004 大师锦标赛进出仪表盘；重签导入的账号能否登录 Insignia（见上，风险不小）；仪表盘
