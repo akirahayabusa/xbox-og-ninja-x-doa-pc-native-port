@@ -443,7 +443,7 @@ void switch_module(int m, bool remember)
         return;
     }
     g.module = m;
-    g_text_doa = game().series == kSeriesDoa;
+    g_text_series = game().series;
     if (remember) {
         ini_set(L"module", kGames[m].key);
         ini_set(series().last_key, kGames[m].key);

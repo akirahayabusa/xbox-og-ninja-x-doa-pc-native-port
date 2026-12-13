@@ -1,5 +1,7 @@
 #include "strings.h"
 
+#include <iterator>
+
 Lang g_lang = Lang::Zh;
 
 namespace {
@@ -14,32 +16,36 @@ const Pair kText[(int)Str::Count] = {
 #undef X
 };
 
-const struct {
+// A series' own wording of texts strings.inc words otherwise
+struct Own {
     Str name;
     Pair text;
-} kDoaText[] = {
+};
+const Own kDoaText[] = {
 #define X(name, zh, en) {Str::name, {zh, en}},
 #include "strings_doa.inc"
 #undef X
 };
 
-// Each text's wording while a Dead or Alive game is shown: its own where strings_doa.inc has one
-struct DoaTable {
+// Each text's wording while a series' game is shown: the series' own where it has one, else strings.inc's
+struct SeriesTable {
     const Pair *text[(int)Str::Count];
-    DoaTable()
+    SeriesTable(const Own *own = nullptr, size_t n = 0)
     {
         for (int i = 0; i < (int)Str::Count; i++) text[i] = &kText[i];
-        for (const auto &v : kDoaText) text[(int)v.name] = &v.text;
+        for (size_t i = 0; i < n; i++) text[(int)own[i].name] = &own[i].text;
     }
 };
-const DoaTable kDoa;
+// In games.h's Series order: Ninja Gaiden (strings.inc), Dead or Alive
+const SeriesTable kSeriesText[] = {SeriesTable(), SeriesTable(kDoaText, std::size(kDoaText))};
 
 } // namespace
 
-bool g_text_doa = false;
+int g_text_series = 0;
 
 const wchar_t *S(Str s)
 {
-    const Pair &p = g_text_doa ? *kDoa.text[(int)s] : kText[(int)s];
+    const int t = g_text_series >= 0 && g_text_series < (int)std::size(kSeriesText) ? g_text_series : 0;
+    const Pair &p = *kSeriesText[t].text[(int)s];
     return g_lang == Lang::Zh ? p.zh : p.en;
 }

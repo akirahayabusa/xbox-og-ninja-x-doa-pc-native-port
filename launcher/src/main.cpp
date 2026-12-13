@@ -288,7 +288,7 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int show)
     if (lang.empty()) g_lang = PRIMARYLANGID(GetUserDefaultUILanguage()) == LANG_CHINESE ? Lang::Zh : Lang::En;
     else g_lang = lang == L"en" ? Lang::En : Lang::Zh;
     g.module = game_by_key(ini_get(L"module").c_str());
-    g_text_doa = game().series == kSeriesDoa;
+    g_text_series = game().series;
     carry_over_gpu_preference();
     saves::set_title(saves_title(), game().tdata_saves);
     g.game = saved_game();

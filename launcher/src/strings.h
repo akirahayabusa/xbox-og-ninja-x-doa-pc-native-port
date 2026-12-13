@@ -3,8 +3,9 @@
 
 enum class Lang { Zh, En };
 extern Lang g_lang;
-// Dead or Alive's wording (strings_doa.inc) where it words a text otherwise: set while a Dead or Alive game is shown
-extern bool g_text_doa;
+// The shown game's series (games.h Series): S() gives its own wording of a text where its series has one
+// (strings_doa.inc); the first series' is strings.inc itself
+extern int g_text_series;
 
 enum class Str {
 #define X(name, zh, en) name,
