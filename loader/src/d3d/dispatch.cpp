@@ -46,6 +46,11 @@ extern "C" void __stdcall rt_lib_unimplemented(uint32_t index, const uint32_t *f
     const XbeSection *sec = image_xbe() ? image_xbe()->section_containing(f.addr) : nullptr;
     const char *lib = sec ? sec->name.c_str() : "?";
     logf("==== UNIMPLEMENTED %s: %s (0x%08x), thread '%s'", lib, f.name, f.addr, t ? t->name : "host");
+    // What the lists say of it (docs/41 §9): a stop kept by the user's decision, or one none has (a way to it that
+    // project/tools/gen_reach_lists.py did not see: a lead to report)
+    if (g_cfg.profile) logf("    program: %s (title %08x)", g_cfg.profile->name, g_cfg.profile->title_id);
+    if (const KeptStop *k = kept_stop(g_cfg.profile, f.addr)) logf("    kept stop: %s, %s", k->where, k->why);
+    else logf("    not in kept: a path the census did not see (docs/41 §9)");
     logf("    called from %08x %s", frame[0], sym_name(frame[0]).c_str());
     logf("    eax=%08x ecx=%08x edx=%08x  stack args: %08x %08x %08x %08x %08x %08x", eax, ecx, edx, frame[1], frame[2], frame[3],
          frame[4], frame[5], frame[6]);
