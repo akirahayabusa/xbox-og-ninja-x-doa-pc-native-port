@@ -3,8 +3,10 @@
   python -I project/tools/lib_reach.py up   <xbe> <disasm dir> <functions.csv> <tables dir> <table suffix> <hex>...
   python -I project/tools/lib_reach.py dtor <xbe> <disasm dir> <functions.csv> <tables dir> <table suffix> <hex>
 
-up: the callers of each function, upward. A chain stops at a function the game's tables replace whole (a row with impl
-true: its body never runs) and is printed "[HLE]". For every function on the way: the places in the XBE holding its
+up: the callers of each function, upward. A chain stops at a function the game's tables replace whole (a row whose
+impl is a name, not nullptr: its body never runs) and is printed "[HLE]"; a row with impl nullptr runs the library's
+own code, "[run natively]". Only rows with an address are read: a replacement found by name (address 0 in the
+catalogue) is not seen, so its chain goes on upward (it can say reachable wrongly, never unreachable). For every function on the way: the places in the XBE holding its
 address as a 32-bit value, with their section (a vtable or callback the call graph does not show; .XTLID is the
 library's table of function numbers and addresses, which no code reads).
 
@@ -67,7 +69,7 @@ class Program:
     @staticmethod
     def _tables(folder, suffix):
         head = re.compile(r'static const HleEntry k\w*?' + re.escape(suffix) + r'\[\]')
-        row = re.compile(r'\{0x([0-9a-fA-F]+)u, "[^"]*", [^,]*, "[^"]*", (true|false)\}')
+        row = re.compile(r'\{0x([0-9a-fA-F]+)u, "[^"]*", (nullptr|"[^"]*"), "[^"]*", (?:true|false)\}')
         out = {}
         for f in sorted(os.listdir(folder)):
             if not f.endswith('.inc'):
@@ -77,7 +79,7 @@ class Program:
                 if line.startswith('static const HleEntry'):
                     on = bool(head.search(line))
                 elif on and (m := row.search(line)):
-                    out[int(m.group(1), 16)] = m.group(2) == 'true'
+                    out[int(m.group(1), 16)] = m.group(2) != 'nullptr'  # impl nullptr: the library's own code runs
         return out
 
     def owner(self, a):
