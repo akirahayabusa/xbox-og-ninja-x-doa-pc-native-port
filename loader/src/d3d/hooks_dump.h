@@ -15,6 +15,7 @@ struct HookRecord {
     const void *impl;   // H / O: the replacement
     const char *params; // H / O
     bool returns;       // H / O
+    const char *static_only = nullptr; // H / O: HleImpl::static_only (written " static-only"; absent, the line is as before)
 };
 
 void hooks_dump_write(const std::wstring &path, std::vector<HookRecord> records);

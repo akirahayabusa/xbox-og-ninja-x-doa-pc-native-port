@@ -171,15 +171,16 @@ bool install_d3d_hooks(const BuildProfile &profile)
             for (size_t i = 0; i < list.count; i++) {
                 const HleEntry &e = list.data[i];
                 void *fn = nullptr;
+                const char *static_only = nullptr;
                 if (e.impl) {
                     for (const HleImpl &m : impls())
-                        if (!strcmp(m.name, e.impl)) fn = m.fn;
+                        if (!strcmp(m.name, e.impl)) fn = m.fn, static_only = m.static_only;
                     if (!fn) {
                         logf("hooks: %s: %s (0x%08x) is to be replaced by %s, which no file registers", profile.name, e.name, e.addr, e.impl);
                         return false;
                     }
                 }
-                all.push_back({e.addr, e.name, fn, e.params, e.returns});
+                all.push_back({e.addr, e.name, fn, e.params, e.returns, static_only});
             }
         logf("hooks: %s: %zu HLE entries; every other function in the hooked sections stops on first call", profile.name, all.size());
     } else {
@@ -255,7 +256,8 @@ bool install_d3d_hooks(const BuildProfile &profile)
             target = t;
             stopped++;
         }
-        if (dumping) dump.push_back({f.addr, f.name, h ? 'H' : room >= 5 ? 'S' : 'I', h ? h->impl : nullptr, h ? h->params : nullptr, h && h->returns});
+        if (dumping) dump.push_back({f.addr, f.name, h ? 'H' : room >= 5 ? 'S' : 'I', h ? h->impl : nullptr, h ? h->params : nullptr, h && h->returns,
+                                         h ? h->static_only : nullptr});
         if (room >= 5) {
             write_jmp(fn, target);
             if (h) jump_end = f.addr + 5, jump_of = f.name;
@@ -280,7 +282,7 @@ bool install_d3d_hooks(const BuildProfile &profile)
             n_timed += span;
             write_jmp((uint8_t *)(uintptr_t)r.addr, make_thunk(r, span));
             replaced++;
-            if (dumping) dump.push_back({r.addr, r.name, 'O', r.impl, r.params, r.returns});
+            if (dumping) dump.push_back({r.addr, r.name, 'O', r.impl, r.params, r.returns, r.static_only});
         }
     }
     AddVectoredExceptionHandler(1, int3_handler);

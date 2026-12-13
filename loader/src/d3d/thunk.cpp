@@ -98,6 +98,54 @@ void write_jmp(uint8_t *from, const void *to)
     memcpy(from + 1, &rel, 4);
 }
 
+// The gate in front of a replacement only checked against the library's disassembly (dispatch.h HleImpl::static_only).
+// It takes the place of the replacement's address in the thunk's `mov eax, impl; call eax`, so the thunk's whole path
+// (registers and XMM0-7 kept, parameters arranged, the load meter) is the same on every call, the first included; the
+// gate is `jmp [slot]`, and slot starts at a stub that logs the first call, sets slot to the replacement and jumps
+// through slot, then every call goes from the gate straight to the replacement. The stub runs where the replacement
+// would: after the thunk saved XMM0-7, with the replacement's parameters and the thunk's return address on the stack,
+// which it leaves as they are (pushad / pushfd and their pops around a stdcall). Two threads at once: both log through
+// one InterlockedExchange (one line) and both store the same slot; neither waits.
+struct FirstCall {
+    void *volatile slot;
+    void *fn;
+    const char *name, *where;
+    volatile LONG told;
+};
+
+void __stdcall first_call_note(FirstCall *g)
+{
+    if (!InterlockedExchange(&g->told, 1))
+        logf("hle: first call of %s (statically checked only, %s)", g->name, g->where);
+    InterlockedExchangePointer((void *volatile *)&g->slot, g->fn);
+}
+
+void *first_call_gate(const Hle &h)
+{
+    auto *g = new FirstCall{nullptr, h.impl, h.name, h.static_only, 0};
+    const uint32_t slot = (uint32_t)(uintptr_t)&g->slot;
+    uint8_t *note = code_alloc(32);
+    int n = 0;
+    note[n++] = 0x60; // pushad
+    note[n++] = 0x9C; // pushfd
+    note[n++] = 0x68; // push g
+    uint32_t a = (uint32_t)(uintptr_t)g;
+    memcpy(note + n, &a, 4), n += 4;
+    note[n++] = 0xB8; // mov eax, first_call_note
+    a = (uint32_t)(uintptr_t)&first_call_note;
+    memcpy(note + n, &a, 4), n += 4;
+    note[n++] = 0xFF, note[n++] = 0xD0; // call eax (stdcall: pops g)
+    note[n++] = 0x9D; // popfd
+    note[n++] = 0x61; // popad
+    note[n++] = 0xFF, note[n++] = 0x25; // jmp dword ptr [slot]: the replacement now
+    memcpy(note + n, &slot, 4);
+    g->slot = note;
+    uint8_t *gate = code_alloc(6);
+    gate[0] = 0xFF, gate[1] = 0x25; // jmp dword ptr [slot]
+    memcpy(gate + 2, &slot, 4);
+    return gate;
+}
+
 // Generate the thunk described in dispatch.h. Returns nullptr on a bad spec. `span`: a D3D library call, timed for the
 // engine's load meter (game_load.cpp).
 void *make_thunk(const Hle &h, bool span)
@@ -159,8 +207,8 @@ void *make_thunk(const Hle &h, bool span)
         }
         pushed++;
     }
-    buf[n++] = 0xB8; // mov eax, impl
-    uint32_t impl = (uint32_t)(uintptr_t)h.impl;
+    buf[n++] = 0xB8; // mov eax, impl (or its first-call gate)
+    uint32_t impl = (uint32_t)(uintptr_t)(h.static_only ? first_call_gate(h) : h.impl);
     memcpy(buf + n, &impl, 4);
     n += 4;
     buf[n++] = 0xFF; buf[n++] = 0xD0; // call eax (impl is __stdcall: pops its parameters)

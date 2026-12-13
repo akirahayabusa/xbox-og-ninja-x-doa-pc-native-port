@@ -22,6 +22,7 @@ struct Hle {
     void *impl;
     const char *params;
     bool returns;
+    const char *static_only = nullptr; // HleImpl::static_only of impl: called through a gate that logs its first call
 };
 
 // The HLE tables are data (docs/35 §5b): a program's are registered by its game (games/<game>/, tools/gen_*.py),
@@ -49,8 +50,14 @@ struct LibFunc {
 struct HleImpl {
     const char *name;
     void *fn;
+    // Non-null: written from the library's disassembly but never seen running (where the comparison is written down,
+    // e.g. "docs/41 §2"). Its entries call it through a gate that logs its first call once, then jumps straight to it;
+    // the others' thunks are as without the field. Taken off, in a commit with the log of the run that reached it,
+    // once it has run right. tools/static_only.py lists them.
+    const char *static_only = nullptr;
 };
 #define HLE_IMPL(fn) {#fn, (void *)&fn}
+#define HLE_IMPL_STATIC_ONLY(fn, where) {#fn, (void *)&fn, where}
 
 template <class T> struct HleSpan {
     const T *data;

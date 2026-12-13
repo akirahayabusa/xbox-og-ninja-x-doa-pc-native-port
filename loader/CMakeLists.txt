@@ -264,6 +264,13 @@ target_include_directories(ports_test PRIVATE src)
 target_compile_options(ports_test PRIVATE /W3 /utf-8 /EHsc)
 add_custom_command(TARGET ports_test POST_BUILD COMMAND ports_test COMMENT "ports test")
 add_dependencies(hayabusa ports_test)
+# The first-call gate of the HLE thunks (d3d/thunk.cpp: dispatch.h HleImpl::static_only) against the plain thunk
+add_executable(thunk_test ../tests/thunk_test.cpp src/d3d/thunk.cpp)
+target_include_directories(thunk_test PRIVATE src)
+target_compile_options(thunk_test PRIVATE /W3 /utf-8 /EHsc)
+add_custom_command(TARGET thunk_test POST_BUILD COMMAND thunk_test COMMENT "thunk test")
+add_dependencies(hayabusa thunk_test)
+
 # The keyboard's two players and the players' pad remapping (input/padkeys.cpp), alone, with a keyboard of its own
 # (tests/padkeys_test.cpp, from doa-native: DOA's release ran it)
 add_executable(padkeys_test ../tests/padkeys_test.cpp src/input/padkeys.cpp ../shared/keynames.cpp)

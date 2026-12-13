@@ -58,6 +58,7 @@ void hooks_dump_write(const std::wstring &path, std::vector<HookRecord> records)
         fprintf(f, "%08x %c %s", r.addr, r.kind, r.name ? r.name : "");
         if (r.kind == 'H' || r.kind == 'O')
             fprintf(f, " -> %s (%s)%s", sym ? symbol_of(r.impl).c_str() : "?", r.params ? r.params : "", r.returns ? " returns" : "");
+        if ((r.kind == 'H' || r.kind == 'O') && r.static_only) fputs(" static-only", f);
         fputc('\n', f);
     }
     fclose(f);
