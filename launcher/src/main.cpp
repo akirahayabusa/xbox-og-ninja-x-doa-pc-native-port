@@ -243,7 +243,7 @@ int snap(const wchar_t *out, int page)
     D2D1_RENDER_TARGET_PROPERTIES p = D2D1::RenderTargetProperties(
         D2D1_RENDER_TARGET_TYPE_DEFAULT, D2D1::PixelFormat(DXGI_FORMAT_B8G8R8A8_UNORM, D2D1_ALPHA_MODE_PREMULTIPLIED), 96, 96);
     if (FAILED(g.d2d->CreateWicBitmapRenderTarget(bmp, p, &rt))) return 1;
-    ID2D1Bitmap *hero = to_bitmap(rt, g.hero_src[g.module] ? g.hero_src[g.module] : g.hero_src[kBlack]), *texture = to_bitmap(rt, g.texture_src);
+    ID2D1Bitmap *hero = to_bitmap(rt, g.hero_src[g.module]), *texture = to_bitmap(rt, g.texture_src);
     ID2D1Bitmap *pay[2] = {to_bitmap(rt, g.pay_src[0]), to_bitmap(rt, g.pay_src[1])};
     rt->BeginDraw();
     Painter pt{rt, hero, texture, pay};

@@ -25,6 +25,7 @@ struct Painter {
     void gradient(D2D1_RECT_F r, D2D1_POINT_2F p0, D2D1_COLOR_F a, D2D1_POINT_2F p1, D2D1_COLOR_F b);
 
     void background();
+    void no_art(D2D1_RECT_F r); // a game without key art: its series' name large over thin diagonal stripes
 
     void nav();
 

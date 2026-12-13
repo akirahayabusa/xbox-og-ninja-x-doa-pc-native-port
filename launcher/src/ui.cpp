@@ -27,6 +27,7 @@ bool inside(const D2D1_RECT_F &r, float x, float y) { return x >= r.left && x < 
 
 IWICBitmapSource *load_jpeg(int id)
 {
+    if (!id) return nullptr; // a game with no key art of its own (GameInfo::hero 0)
     HRSRC r = FindResourceW(nullptr, MAKEINTRESOURCEW(id), (LPCWSTR)RT_RCDATA);
     if (!r) return nullptr;
     void *data = LockResource(LoadResource(nullptr, r));
@@ -148,7 +149,7 @@ void paint()
         made_for = g.rt;
     }
     g.rt->BeginDraw();
-    Painter p{g.rt, hero[g.module] ? hero[g.module] : hero[kBlack], texture, pay}; // no art of its own: Black's
+    Painter p{g.rt, hero[g.module], texture, pay}; // none: the series' name over stripes (Painter::background)
     p.draw();
     if (g.rt->EndDraw() == D2DERR_RECREATE_TARGET) {
         for (auto &b : hero) release(b);
@@ -348,14 +349,32 @@ void Painter::background()
         }
         gradient({0, 0, kW, kH}, {0, 0}, rgb(kInk, 0.80f), {0, kH}, rgb(kInk, 0.92f));
     }
-    if (hero) { // the key art at the top right, fading into the page on the left and at the bottom
+    { // the key art at the top right, fading into the page on the left and at the bottom
         D2D1_RECT_F r = {kW - 900, 0, kW, game().hero_h};
-        rt->DrawBitmap(hero, r, 0.62f, D2D1_BITMAP_INTERPOLATION_MODE_LINEAR);
+        if (hero) rt->DrawBitmap(hero, r, 0.62f, D2D1_BITMAP_INTERPOLATION_MODE_LINEAR);
+        else no_art(r);
         gradient({r.left, r.top, r.left + 420, r.bottom}, {r.left, 0}, rgb(kInk, 1.0f), {r.left + 420, 0}, rgb(kInk, 0.0f));
         gradient({r.left, r.bottom - 200, r.right, r.bottom}, {0, r.bottom - 200}, rgb(kInk, 0.0f), {0, r.bottom}, rgb(kInk, 0.88f));
         fill({r.left, r.bottom, r.right, kH}, kInk, 0.88f);
         gradient({r.left, r.bottom, r.right, kH}, {0, r.bottom}, rgb(kInk, 0.0f), {0, kH}, rgb(kInk, 0.4f));
     }
+}
+
+// Where a game has no key art (Tenchu 3 until the user picks a picture of theirs): thin gold stripes at 45 degrees and the
+// series' Latin name large and faint, under the same fades as the art, so the page keeps its shape and look
+void Painter::no_art(D2D1_RECT_F r)
+{
+    rt->PushAxisAlignedClip(r, D2D1_ANTIALIAS_MODE_ALIASED);
+    ID2D1SolidColorBrush *b = nullptr;
+    rt->CreateSolidColorBrush(rgb(kGold, 0.07f), &b);
+    if (b) {
+        const float h = r.bottom - r.top;
+        for (float x = r.left - h; x < r.right; x += 18) rt->DrawLine({x, r.bottom}, {x + h, r.top}, b, 1.0f);
+        b->Release();
+    }
+    text(series().latin_name, {r.left + 300, r.top + 90, r.right + 200, r.top + 260}, 120, kBone, 0.07f,
+         DWRITE_FONT_WEIGHT_BLACK, L"Segoe UI");
+    rt->PopAxisAlignedClip();
 }
 
 void Painter::nav()
