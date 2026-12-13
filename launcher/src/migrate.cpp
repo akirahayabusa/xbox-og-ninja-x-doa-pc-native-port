@@ -329,7 +329,7 @@ std::wstring describe(const Plan &p)
     if (p.setting_lines) {
         std::vector<std::wstring> series;
         for (int i = 0; i < kSeriesCount; i++)
-            if (p.series[i]) series.push_back(S(kSeries[i].tab));
+            if (p.series[i]) series.push_back(S(kSeries[i].name));
         line(Str::MigrateSettings, join(series));
     }
     if (!p.saves.empty()) {

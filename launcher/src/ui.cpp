@@ -370,15 +370,29 @@ void Painter::nav()
         text(se.latin_name, {28, 24, kNavW - 4, 64}, se.latin_size, kBone, 1.0f, DWRITE_FONT_WEIGHT_BLACK, L"Segoe UI");
     text(game().brand, {29, 64, kNavW - 12, 82}, 11.5f, kGold, 1.0f,
          DWRITE_FONT_WEIGHT_SEMI_BOLD, L"Segoe UI", DWRITE_TEXT_ALIGNMENT_LEADING, 2.2f);
-    // the series (both always: the other's install page is a click away, docs/37 §2)
-    for (int i = 0; i < kSeriesCount; i++) {
-        D2D1_RECT_F r = {28.0f + i * 92, 90, 28.0f + i * 92 + 88, 112};
-        bool on = game().series == i, hov = g.hover == kHitSeries + i;
-        g_hits.push_back({kHitSeries + i, r, [i] { switch_series(i); }});
-        if (on) fill(r, kGold, 0.10f, 11);
-        stroke(r, on ? kGold : kInk3, on ? 0.8f : 1.0f, 11);
-        text(S(kSeries[i].tab), r, 12, on || hov ? kBone : kAsh, 1.0f,
-             on ? DWRITE_FONT_WEIGHT_SEMI_BOLD : DWRITE_FONT_WEIGHT_NORMAL, nullptr, DWRITE_TEXT_ALIGNMENT_CENTER);
+    // the series (all always: another's install page is a click away, docs/37 §2), one row as wide as the games' two
+    // columns (28 to 208): each cell its name's width and an even share of the rest, so no name wraps or is cut
+    // (ui-ux-pro-max, Compact Label Overflow); the names a size smaller, down to 10, if they would not fit so
+    {
+        const float left = 28, right = 208, gap = 4, min_pad = 12;
+        float w[kSeriesCount], sum = 0, size = 12;
+        for (;; size -= 0.5f) {
+            sum = 0;
+            for (int i = 0; i < kSeriesCount; i++) sum += w[i] = measure(S(kSeries[i].tab), size, DWRITE_FONT_WEIGHT_SEMI_BOLD);
+            if (sum + kSeriesCount * min_pad + (kSeriesCount - 1) * gap <= right - left || size <= 10) break;
+        }
+        const float pad = (right - left - (kSeriesCount - 1) * gap - sum) / kSeriesCount;
+        float x = left;
+        for (int i = 0; i < kSeriesCount; i++) {
+            D2D1_RECT_F r = {x, 90, i == kSeriesCount - 1 ? right : x + w[i] + pad, 112};
+            x = r.right + gap;
+            bool on = game().series == i, hov = g.hover == kHitSeries + i;
+            g_hits.push_back({kHitSeries + i, r, [i] { switch_series(i); }});
+            if (on) fill(r, kGold, 0.10f, 11);
+            stroke(r, on ? kGold : kInk3, on ? 0.8f : 1.0f, 11);
+            text(S(kSeries[i].tab), r, size, on || hov ? kBone : kAsh, 1.0f,
+                 on ? DWRITE_FONT_WEIGHT_SEMI_BOLD : DWRITE_FONT_WEIGHT_NORMAL, nullptr, DWRITE_TEXT_ALIGNMENT_CENTER);
+        }
     }
     // its games, two to a row (Ninja Gaiden: Black | 2004; Dead or Alive: 1U 2U / 3 X)
     for (int i = 0, n = 0; i < kGameCount; i++) {
