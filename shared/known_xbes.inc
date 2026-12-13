@@ -93,12 +93,13 @@ X("c7a0371905698076e1a70854a46b042cd302c833b742f41b4d368f02671e390e", "default.x
 // Dead or Alive Xtreme Beach Volleyball (XDK 4928)
 X("053d44e885fa33c1d15d909a533f39dfbd976e97eeaf67e4fdef8438ea7e5c54", "default.xbe", E_DOAX, Main, kProfileDoax)
 
-// ---- Tenchu 3: the loader's only until the launcher installs it (editions 0, Other; project/docs/40)
-X("a77bf685c53ea4914ef752db8165123bf3a5db62c0c028b546373ae34bc4b5be", "default.xbe", 0, Other, kProfileTenchu3Jp)
-X("0d8203f74d9476dd93637bfbf3d75855b29daf576b752e77600d4ff8460a9d34", "default.xbe", 0, Other, kProfileTenchu3Us)
-X("c837f74f64ff919dd40a0964588e67b8980d009056312d9faba089c9d7576ec0", "default.xbe", 0, Other, kProfileTenchu3EuBoot)
-X("878032c73b27bf49a1acc6d6ad508a673a1045ec88489ff13fd0797a4231a3e3", "UK.xbe", 0, Other, kProfileTenchu3Uk)
-X("5018d036a11f2f29b0f1877f08990ae7f176cb5577b5e17f6bf27831cd883600", "France.xbe", 0, Other, kProfileTenchu3Fr)
+// ---- Tenchu 3 (loader/src/games/tenchu/profiles.h; project/docs/39, 40): the Japanese and US discs' default.xbe; the
+// European disc's default.xbe chooses UK.xbe or France.xbe by the console's language, both on the disc
+X("a77bf685c53ea4914ef752db8165123bf3a5db62c0c028b546373ae34bc4b5be", "default.xbe", E_T3JP, Main, kProfileTenchu3Jp)
+X("0d8203f74d9476dd93637bfbf3d75855b29daf576b752e77600d4ff8460a9d34", "default.xbe", E_T3US, Main, kProfileTenchu3Us)
+X("c837f74f64ff919dd40a0964588e67b8980d009056312d9faba089c9d7576ec0", "default.xbe", E_T3EU, Main, kProfileTenchu3EuBoot)
+X("878032c73b27bf49a1acc6d6ad508a673a1045ec88489ff13fd0797a4231a3e3", "UK.xbe", E_T3EU, Bundled, kProfileTenchu3Uk)
+X("5018d036a11f2f29b0f1877f08990ae7f176cb5577b5e17f6bf27831cd883600", "France.xbe", E_T3EU, Bundled, kProfileTenchu3Fr)
 
 // ---- not a game of the launcher's
 X("df2739c372d254a90aeeccf5971d12097f22d89fbb90db021fda96dd4deb68f6", "default.xbe", 0, Other, kProfileBlack) // BLACK (Criterion), black-pc's

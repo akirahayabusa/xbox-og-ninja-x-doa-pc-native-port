@@ -1,0 +1,119 @@
+// Tenchu 3's wording of texts Ninja Gaiden's launcher words otherwise: X(name, Simplified Chinese, English), the name
+// one of strings.inc. S() gives these while Tenchu 3 is shown (strings.cpp). Only what the port has shown is claimed
+// (project/docs/40); what is not tested yet is said to be so. Texts with nothing of a game's own are Dead or Alive's
+// words (strings_doa.inc), where Ninja Gaiden's quote its own measurements.
+
+X(HelpInstalled,
+  L"这里是游戏所在的文件夹：从镜像安装时装到这里，开始游戏时也从这里启动。\n\n"
+  L"点「更改…」选一个文件夹：如果里面已经有解包好的游戏，就直接使用，不需要重新安装；如果是空文件夹，就可以从上方的镜像安装到这里。「默认路径」会改回启动器旁边的 game_tenchu3 文件夹。\n\n"
+  L"核对会计算游戏程序的 SHA-256（欧版还有英文版 UK.xbe 和法文版 France.xbe）：金色的「已核对」表示是支持的版本（日版、美版、欧版光盘）；红色表示缺少文件或是别的版本，游戏可能无法启动。\n\n"
+  L"存档不在游戏文件夹里，更换路径不会影响存档。",
+  L"This is the game's folder: an install from an image goes here, and the game starts from here.\n\n"
+  L"Choose a folder with \"Change\": if the game is already extracted there it is used as it is; if the folder is empty, "
+  L"install into it from an image above. \"Default\" goes back to the game_tenchu3 folder next to the launcher.\n\n"
+  L"The check computes the programs’ SHA-256 (on the European disc also UK.xbe and France.xbe, its English and French "
+  L"games): a gold \"Checked\" line means a supported build (the Japanese, US or European disc); red means a file is "
+  L"missing or another build, and the game may not start.\n\n"
+  L"Saved games are not kept in the game folder, so changing it does not touch them.")
+X(AboutTitle, L"天诛 参 · PC 原生移植", L"Tenchu: Return from Darkness · native PC port")
+X(AboutDesc,
+  L"《天诛 参》（初代 Xbox）的非官方 Windows 原生移植，和忍者龙剑传、死或生在同一个启动器里，在左上角切换。支持日版《天誅 参 ～回帰ノ章～》、美版和欧版（英文 / 法文）光盘镜像。"
+  L"目前日版、美版和欧版英文版能进到第一关，欧版法文版能启动；手柄、存档和联网还没有在实际游玩中测过。需要你自己合法取得的游戏镜像。",
+  L"An unofficial native Windows port of Tenchu: Return from Darkness for the original Xbox, in one launcher with Ninja "
+  L"Gaiden and Dead or Alive; switch at the top left. The Japanese (Kaiki no Shou), US and European (English / French) "
+  L"disc images. The Japanese, US and English European games reach the first level so far, the French one starts; "
+  L"controllers, saves and online play are not tested in real play yet. Your own legally obtained game image is required.")
+X(LegalText,
+  L"本项目与 FromSoftware、K2、Activision 及 Microsoft 无关，也未获其认可。天诛（Tenchu）是其权利人的商标，Xbox 是 Microsoft 的商标。"
+  L"本程序不含游戏代码或数据，也不含 Microsoft Xbox 开发包的代码。请使用自己合法取得的游戏。",
+  L"This project is not affiliated with or endorsed by FromSoftware, K2, Activision or Microsoft. Tenchu is a trademark "
+  L"of its owner; Xbox is a trademark of Microsoft. This program contains no game code or data and no code from the "
+  L"Microsoft Xbox Development Kit. Please use your own legally obtained copy of the game.")
+X(HelpConsole,
+  L"系统语言：初代 Xbox 主机设置里的 Language。欧版光盘启动时按它选择程序：法语启动法文版，英语启动英文版（其他语言会选哪一个还没测）。日版和美版是否读它还没测。\n\n"
+  L"声音：主机的模拟音频输出。单声道把所有声音混成一路；立体声为默认；杜比环绕（Dolby Surround）把后方声道编码进两路立体声，接支持 Pro Logic 的功放可以解出后置。\n\n"
+  L"数字输出：打开 Dolby Digital / DTS 后，游戏按 5.1 声道混音，移植版以 5.1 输出；音箱不足 6 声道时由 Windows 自动往下混。电脑只有一路输出，所以数字输出开启时「声音」一项不起作用。\n\n"
+  L"这些设置对所有游戏生效，下次开始游戏时生效。",
+  L"Console language: the Language in the original Xbox's settings. The European disc chooses its program by it at "
+  L"start: French starts the French game, English the English one (which another language starts is not tested). "
+  L"Whether the Japanese and US discs read it is not tested.\n\n"
+  L"Sound: the console's analog output. Mono mixes everything into one channel; stereo is the default; Dolby Surround "
+  L"matrixes the rear channels into the two (a Pro Logic receiver takes them back out).\n\n"
+  L"Digital output: with Dolby Digital or DTS on, games mix for 5.1 and the port sends 5.1 out; Windows folds it for "
+  L"fewer speakers. The PC has one output, so with the digital output on, Sound has no effect.\n\n"
+  L"These apply to every game and take effect the next time a game starts.")
+X(HelpShadowQuality,
+  L"阴影贴图的大小（游戏用阴影贴图画影子时）。低 = Xbox 原版大小，影子边缘较粗；中（默认）为 4 倍，高、极高再细一些。\n\n性能：影响很小（在忍者龙剑传上实测，差别在测量误差之内）。",
+  L"The shadow map’s size (where the game draws shadows with one). Low is the Xbox’s size, with coarser edges; "
+  L"Medium (the default) is 4 times it, High and Ultra finer still.\n\nPerformance: very little (measured on Ninja Gaiden: "
+  L"within the measurement’s noise).")
+X(HelpCompileBudget,
+  L"实验性功能，默认关闭。\n\n游戏第一次用到某个着色器时要先编译，每个 2–40 ms。发布包还没有为天诛预先录好的资料，第一次进去的地方可能卡一下。\n\n打开后，每帧当场编译最多用 4 ms，超出的放到后台线程编译，编好之前用到它的东西先不画：卡顿变短，代价是可能有几帧缺东西。\n\n"
+  L"已经编过一次的着色器会记进缓存，以后不再受影响。",
+  L"Experimental, off by default.\n\nA shader is compiled the first time the game uses it, 2–40 ms each. The package "
+  L"holds nothing made ahead for Tenchu yet, so a place visited the first time may stutter.\n\nOn: at most 4 ms a frame "
+  L"compiled at once, the rest on background threads, and what needs them is not drawn until they are ready: shorter "
+  L"stutters, at the price of a few frames with things missing.\n\nA shader compiled once is kept in the cache and never "
+  L"affects later play.")
+X(SponsorText,
+  L"天诛 参是接到这个启动器里的第三个系列。和前两个一样，它是从拆解原版程序做起，一处一处接到 PC 上的：画面、声音、过场，下一步是手柄和存档的实际游玩。\n\n"
+  L"它是免费的，以后也一直免费，赞不赞助都不影响你玩到的任何内容。如果觉得值一杯奶茶，扫下面任意一个码就好（微信、支付宝）。转账时请备注姓名或昵称，好让我知道这份心意来自谁。\n\n"
+  L"不方便也完全没关系：玩得开心，遇到问题告诉我，一样是在帮它变得更好。",
+  L"Tenchu 3 is the third series in this launcher. Like the other two it was built up from the original program piece "
+  L"by piece: graphics, sound, cutscenes; controllers and saves in real play come next.\n\n"
+  L"It is free and will stay free; nothing in it depends on a donation. If it feels worth a milk tea, either code below "
+  L"works (WeChat Pay, Alipay). Please put your name or nickname in the note, so I know who it came from.\n\n"
+  L"If not, that is perfectly fine: enjoy the game, and tell me about anything that goes wrong. That helps just as much.")
+
+X(HelpAntiAlias,
+  L"让物体边缘的锯齿变平滑。\n"
+  L"\n"
+  L"FXAA（默认）：画面缩放到窗口之后按窗口大小做的一道柔化，几乎不耗性能。渲染画面达到窗口的 2 倍以上时，缩小本身就是超采样，FXAA 不再额外处理。\n"
+  L"\n"
+  L"MSAA 2×/4×/8×：多重采样，3D 画面的边缘在绘制时就每像素取多个采样，比 FXAA 清晰，不糊贴图。和低渲染倍数（1×–2×）搭配效果最好；3× 以上的渲染本身已经超采样，再开 MSAA 差别很小、"
+  L"代价却随倍数变大，集成显卡上可能掉帧。",
+  L"Smooths jagged edges.\n"
+  L"\n"
+  L"FXAA (the default): a filter at the window’s size after the picture is scaled to it, almost free. When "
+  L"the 3D picture is at least twice the window’s size, the scaling down is supersampling by itself and FXAA "
+  L"is not applied.\n"
+  L"\n"
+  L"MSAA 2×/4×/8×: multisampling: edges are drawn with several samples a pixel, sharper than FXAA and without "
+  L"blurring textures. It suits a low render scale (1×–2×) best; from 3× the rendering is already supersampled,"
+  L" so MSAA adds little, costs more the higher it goes, and may drop frames on an integrated GPU.")
+X(HelpVSync,
+  L"只在「独占全屏」下起作用：等显示器刷新时才换画面，防止画面横向撕裂。窗口和无边框全屏的画面由 Windows 桌面合成显示，本来就不会撕裂，这时这一项不起作用。\n"
+  L"\n"
+  L"关闭时延迟最低，仍会撕裂；在 60 Hz 一类的屏幕上，撕裂线被放在刷新的间隙或画面最上、最下的边缘，画面中间基本看不到。「全屏时用 60 Hz」在独占全屏下、「低延迟呈现」都要打开这一项才起作用。\n"
+  L"\n"
+  L"性能：几乎没有代价。",
+  L"Works only in exclusive fullscreen: the picture changes only when the display refreshes, so it never "
+  L"tears horizontally. In a window or borderless fullscreen Windows' desktop compositor shows the picture "
+  L"and it never tears anyway; this setting does nothing there.\n"
+  L"\n"
+  L"Off gives the least lag and still tears; on a 60 Hz-class screen the tear is put between refreshes or "
+  L"at the very top or bottom of the picture, hardly ever in the middle. \"60 Hz in fullscreen\" in exclusive "
+  L"fullscreen, and \"Low-latency present\", work only with this on.\n"
+  L"\n"
+  L"Performance: almost no cost.")
+X(HelpSeamFill,
+  L"把模型拼接处在高渲染倍数下露出的细小裂缝补起来（由周围的颜色填上）。默认关闭；只有看到明显的接缝时才开（MSAA 开启时无效）。渲染画面达到窗口的 3 倍以上时，裂缝缩小后会被平均掉，这一项自动不做。\n\n性能：影响很小。",
+  L"Fills the hairline cracks that open between model pieces at high render scales (with the colours around them). Off by default; switch it on only if you see seams (no effect with MSAA). From 3 frame pixels a screen pixel up the cracks average away and it does nothing.\n\nPerformance: very little.")
+X(CpuNote,
+  L"单核最接近 Xbox，也最稳定。自动分配让游戏线程分到多个性能核上，可能出现原版没有的问题，在天诛上快慢还没有比较过；遇到异常请改回单核。下次启动游戏时生效。",
+  L"One core is closest to the Xbox and the most stable. Automatic spreads the game\u2019s threads over the performance cores and may bring problems the console never had; for Tenchu its speed is not compared yet. If anything goes wrong, switch back. Applies from the next start.")
+X(HelpSavesCard,
+  L"游戏把存档写在模拟的 Xbox 硬盘里：位置下的 Partition1\\UDATA 与 TDATA。天诛 参的日版是 46530005，美版是 41560026，欧版是 41560036（光盘各自的标题号）。存档的实际写入还没有在游玩中测过。\n"
+  L"\n"
+  L"所有游戏共用这一个位置。cache_ 开头的文件夹是游戏的缓存，各作分开，删掉后下次启动会重新生成。\n"
+  L"\n"
+  L"存档是标准 Xbox 格式；复制整个 savedata 文件夹就是完整备份。位置在 launcher.ini 的 hdd 里设定，默认是启动器旁的 savedata 文件夹。",
+  L"The game writes its saves to the emulated Xbox hard disk: Partition1\\UDATA and TDATA under the location. Tenchu 3's "
+  L"Japanese disc uses 46530005, the US disc 41560026, the European disc 41560036 (each disc's title id). Writing saves "
+  L"is not tested in real play yet.\n"
+  L"\n"
+  L"Every game shares this one location. The folders starting with cache_ are the games\u2019 caches, one for each; "
+  L"deleted, they are made again at the next start.\n"
+  L"\n"
+  L"The saves are in the standard Xbox format; a copy of the whole savedata folder is a full backup. The location is "
+  L"launcher.ini\u2019s hdd, by default the savedata folder beside the launcher.")

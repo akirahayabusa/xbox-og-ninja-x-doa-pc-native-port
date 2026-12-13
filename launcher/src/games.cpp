@@ -5,6 +5,8 @@ namespace launcher {
 
 // Dead or Alive's shapes: 16:9 and 4:3 (hayabusa.ini widescreen; its loader keeps aspect 16:9: docs/07 of its port)
 const int kAspectsDoa[2] = {0, 3};
+// Tenchu 3's: 4:3 only (it asks for no widescreen picture: BuildProfile::widescreen_flag_43, run/t3_jp5)
+const int kAspectsTenchu[1] = {3};
 
 // What the Saves page's re-sign signs (saves.h), from each game's code, checked on saves the game wrote (2026-12-12, the
 // DOA session's disassembly):
@@ -29,6 +31,7 @@ const saves::Signing kSignDoax[] = {{L"doaxuser.dat", 0x2ba8, true, kDoaxParts, 
 const SeriesInfo kSeries[kSeriesCount] = {
     {L"\x5FCD\x8005\x9F99\x5251\x4F20", L"NINJA GAIDEN", 26, Str::SeriesNg, Str::SeriesNg, L"last_ng", kBlack},
     {nullptr, L"DEAD OR ALIVE", 25, Str::SeriesDoaTab, Str::SeriesDoa, L"last_doa", kDoa2}, // 2 Ultimate first, as its launcher had it
+    {nullptr, L"TENCHU", 26, Str::SeriesTenchu, Str::SeriesTenchu, L"last_tenchu", kTenchu3},
 };
 
 // Ninja Gaiden's launcher.ini keys hold the default.xbe's path (game, game_ng04), Dead or Alive's the folder (game_dou,
@@ -109,6 +112,21 @@ const GameInfo kGames[kGameCount] = {
         g.english_for = 1u << 7 | 1u << 8 | 1u << 9; // Korean, Chinese, Portuguese
         return g;
     }(),
+    [] { // Tenchu 3 (project/docs/40): its Japanese, US and European discs. As its program (loader games/tenchu/programs.cpp):
+         // launcher.ini game_tenchu3 holds the folder, the program its default.xbe (the European one starts UK.xbe or
+         // France.xbe by the console's language). One port, one keyboard and every pad player 1's (its profile's
+         // pad_ports false), no communicator; its Xbox Live is not tested, so no Online switch; nothing known to sign
+         // its saves, so no re-sign; no key art of its own yet (the user's pictures to come)
+        GameInfo g = {};
+        g.series = kSeriesTenchu; g.key = L"tenchu3"; g.section = "tenchu3"; g.exe = L"Tenchu Return from Darkness.exe";
+        g.folder_key = L"game_tenchu3"; g.key_holds_folder = true; g.folder = L"game_tenchu3"; g.xbe = L"default.xbe";
+        g.title_id = L"46530005"; g.log = L"tenchu3.log"; g.brand = L"RETURN FROM DARKNESS";
+        g.kicker = L"TENCHU 3  \x00B7  NATIVE PC PORT"; g.tab = Str::TabTenchu3; g.name = Str::NameTenchu3;
+        g.title = Str::TitleTenchu3; g.subtitle = Str::SubTenchu3; g.is_this = Str::GameIsTenchu3;
+        g.help_from_image = Str::HelpFromImageTenchu3; g.hero = 0; g.hero_h = 450; g.extra = Extra::None;
+        g.aspects = kAspectsTenchu; g.aspect_count = 1; g.aspect_note = Str::AspectNoteTenchu3;
+        return g;
+    }(),
 };
 
 const GameInfo &game() { return kGames[g.module]; }
@@ -135,6 +153,9 @@ unsigned games_of(install::Edition e)
     case Edition::Doa3Japan:
     case Edition::Doa3Asia: return 1u << kDoa3;
     case Edition::Xtreme: return 1u << kDoax;
+    case Edition::Tenchu3Japan:
+    case Edition::Tenchu3Us:
+    case Edition::Tenchu3Europe: return 1u << kTenchu3;
     default: return 1u << kBlack; // Black's editions
     }
 }
@@ -154,8 +175,20 @@ int game_for(unsigned games)
     return games & 1u << s ? s : first; // Ultimate's disc: 2 Ultimate, as its launcher
 }
 
-// Dead or Alive 3's European disc keeps its saves under a title of its own (its launcher's game_title)
-std::wstring saves_title() { return g.game_edition == install::Edition::Doa3Europe ? L"4D53002D" : game().title_id; }
+// The discs whose saves are under a title of their own, not their game's title_id: Dead or Alive 3's European disc (its
+// launcher's game_title); Tenchu 3's US and European discs (their XBE certificates' title ids, project/docs/39)
+const struct {
+    install::Edition edition;
+    const wchar_t *title;
+} kOwnTitles[] = {{install::Edition::Doa3Europe, L"4D53002D"},
+                  {install::Edition::Tenchu3Us, L"41560026"},
+                  {install::Edition::Tenchu3Europe, L"41560036"}};
+std::wstring saves_title()
+{
+    for (const auto &t : kOwnTitles)
+        if (g.game_edition == t.edition) return t.title;
+    return game().title_id;
+}
 const saves::Signing *save_signing() { return g.game_edition == install::Edition::Doa3 ? nullptr : game().resign; }
 
 } // namespace launcher

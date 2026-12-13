@@ -118,7 +118,7 @@ try {
         $shots.Add(@('pad-tab', @('--tab', '1', '4')))
     }
     $n = 0
-    foreach ($module in 'black', 'ng04', 'doa1', 'doa2', 'doa3', 'doax') { # every game's pages (games.cpp module keys)
+    foreach ($module in 'black', 'ng04', 'doa1', 'doa2', 'doa3', 'doax', 'tenchu3') { # every game's pages (games.cpp module keys)
         foreach ($lang in 'zh', 'en') {
             foreach ($s in $shots) {
                 $png = "$l\$module-$lang-$($s[0]).png"

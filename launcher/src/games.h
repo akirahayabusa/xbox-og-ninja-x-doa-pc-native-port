@@ -11,10 +11,10 @@
 
 namespace launcher {
 
-enum Series { kSeriesNg, kSeriesDoa, kSeriesCount };
+enum Series { kSeriesNg, kSeriesDoa, kSeriesTenchu, kSeriesCount };
 
 // The games, in the switches' order (launcher.ini module = GameInfo::key)
-enum GameId { kBlack, kNg04, kDoa1, kDoa2, kDoa3, kDoax, kGameCount };
+enum GameId { kBlack, kNg04, kDoa1, kDoa2, kDoa3, kDoax, kTenchu3, kGameCount };
 
 // What the install page offers besides the game: 2004's Hurricane Packs (and its update), Dead or Alive Ultimate's
 // title update
@@ -49,7 +49,7 @@ struct GameInfo {
     Str title, subtitle;       // the Start page's
     Str is_this;               // a folder holding it, found while another game is shown
     Str help_from_image;       // the install-from-image help
-    int hero;                  // its key art (resource id)
+    int hero;                  // its key art (resource id); 0: none (Painter::no_art)
     float hero_h;              // how tall the key art is drawn (900 wide at the top right)
     Extra extra;
     const int *aspects;        // the picture shapes offered, in the list's order (indexes into kAspects)
@@ -80,7 +80,7 @@ int game_by_key(const wchar_t *key);  // launcher.ini module (or --module): its 
 unsigned games_of(install::Edition e); // the games a build holds (1 << GameId each; Ultimate's disc: 1 and 2)
 int first_game(unsigned games);        // the first of them (kBlack for none)
 int game_for(unsigned games);          // the one to show for them: the shown one, else its series' first, else the first
-std::wstring saves_title();            // the shown game's saves title (Dead or Alive 3's European disc has its own)
+std::wstring saves_title();            // the shown game's saves title (some discs have their own: games.cpp kOwnTitles)
 const saves::Signing *save_signing();  // what the shown game's re-sign signs (nullptr: none; Dead or Alive 3's US disc signs none)
 
 } // namespace launcher

@@ -137,7 +137,9 @@ Str checked_text(install::Edition e)
                     {install::Edition::Ng04JpDemo, Str::GameCheckedNg04JpDemo}, {install::Edition::Ultimate, Str::GameCheckedUltimate},
                     {install::Edition::Doa3, Str::GameCheckedDoa3},     {install::Edition::Doa3Europe, Str::GameCheckedDoa3Eu},
                     {install::Edition::Doa3Japan, Str::GameCheckedDoa3Jp}, {install::Edition::Doa3Asia, Str::GameCheckedDoa3As},
-                    {install::Edition::Xtreme, Str::GameCheckedXtreme}};
+                    {install::Edition::Xtreme, Str::GameCheckedXtreme},
+                    {install::Edition::Tenchu3Japan, Str::GameCheckedT3Jp}, {install::Edition::Tenchu3Us, Str::GameCheckedT3Us},
+                    {install::Edition::Tenchu3Europe, Str::GameCheckedT3Eu}};
     for (const auto &c : kChecked)
         if (c.edition == e) return c.text;
     return Str::GameChecked;

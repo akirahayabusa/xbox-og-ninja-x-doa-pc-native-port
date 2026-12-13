@@ -21,6 +21,12 @@ G("doa1u", LACKS_DEAD_OR_ALIVE)
 G("doa2u", LACKS_DEAD_OR_ALIVE)
 G("doa3", LACKS_DEAD_OR_ALIVE)
 G("doax", LACKS_DEAD_OR_ALIVE)
+// Tenchu 3 (project/docs/40): 4:3 only (BuildProfile::widescreen_flag_43; run/t3_jp5: no widescreen setting read, no
+// widescreen picture asked for), no screen flashes, one keyboard and every pad player 1's (its profiles' pad_ports
+// false), no voice
+#define LACKS_TENCHU "widescreen aspect move_flash kp1_* kp2_* pad1_* pad2_* pad3_* pad4_* pad_ports pad_swap voice"
+G("tenchu3", LACKS_TENCHU)
 
 #undef LACKS_NINJA_GAIDEN
 #undef LACKS_DEAD_OR_ALIVE
+#undef LACKS_TENCHU

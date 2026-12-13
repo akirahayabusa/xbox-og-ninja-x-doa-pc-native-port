@@ -29,7 +29,8 @@ struct Progress {
 // discs), Xtreme Beach Volleyball.
 enum class Edition {
     None, X21, X21Jp, BasicX2, Us, Ng04, JapanKorea, Europe, Ng04Europe, Ng04JpDemo,
-    Ultimate, Doa3, Doa3Europe, Doa3Japan, Doa3Asia, Xtreme
+    Ultimate, Doa3, Doa3Europe, Doa3Japan, Doa3Asia, Xtreme,
+    Tenchu3Japan, Tenchu3Us, Tenchu3Europe // Tenchu 3: the European disc holds its English and French games
 };
 // Whether an edition is Ninja Gaiden (2004)'s (the US disc, the European one, the Japanese demo), not Black's
 inline bool is_ng04(Edition e) { return e == Edition::Ng04 || e == Edition::Ng04Europe || e == Edition::Ng04JpDemo; }

@@ -26,6 +26,11 @@ const Own kDoaText[] = {
 #include "strings_doa.inc"
 #undef X
 };
+const Own kTenchuText[] = {
+#define X(name, zh, en) {Str::name, {zh, en}},
+#include "strings_tenchu.inc"
+#undef X
+};
 
 // Each text's wording while a series' game is shown: the series' own where it has one, else strings.inc's
 struct SeriesTable {
@@ -36,8 +41,9 @@ struct SeriesTable {
         for (size_t i = 0; i < n; i++) text[(int)own[i].name] = &own[i].text;
     }
 };
-// In games.h's Series order: Ninja Gaiden (strings.inc), Dead or Alive
-const SeriesTable kSeriesText[] = {SeriesTable(), SeriesTable(kDoaText, std::size(kDoaText))};
+// In games.h's Series order: Ninja Gaiden (strings.inc), Dead or Alive, Tenchu
+const SeriesTable kSeriesText[] = {SeriesTable(), SeriesTable(kDoaText, std::size(kDoaText)),
+                                   SeriesTable(kTenchuText, std::size(kTenchuText))};
 
 } // namespace
 

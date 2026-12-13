@@ -1400,3 +1400,30 @@ X(GameIsDoa3, L"这是死或生 3：请在左上角切换到「DOA3」",
   L"This is Dead or Alive 3: switch to DOA3 at the top left")
 X(GameIsDoax, L"这是死或生 沙滩排球：请在左上角切换到「DOAX」",
   L"This is Dead or Alive Xtreme Beach Volleyball: switch to DOAX at the top left")
+
+// ---- Tenchu 3 (project/docs/40): its series, game, editions and the texts its pages word for it
+X(SeriesTenchu, L"天诛", L"Tenchu")
+X(TabTenchu3, L"天诛 参", L"Tenchu 3")
+X(NameTenchu3, L"天诛 参", L"Tenchu: Return from Darkness")
+X(TitleTenchu3, L"天诛 参", L"TENCHU: RETURN FROM DARKNESS") // the Start page's title
+X(SubTenchu3, L"PC 原生移植 · 日版、美版与欧版（英文 / 法文）光盘",
+  L"Native PC port · the Japanese, US and European (English / French) discs")
+X(GameIsTenchu3, L"这是天诛 参：请在左上角切换到「天诛」",
+  L"This is Tenchu: Return from Darkness: switch to Tenchu at the top left")
+X(GameCheckedT3Jp, L"已核对：天诛 参（日版 天誅 参 ～回帰ノ章～）", L"Checked: Tenchu 3 (the Japanese disc, Kaiki no Shou)")
+X(GameCheckedT3Us, L"已核对：天诛 参（美版）", L"Checked: Tenchu: Return from Darkness (US)")
+X(GameCheckedT3Eu, L"已核对：天诛 参（欧版：英文版与法文版，按主机语言选择）",
+  L"Checked: Tenchu: Return from Darkness (Europe: English and French, chosen by the console's language)")
+X(AspectNoteTenchu3,
+  L"天诛 参只有 4:3 画面：游戏不读主机的宽屏设置，也不要宽屏画面",
+  L"Tenchu 3 has only a 4:3 picture: it reads no widescreen setting of the console and asks for no wide picture")
+X(HelpFromImageTenchu3,
+  L"选择你自己的《天诛 参》光盘镜像（.iso）：日版《天誅 参 ～回帰ノ章～》、美版《Tenchu: Return from Darkness》，或欧版（英文版和法文版在同一张盘上）。extract-xiso 做的精简镜像和完整的 redump 镜像都可以。\n\n"
+  L"安装会把镜像里的全部文件写到下方「游戏安装路径」的文件夹，写完后核对游戏程序的 SHA-256，确认是支持的版本。\n\n"
+  L"安装中可以随时取消；已经写出的文件会留在文件夹里，再次安装时会被覆盖。核对通过后，可以把镜像移到回收站来节省空间。",
+  L"Choose your own Tenchu 3 disc image (.iso): the Japanese Tenchu San: Kaiki no Shou, the US Tenchu: Return from Darkness, "
+  L"or the European disc (its English and French games on one disc). Images made by extract-xiso and full Redump images both work.\n\n"
+  L"Installing writes every file of the image to the game folder below, then checks the game programs’ SHA-256 to "
+  L"confirm a supported build.\n\n"
+  L"An install can be cancelled at any time; the files already written stay in the folder and are overwritten by the "
+  L"next install. Once the check passes, the image can be moved to the Recycle Bin to save space.")
