@@ -233,6 +233,27 @@ IUnknown *take_warm(IDirect3DDevice9 *d, bool vertex, ID3DBlob *code)
     return nullptr;
 }
 
+// Every D3DCompile run (the render thread's and the compile threads'): counted as a shader made new (perf), and
+// logged with the frame, the shader's kind (name: nv2a_psh, nv2a_vsh, ffp_ps, ffp_vs, the port's own), its cache
+// entry (the file name of entry_path: the key of its source, profile and flags) and the time. Only real compiles
+// write the line (with the seed, a few a run), so a compile seen in a recording can be told which shader it was.
+HRESULT compile(const std::string &hlsl, const char *name, const char *profile, UINT flags, ID3DBlob **code,
+                ID3DBlob **errors, const char *where)
+{
+    perf::add_compile();
+    LARGE_INTEGER t0, t1, f;
+    QueryPerformanceCounter(&t0);
+    HRESULT hr = D3DCompile(hlsl.data(), hlsl.size(), name, nullptr, nullptr, "main", profile, flags, 0, code, errors);
+    QueryPerformanceCounter(&t1);
+    QueryPerformanceFrequency(&f);
+    std::wstring path = entry_path(hlsl, profile, flags);
+    std::string entry = narrow(path.substr(path.rfind(L'\\') + 1));
+    logf("[shader cache] frame %u: compiled %s %s, entry %s, in %.1f ms on %s%s",
+         g_frame_count.load(std::memory_order_relaxed), name, profile, entry.c_str(),
+         (t1.QuadPart - t0.QuadPart) * 1000.0 / f.QuadPart, where, SUCCEEDED(hr) ? "" : " (failed)");
+    return hr;
+}
+
 } // namespace
 
 HRESULT cached_compile(const std::string &hlsl, const char *name, const char *profile, UINT flags, ID3DBlob **code,
@@ -248,8 +269,7 @@ HRESULT cached_compile(const std::string &hlsl, const char *name, const char *pr
     HRESULT hr = cached > 0 ? S_OK : E_FAIL;
     if (!cached) {
         perf::DetScope ds(perf::kDetD3DCompile);
-        perf::add_compile();
-        hr = D3DCompile(hlsl.data(), hlsl.size(), name, nullptr, nullptr, "main", profile, flags, 0, code, errors);
+        hr = compile(hlsl, name, profile, flags, code, errors, "the render thread");
         write_entry(path, hlsl, profile, flags, SUCCEEDED(hr) ? *code : nullptr);
     }
     QueryPerformanceCounter(&t1);
@@ -300,9 +320,7 @@ void compile_worker()
         QueryPerformanceCounter(&t0);
         for (const std::string &p : j.profiles) {
             ID3DBlob *code = nullptr, *errors = nullptr;
-            perf::add_compile();
-            HRESULT hr = D3DCompile(j.hlsl.data(), j.hlsl.size(), j.name.c_str(), nullptr, nullptr, "main", p.c_str(), j.flags, 0,
-                                    &code, &errors);
+            HRESULT hr = compile(j.hlsl, j.name.c_str(), p.c_str(), j.flags, &code, &errors, "a compile thread");
             std::wstring path = entry_path(j.hlsl, p.c_str(), j.flags);
             write_entry(path, j.hlsl, p.c_str(), j.flags, SUCCEEDED(hr) ? code : nullptr); // (files: off the render thread)
             Entry e;

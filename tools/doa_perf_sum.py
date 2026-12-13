@@ -4,13 +4,14 @@
   >33 ms, >50 ms  recorded frames over 33 and 50 ms (perf/frames.csv)
   hitches         [hitch] lines in the whole log: frames over 50 ms, recording or not
   shaders         shaders made new in the recording: D3DCompile runs started, on the render thread or a compile thread
-  disk hits       shaders read from the disk cache in the recording instead (render thread)
+  cache hits      shaders the shader cache had instead (the seed, an earlier run, a compile thread's, a source
+                  compiled earlier in the run)
   build ms        the render thread's time getting shaders in the recording (compiles and cache reads)
   warm ms         the seed's draw states drawn at start ([warm] ... drawn in N ms)
 Recordings before the counts were fixed (2026-12-13) differ: "shaders" counted every draw that asked for a shader its
-caches in memory lacked, disk hits and a shader on a compile thread asked for again (DOA3: 61 to 114 on one build), and a
-recording's first frame and the [hitch] right after --perf-at's start were the recording's own start. Those runs show
-no disk hits column ("-").
+caches in memory lacked, cache hits and a shader on a compile thread asked for again (DOA3: 61 to 114 on one
+build), and a recording's first frame and the [hitch] right after --perf-at's start were the recording's own
+start. Those runs show no cache hits column ("-").
 
 Usage: python -I tools/doa_perf_sum.py <folder of runs>
 """
@@ -37,13 +38,13 @@ for run in sorted(os.listdir(out)):
     cpu = [float(x['cpu_ms']) for x in f]
     log = ''.join(open(L, encoding='utf-8', errors='replace').read() for L in glob.glob(os.path.join(d, 'run*.log')))
     warm = re.findall(r'\[warm\] \d+ draw states drawn in (\d+) ms', log)
-    hits = sum(float(x['shader_disk_hits']) for x in f) if f and 'shader_disk_hits' in f[0] else float('nan')
+    hits = sum(float(x['shader_cache_hits']) for x in f) if f and 'shader_cache_hits' in f[0] else float('nan')
     vals = [float(ft.group(1)), float(ft.group(4)), float(late.group(1)), sum(c > 33 for c in cpu), sum(c > 50 for c in cpu),
             len(re.findall(r'\[hitch\] frame', log)), sum(float(x['compiles']) for x in f), hits,
             sum(float(x['compile_ms']) for x in f), float(warm[-1]) if warm else 0.0]
     rows.setdefault(re.sub(r'_r\d+$', '', run), []).append(vals)
 
-cols = ['avg ms', 'p99 ms', 'late %', '>33 ms', '>50 ms', 'hitches', 'shaders', 'disk hits', 'build ms', 'warm ms']
+cols = ['avg ms', 'p99 ms', 'late %', '>33 ms', '>50 ms', 'hitches', 'shaders', 'cache hits', 'build ms', 'warm ms']
 print('%-16s %2s ' % ('group', 'n') + ''.join('%11s' % c for c in cols))
 for g, vs in rows.items():
     mean = [statistics.mean(c) for c in zip(*vs)]

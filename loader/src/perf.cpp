@@ -63,7 +63,7 @@ float ms(int64_t ticks) { return (float)(ticks * tick_ms()); }
 
 // ---- live counters (any thread) ----
 std::atomic<int64_t> g_cat_ticks[kCatCount];
-std::atomic<uint32_t> g_draws, g_verts, g_vbytes, g_tex_uploads, g_tex_bytes, g_compiles, g_disk_hits, g_rt_copies;
+std::atomic<uint32_t> g_draws, g_verts, g_vbytes, g_tex_uploads, g_tex_bytes, g_compiles, g_cache_hits, g_rt_copies;
 thread_local Scope *t_top;
 
 // ---- recording (render thread) ----
@@ -76,7 +76,7 @@ struct Frame {
     float others_kcyc;    // CPU of the other game threads during the frame, in 1000s of cycles
     uint32_t draws, verts, vbytes, tex_uploads, tex_bytes;
     uint32_t compiles;  // D3DCompile runs started (on this thread or a compile thread): shaders made new
-    uint32_t disk_hits; // shaders read from the disk cache instead
+    uint32_t cache_hits; // shaders the shader cache had instead (the seed, an earlier run, a compile thread, this run)
     uint32_t rt_copies;
     uint16_t vblanks, interval, rw, rh;
 };
@@ -508,7 +508,7 @@ struct Agg {
 
 // Columns averaged per frame group.
 enum Col { cWork, cPresent, cPace, cDraw, cConvert, cTexture, cCompile, cRtCopy, cRest, cOthers, cDraws, cVerts, cVKB, cTexUp, cTexKB,
-           cCompiles, cDiskHits, cRtCopies, cCpu, cColCount };
+           cCompiles, cCacheHits, cRtCopies, cCpu, cColCount };
 
 void add_frame(Agg &a, const Frame &f, double kcyc_ms)
 {
@@ -516,9 +516,8 @@ void add_frame(Agg &a, const Frame &f, double kcyc_ms)
     for (int c = 0; c < kCatCount; c++) cats += f.cat[c];
     double v[cColCount] = {f.work, f.present, f.pace, f.cat[kDraw], f.cat[kConvert], f.cat[kTexture], f.cat[kCompile], f.cat[kRtCopy],
                            std::max(0.0, f.work + f.present - cats), f.others_kcyc * kcyc_ms, (double)f.draws, (double)f.verts,
-                           f.vbytes / 1024.0, (double)f.tex_uploads, f.tex_bytes / 1024.0, (double)f.compiles, (double)f.disk_hits,
-                           (double)f.rt_copies,
-                           f.work + f.present};
+                           f.vbytes / 1024.0, (double)f.tex_uploads, f.tex_bytes / 1024.0, (double)f.compiles,
+                           (double)f.cache_hits, (double)f.rt_copies, f.work + f.present};
     for (int c = 0; c < cColCount; c++) a.sum[c] += v[c];
     a.n++;
 }
@@ -555,13 +554,13 @@ void write_report(Recording *r)
     if (FILE *f = _wfopen((dir + L"\\frames.csv").c_str(), L"w")) {
         fprintf(f, "frame,t_ms,vblanks,late,cpu_ms,work_ms,present_ms,pace_ms,draw_ms,convert_ms,texture_ms,compile_ms,rtcopy_ms,"
                    "other_game_threads_ms,draws,vertices,vertex_kb,texture_uploads,texture_kb,compiles,rt_copies,render_w,render_h,"
-                   "shader_disk_hits\n");
+                   "shader_cache_hits\n");
         for (size_t i = 0; i < F.size(); i++) {
             const Frame &x = F[i];
             fprintf(f, "%zu,%.2f,%u,%d,%.3f,%.3f,%.3f,%.3f,%.3f,%.3f,%.3f,%.3f,%.3f,%.3f,%u,%u,%.1f,%u,%.1f,%u,%u,%u,%u,%u\n", i, x.t, x.vblanks,
                     x.vblanks > x.interval ? 1 : 0, x.work + x.present, x.work, x.present, x.pace, x.cat[kDraw], x.cat[kConvert],
                     x.cat[kTexture], x.cat[kCompile], x.cat[kRtCopy], x.others_kcyc * kcyc_ms, x.draws, x.verts, x.vbytes / 1024.0,
-                    x.tex_uploads, x.tex_bytes / 1024.0, x.compiles, x.rt_copies, x.rw, x.rh, x.disk_hits);
+                    x.tex_uploads, x.tex_bytes / 1024.0, x.compiles, x.rt_copies, x.rw, x.rh, x.cache_hits);
         }
         fclose(f);
     }
@@ -694,7 +693,7 @@ void write_report(Recording *r)
                 {cTexUp, "texture uploads"},
                 {cTexKB, "texture upload KB"},
                 {cCompiles, "shader compiles"},
-                {cDiskHits, "shaders from the disk cache"},
+                {cCacheHits, "shaders from the shader cache"},
                 {cRtCopies, "render target copies"}};
     for (const auto &row : rows)
         put("  %-36s %8.2f %8.2f %8.2f\n", row.name, avg(agg[0], row.col), avg(agg[1], row.col), avg(agg[2], row.col));
@@ -839,7 +838,8 @@ void begin()
             g_others.push_back({t->host_handle, c});
         }
     for (auto &c : g_cat_ticks) c = 0;
-    for (auto *c : {&g_draws, &g_verts, &g_vbytes, &g_tex_uploads, &g_tex_bytes, &g_compiles, &g_disk_hits, &g_rt_copies})
+    for (auto *c : {&g_draws, &g_verts, &g_vbytes, &g_tex_uploads, &g_tex_bytes, &g_compiles, &g_cache_hits,
+                    &g_rt_copies})
         *c = 0;
     g_nsamples = 0;
     g_frame_index = 0;
@@ -987,12 +987,13 @@ void frame_end(uint32_t render_w, uint32_t render_h)
         static int logged;
         bool skip = g_skip_hitch;
         g_skip_hitch = false;
-        if (skip && dt > 50.0) logf("[perf] frame %u took %.0f ms with the recording's start or stop in it (not a hitch)", frames, dt);
+        if (skip && dt > 50.0)
+            logf("[perf] frame %u took %.0f ms with the recording's start or stop in it (not a hitch)", frames, dt);
         if (dt > 50.0 && frames > 2 && logged < 300 && !skip) {
             logged++;
-            logf("[hitch] frame %u took %.0f ms: shaders compiled %u, from the disk cache %u (%.0f ms on this thread), "
-                 "texture uploads %u (%u KB), render target copies %u, file reads %u (%u KB)", frames, dt, c, cached,
-                 bus / 1000.0, u, ukb, rc, r, rkb);
+            logf("[hitch] frame %u took %.0f ms: shaders compiled %u, from the shader cache %u "
+                 "(%.0f ms on this thread), texture uploads %u (%u KB), render target copies %u, file reads %u (%u KB)",
+                 frames, dt, c, cached, bus / 1000.0, u, ukb, rc, r, rkb);
             if (g_detail) {
                 float port = 0;
                 for (int i = 0; i < kCatCount; i++) port += cat[i];
@@ -1031,7 +1032,7 @@ void frame_end(uint32_t render_w, uint32_t render_h)
         f.tex_uploads = g_tex_uploads.exchange(0);
         f.tex_bytes = g_tex_bytes.exchange(0);
         f.compiles = g_compiles.exchange(0);
-        f.disk_hits = g_disk_hits.exchange(0);
+        f.cache_hits = g_cache_hits.exchange(0);
         f.rt_copies = g_rt_copies.exchange(0);
         f.vblanks = g_vblanks;
         f.interval = g_interval;
@@ -1085,7 +1086,7 @@ void add_shader_build(double ms, bool from_cache)
     g_h_build_us += (uint32_t)(ms * 1000.0);
     if (!from_cache) return;
     g_h_cached++;
-    if (g_on) g_disk_hits++;
+    if (g_on) g_cache_hits++;
 }
 
 void add_file_read(uint32_t bytes)
