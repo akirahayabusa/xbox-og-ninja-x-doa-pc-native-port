@@ -52,6 +52,16 @@ foreach ($r in $runs) {
             # the per-program dumps on); a dump this program logged as empty is empty whatever came after
             if (-not (Test-Path -LiteralPath "$d\hooks.first.txt")) {
                 $relaunched = Select-String -LiteralPath $logFile -Pattern 'XLaunchNewImage' -SimpleMatch -Quiet -ErrorAction SilentlyContinue
+                if ($relaunched) {
+                    # the next program writes its dump (apart, or over hooks.txt on an older loader) before its entry point:
+                    # wait for that line in its log, so the dump in the folder is decided (a boot program ends 0.07 s in)
+                    $until = (Get-Date).AddSeconds(30)
+                    while ((Get-Date) -lt $until -and -not (Get-ChildItem -LiteralPath $d -Filter 'game.*.log' |
+                            Where-Object { $_.FullName -ne $logFile } |
+                            Where-Object { Select-String -LiteralPath $_.FullName -Pattern 'starting XBE entry point' -SimpleMatch -Quiet })) {
+                        Start-Sleep -Milliseconds 100
+                    }
+                }
                 $apart = Get-ChildItem -LiteralPath $d -Filter 'hooks.*.txt' | Where-Object { $_.Name -ne 'hooks.first.txt' }
                 $empty = Select-String -LiteralPath $logFile -Pattern 'hooks: --hooks-dump: 0 lines written' -SimpleMatch -Quiet -ErrorAction SilentlyContinue
                 if ((Test-Path -LiteralPath "$d\hooks.txt") -and (-not $relaunched -or $apart)) { Copy-Item -LiteralPath "$d\hooks.txt" "$d\hooks.first.txt" }
