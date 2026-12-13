@@ -165,6 +165,8 @@ def main():
         have = sum(1 for n in entries if n in seed)
         print('%d of the run\'s %d entries are in the seed (%.0f%%); the seed has %d' %
               (have, len(entries), 100.0 * have / max(1, len(entries)), len(seed)))
+        # what a seed never takes is not counted above: said here, so the numbers add up to the run's files
+        print('not counted: ' + (', '.join('%s %d' % kv for kv in why.items() if kv[1]) or 'none'))
         return
     if not a.out:
         sys.exit('-o OUT, or --check')
