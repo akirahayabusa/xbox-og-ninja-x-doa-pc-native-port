@@ -13,7 +13,8 @@
 
 static int g_failed;
 static volatile LONG g_lines;
-static char g_last[256];
+static char g_last[4096];
+static bool g_log_clobbers; // the log writes all of XMM0-7, as a vsnprintf, memcpy or file write may
 
 void logf(const char *fmt, ...)
 {
@@ -22,6 +23,19 @@ void logf(const char *fmt, ...)
     vsnprintf(g_last, sizeof g_last, fmt, ap);
     va_end(ap);
     InterlockedIncrement(&g_lines);
+    if (g_log_clobbers) {
+        static const float junk[4] = {-1.0f, -2.0f, -3.0f, -4.0f};
+        __asm {
+            movups xmm0, [junk]
+            movups xmm1, xmm0
+            movups xmm2, xmm0
+            movups xmm3, xmm0
+            movups xmm4, xmm0
+            movups xmm5, xmm0
+            movups xmm6, xmm0
+            movups xmm7, xmm0
+        }
+    }
 }
 extern "C" void __cdecl game_load_span_enter() {}
 extern "C" void __cdecl game_load_span_leave() {}
@@ -165,6 +179,24 @@ static int body()
     WaitForMultipleObjects(kThreads, threads, TRUE, INFINITE);
     check("200 gates called by 8 threads at once: one line each", g_lines - 1, 200);
     check("and every call got the replacement's value", g_race_wrong, 0);
+
+    // The log may use any XMM register (it is ordinary C++); the thunk keeps XMM0-7 around the gate's stub as around
+    // the replacement, so the caller still gets its own back. A name and a reason longer than 256 bytes each come out whole.
+    static char long_name[301], long_where[301];
+    memset(long_name, 'N', 300), memset(long_where, 'W', 300);
+    Hle loud = plain;
+    loud.name = long_name, loud.static_only = long_where;
+    void *t_loud = make_thunk(loud, false);
+    g_log_clobbers = true;
+    const LONG before = g_lines;
+    const After first_loud = call(t_loud);
+    same("a marked thunk whose log writes XMM0-7, first call", first_loud, want);
+    check("its first call logs one line", g_lines - before, 1);
+    char expect[700];
+    snprintf(expect, sizeof expect, "first call of %s (statically checked only, %s)", long_name, long_where);
+    check("a 300-byte name and a 300-byte reason come out whole", strstr(g_last, expect) != nullptr, 1);
+    same("that thunk, second call", call(t_loud), want);
+    g_log_clobbers = false;
     return 0;
 }
 
