@@ -717,6 +717,10 @@ int run(void *reserve, unsigned reserve_size)
     logc("BLACK loader " BLACK_VERSION " (hayabusa) - XBE %s, hdd %s, log %s%s%s", narrow(g_cfg.xbe_path).c_str(), narrow(g_cfg.hdd_dir).c_str(),
          narrow(g_cfg.log_path).c_str(), g_cfg.trace ? ", trace" : "", g_cfg.strict ? ", strict" : "");
     logf("address-space stub: reserve %p + 0x%x", reserve, reserve_size);
+    // Which program this is and what it took from that (games/<game>/programs.cpp): a game another one started
+    // (XLaunchNewImage, kernel/k_misc.cpp relaunch) can be checked to run under its own
+    logf("program: %s (game %d), settings [%s], seed %ls, cache partitions in %ls", g_stub->exe ? g_stub->exe : "the program for any game", g_stub->id, g_stub->ini_section,
+         g_stub->seed, g_cfg.cache_dir.empty() ? L"the saves' folder" : g_cfg.cache_dir.c_str());
     // What hayabusa.ini (the launcher's pages) and the command line set, as read: the launcher's choices can be checked here
     logf("settings: render %s, scale %.2f, aa %d, seamfill %d, effectsnative %d, shadow %d, vsync %d, perfhud %d, aniso %d, widescreen %d, fullscreen %d, "
          "fullscreen_kind %d, window %dx%d, fullscreen_res %s, gain %.2f, gamma %.2f, shadowsoft %d, msaa %d, low_latency_present %d, exclusive_60hz %d, "
