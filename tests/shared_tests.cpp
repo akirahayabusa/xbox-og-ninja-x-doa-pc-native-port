@@ -63,6 +63,12 @@ static void hayabusa_ini_tests()
     expect("DOA keeps its player's keys", get(f, "doa2u", "kp1_a"), "K");
     expect("the online switch is each game's", get(f, "ng04", "online"), "1");
     expect("a global key after the split", get(f, "black", "online_upnp"), "1");
+    expect("Tenchu 3 takes the old values it has", get(f, "tenchu3", "msaa"), "4");
+    expect("Tenchu 3 has no picture shape (4:3 only)", get(f, "tenchu3", "aspect"), "");
+    expect("Tenchu 3 has no screen-flash setting", get(f, "tenchu3", "move_flash"), "");
+    expect("Tenchu 3 has the one keyboard player's keys", get(f, "tenchu3", "kb_a"), "J");
+    expect("Tenchu 3 has no second keyboard player", get(f, "tenchu3", "kp1_a"), "");
+    expect("Tenchu 3: a global key", get(f, "tenchu3", "language"), "2");
     if (f.sections.size() != game_sections().size()) fail("the split", std::to_string(f.sections.size()) + " sections");
     for (const std::string &l : f.head)
         if (!key_of(l).empty() && !is_global(key_of(l))) fail("the head keeps a game's key", l);
@@ -120,6 +126,15 @@ static void hayabusa_ini_tests()
     applies_is("a value: Dead or Alive has no 21:9", "doax", "aspect", "21:9", false);
     applies_is("a value: Ninja Gaiden has 21:9", "black", "aspect", "21:9", true);
     applies_is("not a game's section: everything", "nobody", "voice", "1", true);
+    // Tenchu 3's list (LACKS_TENCHU), every pattern in it, and what it keeps
+    for (const char *k : {"widescreen", "move_flash", "pad_ports", "pad_swap", "voice"})
+        applies_is("a key: Tenchu 3 lacks it", "tenchu3", k, "1", false);
+    applies_is("a key: Tenchu 3 has no 16:9", "tenchu3", "aspect", "16:9", false);
+    applies_is("a key: Tenchu 3 has no 4:3 line either (its only shape)", "tenchu3", "aspect", "4:3", false);
+    for (const char *k : {"kp1_a", "kp2_a", "pad1_a", "pad2_a", "pad3_a", "pad4_a"})
+        applies_is("a prefix: Tenchu 3 has one port", "tenchu3", k, "B", false);
+    for (const char *k : {"kb_a", "padmap_a", "msaa", "scale", "shadow", "online"})
+        applies_is("Tenchu 3 keeps it", "tenchu3", k, "1", true);
 }
 
 int main()
