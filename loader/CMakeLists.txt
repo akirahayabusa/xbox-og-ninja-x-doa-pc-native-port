@@ -114,6 +114,7 @@ add_library(hayabusa SHARED
   src/games/doa/programs.cpp
   src/games/games.cpp
   src/d3d/dispatch.cpp
+  src/d3d/thunk.cpp
   src/d3d/hooks_dump.cpp
   src/xdk/oldxdk.cpp
   src/xdk/x4928.cpp
