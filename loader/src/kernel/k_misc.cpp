@@ -353,7 +353,9 @@ static bool relaunch(const std::wstring &xbe, bool with_data = true, const XLAUN
     std::wstring new_log =
         dir + L"\\" + stem + (target == L"default" ? (with_data ? L"" : L".restart") : L"." + target) + L".log";
 
+    // this start's arguments and the game's place in them: copies, so a failed relaunch leaves the run's as they were
     std::vector<std::wstring> args = g_cfg.args;
+    int xbe_arg = g_cfg.xbe_arg;
     for (size_t i = 0; i < args.size(); i++) {
         // the scripted presses belong to the program they were written for (a boot program, Dead or Alive Ultimate's
         // default.xbe, only starts the game: they are the game's)
@@ -361,7 +363,7 @@ static bool relaunch(const std::wstring &xbe, bool with_data = true, const XLAUN
         if ((args[i] == L"--log" || args[i] == L"--launch-data" || presses || args[i] == L"--return-xbe") &&
             i + 1 < args.size()) {
             args.erase(args.begin() + i, args.begin() + i + 2);
-            if ((int)i < g_cfg.xbe_arg) g_cfg.xbe_arg -= 2;
+            if ((int)i < xbe_arg) xbe_arg -= 2;
             i--;
         }
     }
@@ -372,11 +374,11 @@ static bool relaunch(const std::wstring &xbe, bool with_data = true, const XLAUN
     for (const std::wstring &a : args) hdd_given = hdd_given || a == L"--hdd";
     if (!hdd_given) {
         wchar_t full[MAX_PATH];
-        if (!GetFullPathNameW(g_cfg.hdd_dir.c_str(), MAX_PATH, full, nullptr)) wcscpy_s(full, g_cfg.hdd_dir.c_str());
-        args.insert(args.begin(), {L"--hdd", full});
-        if (g_cfg.xbe_arg >= 0) g_cfg.xbe_arg += 2;
+        const DWORD n = GetFullPathNameW(g_cfg.hdd_dir.c_str(), MAX_PATH, full, nullptr);
+        args.insert(args.begin(), {L"--hdd", n && n < MAX_PATH ? std::wstring(full) : g_cfg.hdd_dir});
+        if (xbe_arg >= 0) xbe_arg += 2;
     }
-    if (g_cfg.xbe_arg >= 0 && g_cfg.xbe_arg < (int)args.size()) args[g_cfg.xbe_arg] = xbe;
+    if (xbe_arg >= 0 && xbe_arg < (int)args.size()) args[xbe_arg] = xbe;
     else args.push_back(xbe);
     args.insert(args.begin(), {L"--log", new_log});
     if (with_data) args.insert(args.begin() + 2, {L"--launch-data", page_file});
