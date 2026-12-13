@@ -30,7 +30,8 @@ copies of the address, decoded as the instruction holding them or as a table slo
             passed to a replaced function, or to a natively run one that calls nothing through a register or memory
             (it reads the table, it does not call what it holds). A table slot counts only for an instruction that
             passes the table's address, indexes it, or reads that slot (not one that stores into another field); a
-            value in a run of numbers is not an address.
+            value in a run of numbers, a copy at an unaligned place in data, or one in code that no instruction has as
+            its operand, is not an address.
 With --all, the stops of every program are put together (unique.txt): one entry a distinct function, by its library's
 version (the XBE's library table) and its code with the addresses left out (so the same library code moved to other
 addresses is one entry), with the best status of its programs and one chain. These are static findings: "reached"
@@ -40,7 +41,8 @@ Usage:
   python -I project/tools/stop_reach.py <xbe> <hooks dump>                        one program, the full report
   python -I project/tools/stop_reach.py --all <programs.tsv> <hooks A/B dir> <side> <out dir>
       every program of program_list.py's list, from hooks_ab.ps1's run folders (<side>_<tag>: old or new): a report a
-      program in <out dir> and one summary line each
+      program in <out dir> and one summary line each, and unique.txt; several A/B dirs can be given, separated by
+      os.pathsep (";" on Windows), each program's taken from the first that has it
 Reads only.
 """
 import bisect
@@ -218,11 +220,11 @@ class Program:
         names = {'D3D': ('D3D8LTCG', 'D3D8'), 'DSOUND': ('DSOUND',), 'XPP': ('XAPILIB',)}.get(n, ())
         return next((self.xbe.libs[x] for x in names if x in self.xbe.libs), n)
 
-    def fingerprint(self, a):
-        """a function's code with its addresses left out (any number from 0x1000 up): the same for the same library
-        code wherever it lies, as in a build whose library sections are only moved"""
+    def fingerprint(self, a, limit=None):
+        """a function's code (or a piece's, up to limit) with its addresses left out (any number from 0x1000 up): the
+        same for the same library code wherever it lies, as in a build whose library sections are only moved"""
         s = self.xbe.section(a)
-        end = self.scan(a, min(self.end[a], s[1] + s[4]))[3]
+        end = self.scan(a, min(limit or self.end[a], s[1] + s[4]))[3]
         out = []
         for ins in self.cs.disasm(self.xbe.read(a, end - a), a):
             ops = re.sub(r'0x[0-9a-f]{4,}', 'A', ins.op_str)
@@ -389,7 +391,7 @@ class Reach:
                             return True
                         written = i == 0 and ins.mnemonic.startswith(('mov', 'and', 'or', 'add', 'sub', 'inc', 'dec'))
                         return k == 0 and not written
-        return True  # no instruction found to decode: keep it (a lead)
+        return False  # no instruction has it as an operand: the bytes of other instructions
 
     def number_run(self, h):
         """the value at h is one of a run of numbers (its neighbours differ from it by the same small step), not an
@@ -404,8 +406,10 @@ class Reach:
         sites += [(c, 'call / jmp') for c in self.calls.get(a, [])]
         for h, sec in self.holders(a):
             if self.is_code(h):
-                sites.append((h, 'holds it'))
-            elif sec != '.XTLID':  # the library's function number table, which no code reads
+                if self.instruction_at(h, a):  # (bytes of other instructions can read as the address)
+                    sites.append((h, 'holds it'))
+            elif sec != '.XTLID' and not h % 4:  # (.XTLID: the library's function numbers, which no code reads;
+                # a table of addresses is aligned: an unaligned copy is the bytes of other values, as a float's)
                 found = []
                 for k in range(64):  # the table's start: the nearest slot at or before it that something holds
                     for h2, sec2 in self.holders(h - 4 * k):
@@ -413,7 +417,7 @@ class Reach:
                             if not self.uses_slot(h2, h - 4 * k, k):
                                 continue
                             found.append((h2, 'holds table 0x%X (slot +%d, at %s)' % (h - 4 * k, 4 * k, sec)))
-                        elif data_depth < 2 and sec2 != '.XTLID':
+                        elif data_depth < 2 and sec2 != '.XTLID' and not h2 % 4:
                             s2, _ = self.refs_to(h2, data_depth + 1)
                             found += [(c, w + ' <- table 0x%X (slot +%d, at %s)' % (h - 4 * k, 4 * k, sec))
                                       for c, w in s2]
@@ -496,7 +500,7 @@ def report(prog, out):
 RANK = {'reached': 0, 'open': 1, 'blocked': 2}
 
 
-def collect(prog, tag, unique):
+def collect(prog, tag, unique, indirect):
     """adds the program's stops (direct and address) to unique: {(library, code, size): [(tag, address, name, how,
     status, chain)]}, the status the best of its roots' (Reach.why): reached, open (held in data no code was found
     to read), blocked"""
@@ -513,6 +517,14 @@ def collect(prog, tag, unique):
                     best = (st, chain)
             key = (prog.library(s),) + prog.fingerprint(s)
             unique.setdefault(key, []).append((tag, s, prog.name[s], how) + best)
+    # calls through a register or memory (not the kernel import table's): {(library, code of the root, offset):
+    # [(tag, site, instruction, status of the root, chain)]}
+    for root, site, text in prog.walk()[3]:
+        if text.endswith('(kernel import)'):
+            continue
+        st, chains = reach.why(root)
+        key = (prog.library(root), prog.fingerprint(root, reach.pieces[root])[0], site - root)
+        indirect.setdefault(key, []).append((tag, site, text, prog.label(root), st, chains[0] if chains else '?'))
 
 
 def write_unique(unique, out):
@@ -540,6 +552,25 @@ def write_unique(unique, out):
     return counts
 
 
+def write_indirect(indirect, out):
+    """one entry a distinct call through a register or memory (by its library, its code's and its offset in it), with
+    the best status of the code it is in; returns [reached, open, blocked]"""
+    w, c = out.write, [0, 0, 0]
+    entries = []
+    for key, seen in indirect.items():
+        best = min(seen, key=lambda x: RANK[x[4]])
+        c[RANK[best[4]]] += 1
+        entries.append((RANK[best[4]], key, seen, best))
+    w('\n== calls through a register or memory, by library and code: %d (in code reached %d, open %d, blocked %d)\n'
+      % (len(entries), *c))
+    for _, key, seen, best in sorted(entries):
+        w('  [%s] %s: +0x%X %s in %s, in %d programs\n' % (best[4], key[0], key[2], best[2], best[3], len(seen)))
+        w('      e.g. %s\n' % best[5])
+        for tag, site, _, _, st, _ in sorted(seen):
+            w('      %-34s 0x%08X %s\n' % (tag, site, st))
+    return c
+
+
 def main(argv):
     if len(argv) == 2:
         report(Program(*argv), sys.stdout)
@@ -548,14 +579,15 @@ def main(argv):
         sys.exit(__doc__)
     tsv, ab, side, out = argv[1:]
     os.makedirs(out, exist_ok=True)
-    errors, totals, unique = [], [0, 0, 0, 0, 0], {}
+    errors, totals, unique, indirect = [], [0, 0, 0, 0, 0], {}, {}
     print('%-34s %7s %8s %6s %7s %8s' % ('program', 'native', 'unlisted', 'direct', 'address', 'indirect'))
     for line in open(tsv, encoding='utf-8'):
         f = line.rstrip('\n').split('\t')
         if len(f) < 6:
             continue
         tag, path = f[0], f[5]
-        d = os.path.join(ab, '%s_%s' % (side, tag))
+        dirs = [os.path.join(x, '%s_%s' % (side, tag)) for x in ab.split(os.pathsep)]
+        d = next((x for x in dirs if os.path.isdir(x)), dirs[0])
         dump = next((p for p in (os.path.join(d, x) for x in ('hooks.first.txt', 'hooks.txt')) if os.path.exists(p)),
                     None)
         if not dump or os.path.getsize(dump) == 0:
@@ -566,17 +598,19 @@ def main(argv):
         prog = Program(path, dump)
         with open(os.path.join(out, 'stop_reach_%s.txt' % tag), 'w', encoding='utf-8') as o:
             r = report(prog, o)
-        collect(prog, tag, unique)
+        collect(prog, tag, unique, indirect)
         for i, v in enumerate(r):
             totals[i] += v
         print('%-34s %7d %8d %6d %7d %8d' % (tag, *r))
     print('%-34s %7d %8d %6d %7d %8d' % ('all', *totals))
     with open(os.path.join(out, 'unique.txt'), 'w', encoding='utf-8') as o:
         counts = write_unique(unique, o)
+        ind = write_indirect(indirect, o)
     print('\ndistinct functions by library and code (%s): reached / open / blocked' % os.path.join(out, 'unique.txt'))
     for lib, c in sorted(counts.items()):
         print('  %-28s %3d %3d %3d' % (lib, *c))
     print('  %-28s %3d %3d %3d' % ('all', *(sum(c[i] for c in counts.values()) for i in range(3))))
+    print('distinct calls through a register or memory, by the status of the code they are in: %d %d %d' % tuple(ind))
     for e in errors:
         print('ERROR ' + e, file=sys.stderr)
     return 1 if errors else 0
