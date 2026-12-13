@@ -365,6 +365,17 @@ static bool relaunch(const std::wstring &xbe, bool with_data = true, const XLAUN
             i--;
         }
     }
+    // The saves' folder: a program started without a game takes it from launcher.ini (main.cpp), which a program given a
+    // game does not read, so a game it starts (Dead or Alive 1 Ultimate.exe double-clicked, DOA1 starting DOA2; Black's
+    // bundled programs) would have used the default savedata beside the program. Passed on when no --hdd was given.
+    bool hdd_given = false;
+    for (const std::wstring &a : args) hdd_given = hdd_given || a == L"--hdd";
+    if (!hdd_given) {
+        wchar_t full[MAX_PATH];
+        if (!GetFullPathNameW(g_cfg.hdd_dir.c_str(), MAX_PATH, full, nullptr)) wcscpy_s(full, g_cfg.hdd_dir.c_str());
+        args.insert(args.begin(), {L"--hdd", full});
+        if (g_cfg.xbe_arg >= 0) g_cfg.xbe_arg += 2;
+    }
     if (g_cfg.xbe_arg >= 0 && g_cfg.xbe_arg < (int)args.size()) args[g_cfg.xbe_arg] = xbe;
     else args.push_back(xbe);
     args.insert(args.begin(), {L"--log", new_log});
