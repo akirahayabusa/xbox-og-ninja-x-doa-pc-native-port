@@ -426,10 +426,16 @@ static int shape_of(const std::string &wide, const std::string &a)
         return kAspectMonitor;
     return 0;
 }
+// A shape the shown game does not offer counts as its first: the game program shows that one (Dead or Alive keeps 16:9
+// whatever the ratio says, its port's docs/07; Tenchu 3 is 4:3 whatever widescreen says, BuildProfile::widescreen_flag_43),
+// so the window sizes follow it too
 int aspect_index(bool saved)
 {
-    return saved ? shape_of(game_ini_saved("widescreen"), game_ini_saved("aspect"))
-                 : shape_of(game_ini("widescreen"), game_ini("aspect"));
+    const int a = saved ? shape_of(game_ini_saved("widescreen"), game_ini_saved("aspect"))
+                        : shape_of(game_ini("widescreen"), game_ini("aspect"));
+    for (int i = 0; i < game().aspect_count; i++)
+        if (game().aspects[i] == a) return a;
+    return game().aspects[0];
 }
 
 // A settings page's keys and their defaults (what the game uses with no hayabusa.ini line, loader common.h Config):
