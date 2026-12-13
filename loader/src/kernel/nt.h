@@ -76,7 +76,6 @@ __declspec(dllimport) NTSTATUS NTAPI NtWaitForMultipleObjects(ULONG, HANDLE *, i
 __declspec(dllimport) NTSTATUS NTAPI NtDelayExecution(BOOLEAN, PLARGE_INTEGER);
 __declspec(dllimport) NTSTATUS NTAPI NtYieldExecution(void);
 __declspec(dllimport) NTSTATUS NTAPI NtDuplicateObject(HANDLE, HANDLE, HANDLE, PHANDLE, ACCESS_MASK, ULONG, ULONG);
-__declspec(dllimport) ULONG NTAPI RtlNtStatusToDosError(NTSTATUS);
 __declspec(dllimport) VOID NTAPI RtlTimeToTimeFields(PLARGE_INTEGER, TIME_FIELDS *);
 __declspec(dllimport) BOOLEAN NTAPI RtlTimeFieldsToTime(TIME_FIELDS *, PLARGE_INTEGER);
 __declspec(dllimport) VOID NTAPI RtlRaiseException(PEXCEPTION_RECORD);

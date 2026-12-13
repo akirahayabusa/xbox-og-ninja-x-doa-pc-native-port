@@ -105,6 +105,7 @@ add_library(hayabusa SHARED
   src/kernel/k_dpc.cpp
   src/kernel/k_file.cpp
   src/kernel/k_rtl.cpp
+  src/kernel/status_dos.cpp
   src/kernel/k_misc.cpp
   src/kernel/k_ngb.cpp
   src/kernel/k_crypto.cpp
@@ -287,6 +288,12 @@ target_compile_definitions(reach_test PRIVATE WIN32_LEAN_AND_MEAN NOMINMAX _CRT_
 target_compile_options(reach_test PRIVATE /W3 /utf-8 /EHsc)
 add_custom_command(TARGET reach_test POST_BUILD COMMAND reach_test COMMENT "reach test")
 add_dependencies(hayabusa reach_test)
+# The Xbox kernel's RtlNtStatusToDosError (kernel/status_dos.cpp), alone (tests/status_dos_test.cpp)
+add_executable(status_dos_test ../tests/status_dos_test.cpp src/kernel/status_dos.cpp)
+target_include_directories(status_dos_test PRIVATE src)
+target_compile_options(status_dos_test PRIVATE /W3 /utf-8 /EHsc)
+add_custom_command(TARGET status_dos_test POST_BUILD COMMAND status_dos_test COMMENT "status_dos test")
+add_dependencies(hayabusa status_dos_test)
 
 # The keyboard's two players and the players' pad remapping (input/padkeys.cpp), alone, with a keyboard of its own
 # (tests/padkeys_test.cpp, from doa-native: DOA's release ran it)

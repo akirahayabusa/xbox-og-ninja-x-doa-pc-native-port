@@ -1,6 +1,7 @@
 // Rtl string/time helpers. RtlUnwind and RtlRaiseException are bound directly to ntdll (see ktable.cpp).
 #include "kernel/kexports.h"
 #include "kernel/nt.h"
+#include "kernel/status_dos.h"
 
 #include <cctype>
 
@@ -98,10 +99,11 @@ void __stdcall RtlInitAnsiString(XANSI_STRING *Destination, const char *Source)
     }
 }
 
+// The kernel's own table and rules (kernel/status_dos.cpp), not the host's: Windows and Wine map some codes otherwise
 uint32_t __stdcall RtlNtStatusToDosError(NTSTATUS Status)
 {
     KTRACE("0x%08x", Status);
-    return host::RtlNtStatusToDosError(Status);
+    return status_to_dos_error((uint32_t)Status);
 }
 
 BOOLEAN __stdcall RtlTimeFieldsToTime(void *TimeFields, LARGE_INTEGER *Time)
