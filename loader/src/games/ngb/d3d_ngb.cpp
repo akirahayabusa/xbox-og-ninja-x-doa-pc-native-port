@@ -94,6 +94,26 @@ HRESULT __stdcall CreateDevice(uint32_t BehaviorFlags, PresentParameters *pp, ui
     return Direct3D_CreateDevice(0, 0, 0, BehaviorFlags, pp, ppDevice);
 }
 
+// D3DDevice_Reset_0__LTCG_ebx1 (0x3C69D0, 170 bytes), against the plain library's D3DDevice_Reset (Dead or Alive 2
+// Ultimate 0x344720, whose replacement in d3d/device.cpp this calls; docs/41 §5, difference by difference):
+// - ebx = pPresentationParameters and a plain ret (DOA2: [esp+4], ret 4): the table row's "ebx".
+// - on entry it waits with D3D_BlockOnTime([device+0x2C], 2) and spins until the flip slot
+//   [device+0x1C28+(0x5D+3*([device+0x1DE4]&1))*4] is clear (DOA2: D3D_KickOffAndWaitForIdle, then CMiniport_IsFlipPending
+//   in a loop): both wait for the GPU to finish the frame queued before; the replacement's pb_flush.
+// - CDevice_FreeFrameBuffers_4 / CDevice_InitializeFrameBuffers_4__LTCG_edi1 (0x3CDE80 / 0x3CE090), the failure path
+//   freeing again and returning the error, as DOA2's. InitializeFrameBuffers stores pp+0x30, the presentation interval, in
+//   the library's render state (0x3CE0C5 -> 0x3D85D4; DOA2 0x34BEBA -> 0x35545C): the replacement's XRS_PRESENTATIONINTERVAL.
+// - the pitch (0x3C68F0 = DOA2 0x344630, instruction for instruction) and the display mode (0x3D0571): x2.1 passes it six
+//   arguments, without pp+0x30 (DOA2's 0x34D58D takes seven and never reads that one); the host's mode does not change.
+// - then SetRenderTarget([device+0x1A14], [device+0x1A20]), Clear(0, 0, ZBUFFER | STENCIL, 0, 1.0, 0), 0: as DOA2's.
+// Called only from 0x30CE6A after Swap when [0x977100] is set, which needs the progressive flag (0x40, set at the device's
+// creation from XGetVideoFlags & 8, 480p) or 480p with an HDTV AV pack: the port reports neither (XC_VIDEO 0x10000,
+// HalBootSMCVideoMode 0), so it is static-only (HLE_IMPL_STATIC_ONLY) until a 480p option first runs it.
+HRESULT __stdcall Reset(PresentParameters *pp)
+{
+    return D3DDevice_Reset(pp);
+}
+
 // D3D_UpdateProjectionViewportTransform (0x3C67B0, 26 call sites): the library recomputes the screen-space
 // transform from the device's viewport and scale fields after game code changed them inline.
 void __stdcall UpdateProjectionViewportTransform()
@@ -410,6 +430,7 @@ static const HleImpl kImpls[] = {
     HLE_IMPL(SetTextureState_BorderColor),
     HLE_IMPL(SetTextureState_ColorKeyColor),
     HLE_IMPL(CreateDevice),
+    HLE_IMPL_STATIC_ONLY(Reset, "docs/41 §5"),
     HLE_IMPL(UpdateProjectionViewportTransform),
     HLE_IMPL(SetControl0),
     HLE_IMPL(IsResourceBusy),

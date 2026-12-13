@@ -192,6 +192,7 @@ static const HleEntry kAuxNgbextraNG04TU[] = {
     {0x003ad070u, "SetTextureState_BorderColor", "SetTextureState_BorderColor", "eax ebx", false}, // x2.1 0x003c5e10
     {0x003ad0c0u, "SetTextureState_ColorKeyColor", "SetTextureState_ColorKeyColor", "eax ebx", false}, // x2.1 0x003c5e60
     {0x003b2ef0u, "CreateDevice", "CreateDevice", "eax s ecx", true}, // x2.1 0x003cc310
+    {0x003adbb0u, "Reset", "Reset", "ebx", true}, // x2.1 0x003c69d0
     {0x003ada10u, "UpdateProjectionViewportTransform", "UpdateProjectionViewportTransform", "", false}, // x2.1 0x003c67b0
     {0x003ad360u, "D3D_WriteViewportTransform", "D3D_WriteViewportTransform", "eax", true}, // x2.1 0x003c6100
     {0x003ad560u, "SetControl0", "SetControl0", "s", false}, // x2.1 0x003c6300
@@ -246,6 +247,7 @@ static const HleEntry kAuxNgbextraNG04DISC[] = {
     {0x003994b0u, "SetTextureState_BorderColor", "SetTextureState_BorderColor", "eax ebx", false}, // x2.1 0x003c5e10
     {0x00399500u, "SetTextureState_ColorKeyColor", "SetTextureState_ColorKeyColor", "eax ebx", false}, // x2.1 0x003c5e60
     {0x0039f330u, "CreateDevice", "CreateDevice", "eax s ecx", true}, // x2.1 0x003cc310
+    {0x00399ff0u, "Reset", "Reset", "ebx", true}, // x2.1 0x003c69d0
     {0x00399e50u, "UpdateProjectionViewportTransform", "UpdateProjectionViewportTransform", "", false}, // x2.1 0x003c67b0
     {0x003997a0u, "D3D_WriteViewportTransform", "D3D_WriteViewportTransform", "eax", true}, // x2.1 0x003c6100
     {0x003999a0u, "SetControl0", "SetControl0", "s", false}, // x2.1 0x003c6300
@@ -428,6 +430,7 @@ static const HleEntry kAuxNgbextraEU[] = {
     {0x003c84d0u, "SetTextureState_BorderColor", "SetTextureState_BorderColor", "eax ebx", false}, // x2.1 0x003c5e10
     {0x003c8520u, "SetTextureState_ColorKeyColor", "SetTextureState_ColorKeyColor", "eax ebx", false}, // x2.1 0x003c5e60
     {0x003ce9d0u, "CreateDevice", "CreateDevice", "eax s ecx", true}, // x2.1 0x003cc310
+    {0x003c9090u, "Reset", "Reset", "ebx", true}, // x2.1 0x003c69d0
     {0x003c8e70u, "UpdateProjectionViewportTransform", "UpdateProjectionViewportTransform", "", false}, // x2.1 0x003c67b0
     {0x003c87c0u, "D3D_WriteViewportTransform", "D3D_WriteViewportTransform", "eax", true}, // x2.1 0x003c6100
     {0x003c89c0u, "SetControl0", "SetControl0", "s", false}, // x2.1 0x003c6300
@@ -483,6 +486,7 @@ static const HleEntry kAuxNgbextraNG04EU[] = {
     {0x0039bb90u, "SetTextureState_BorderColor", "SetTextureState_BorderColor", "eax ebx", false}, // x2.1 0x003c5e10
     {0x0039bbe0u, "SetTextureState_ColorKeyColor", "SetTextureState_ColorKeyColor", "eax ebx", false}, // x2.1 0x003c5e60
     {0x003a1a10u, "CreateDevice", "CreateDevice", "eax s ecx", true}, // x2.1 0x003cc310
+    {0x0039c6d0u, "Reset", "Reset", "ebx", true}, // x2.1 0x003c69d0
     {0x0039c530u, "UpdateProjectionViewportTransform", "UpdateProjectionViewportTransform", "", false}, // x2.1 0x003c67b0
     {0x0039be80u, "D3D_WriteViewportTransform", "D3D_WriteViewportTransform", "eax", true}, // x2.1 0x003c6100
     {0x0039c080u, "SetControl0", "SetControl0", "s", false}, // x2.1 0x003c6300
@@ -577,6 +581,7 @@ static const HleEntry kAuxNgbextraNG04EUTU[] = {
     {0x003af610u, "SetTextureState_BorderColor", "SetTextureState_BorderColor", "eax ebx", false}, // x2.1 0x003c5e10
     {0x003af660u, "SetTextureState_ColorKeyColor", "SetTextureState_ColorKeyColor", "eax ebx", false}, // x2.1 0x003c5e60
     {0x003b5490u, "CreateDevice", "CreateDevice", "eax s ecx", true}, // x2.1 0x003cc310
+    {0x003b0150u, "Reset", "Reset", "ebx", true}, // x2.1 0x003c69d0
     {0x003affb0u, "UpdateProjectionViewportTransform", "UpdateProjectionViewportTransform", "", false}, // x2.1 0x003c67b0
     {0x003af900u, "D3D_WriteViewportTransform", "D3D_WriteViewportTransform", "eax", true}, // x2.1 0x003c6100
     {0x003afb00u, "SetControl0", "SetControl0", "s", false}, // x2.1 0x003c6300
@@ -631,6 +636,7 @@ static const HleEntry kAuxNgbextraNG04JPD[] = {
     {0x0036fe50u, "SetTextureState_BorderColor", "SetTextureState_BorderColor", "eax ebx", false}, // x2.1 0x003c5e10
     {0x0036fea0u, "SetTextureState_ColorKeyColor", "SetTextureState_ColorKeyColor", "eax ebx", false}, // x2.1 0x003c5e60
     {0x00375cd0u, "CreateDevice", "CreateDevice", "eax s ecx", true}, // x2.1 0x003cc310
+    {0x00370990u, "Reset", "Reset", "ebx", true}, // x2.1 0x003c69d0
     {0x003707f0u, "UpdateProjectionViewportTransform", "UpdateProjectionViewportTransform", "", false}, // x2.1 0x003c67b0
     {0x00370140u, "D3D_WriteViewportTransform", "D3D_WriteViewportTransform", "eax", true}, // x2.1 0x003c6100
     {0x00370340u, "SetControl0", "SetControl0", "s", false}, // x2.1 0x003c6300

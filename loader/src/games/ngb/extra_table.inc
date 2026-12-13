@@ -32,6 +32,7 @@
     H(0x003c5e10, SetTextureState_BorderColor, "eax ebx", false),
     H(0x003c5e60, SetTextureState_ColorKeyColor, "eax ebx", false),
     H(0x003cc310, CreateDevice, "eax s ecx", true),
+    H(0x003c69d0, Reset, "ebx", true), // D3DDevice_Reset_0__LTCG_ebx1
     H(0x003c67b0, UpdateProjectionViewportTransform, "", false),
     H(0x003c6100, D3D_WriteViewportTransform, "eax", true),
     H(0x003c6300, SetControl0, "s", false),

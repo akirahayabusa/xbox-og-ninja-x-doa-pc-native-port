@@ -16,6 +16,7 @@ void __stdcall D3DDevice_SetPixelShader(uint32_t Handle);
 void __stdcall D3DDevice_SetVertexShader(uint32_t Handle);
 HRESULT __stdcall Direct3D_CreateDevice(uint32_t Adapter, uint32_t DeviceType, uint32_t hFocusWindow, uint32_t BehaviorFlags,
                                         PresentParameters *pp, uint8_t **ppDevice);
+HRESULT __stdcall D3DDevice_Reset(PresentParameters *pp);
 Surface *__stdcall D3D_CreateSurface2(uint32_t Width, uint32_t Height, uint32_t Usage, uint32_t Format);
 void __stdcall D3DDevice_DrawIndexedVertices(uint32_t PrimitiveType, uint32_t VertexCount, const uint16_t *pIndexData);
 void __stdcall D3DDevice_SetStreamSource(uint32_t StreamNumber, VertexBuffer *pStreamData, uint32_t Stride);

@@ -46,7 +46,7 @@ FOR_PLAIN_GAMES = {'XVoiceCreateMediaObjectEx', 'D3DDevice_Reset', 'D3DDevice_Be
 # there (its CreateDevice, its state blocks). What it has instead is in its XDK's layer (xdk/, docs/35 step 3).
 NOT_OLD_XDK = {'D3DDevice_SetRenderStateNotInline', 'D3DDevice_SetTextureStageStateNotInline'}
 # - the games have their own (D3DDevice_PersistDisplay)
-NOT_FOR_PLAIN_GAMES = {'PersistDisplay'}
+NOT_FOR_PLAIN_GAMES = {'PersistDisplay', 'Reset'}  # Reset: the LTCG builds' (games/ngb/d3d_ngb.cpp), ebx = the parameters
 
 
 SECTIONS = ['D3D', 'DSOUND', 'XPP']
@@ -234,7 +234,7 @@ GROUPS = [
         # the dashboard calls two of the plain games' replacements from its own code (.text 0x4D323, 0x71E1B): its
         # D3DDevice_Reset (0xE8270) and XAudioDownloadEffectsImage (0x1034BF, its "dspimage" section) are instruction
         # for instruction Dead or Alive 1's (0x163A10 / 0x1AB55A: 66 and 172 instructions, addresses aside; docs/41 §4)
-        keep={'XOD': {'D3DDevice_Reset', 'XAudioDownloadEffectsImage'}}),
+        keep={'XOD': {'D3DDevice_Reset', 'XAudioDownloadEffectsImage'}}, skip_more={'XOD': {'Reset'}}),
     # Dead or Alive (moved from the DOA port's tools/gen_aux_tables.py at doa-v1.1.0-final). Its inputs are in the DOA
     # port project's work dir: functions_<file>.csv, symbols_<file>.json and xbe/<file>.xbe, by these names.
     Group(
