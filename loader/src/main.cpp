@@ -105,6 +105,8 @@ void usage()
            "  --reverb-gain K   room reverb level (default 1.0)\n"
            "  --background      (tests) start minimised without focus, audio muted\n"
            "  --no-callback-tls (comparison) the loader's threads that call the game's code get no TLS block\n"
+           "  --offline-net-stub (comparison) online play off: XNetStartup and WSAStartup report no network, not\n"
+           "                    the network controller with its cable out\n"
            "  --wav <file>      record the audio output as a WAV file\n"
            "  --rawvideo <file> record the picture as raw BGRX frames from --shot-start for --clip-seconds (default 4)\n"
            "  --frame-hashes <file> a hash of the shown picture at every frame of the run (tests: tools/fingerprint.py)\n"
@@ -323,6 +325,7 @@ bool parse_args()
         else if (a == L"--rescale-at") { if (!next(g_cfg.rescale_at)) return false; }
         else if (a == L"--background") g_cfg.background = true;
         else if (a == L"--no-callback-tls") g_cfg.callback_tls = false;
+        else if (a == L"--offline-net-stub") g_cfg.offline_net_stub = true;
         else if (a == L"--api-count") g_cfg.api_count = true;
         else if (a == L"--trace-fog-ps") g_cfg.trace_fog_ps = true;
         else if (a == L"--wav") { if (!next(g_cfg.wav_path)) return false; }
@@ -813,6 +816,8 @@ int run(void *reserve, unsigned reserve_size)
     if (!kernel_resolve_thunks(g_xbe)) return 1;
     if (!kfile_init()) return 1;
     online_init(); // before the hooks: online play keeps the game's own XNetStartup (d3d/dispatch.cpp)
+    // online play off: the NIC with its cable out, as a console without one (net/nvnet.cpp), before the hooks too
+    if (!online_enabled() && (running_unknown() || !g_cfg.offline_net_stub)) nvnet_install_unplugged();
     // Ninja Gaiden 2004's title updater draws with the dashboard's fonts (C:\fonts): from the registered xemu disk, once;
     // and it patches the disc's programs as they were signed (net/dashfonts.h)
     if (running_program(Program::Updater)) {
@@ -850,9 +855,8 @@ int run(void *reserve, unsigned reserve_size)
     const bool live_dash = !running_unknown() && !running_program(Program::Dashboard) && dashboard_available();
     if (!live_dash && pt.live_boxes) install_live_boxes(*pt.live_boxes);
     if (live_dash) logf("live boxes: Ⓐ on their dashboard choices opens the port's Xbox Live dashboard (dashboard.cpp)");
-    // A program the port does not know drives the hardware itself: the NIC with its cable out, the display, USB
-    if (running_unknown() && !online_enabled()) nvnet_install_unplugged();
-    nvnet_install_trap(); // online play: the NIC's registers (net/nvnet.cpp), after every other exception handler
+    // A program the port does not know drives the hardware itself: the display, USB (the NIC: above)
+    nvnet_install_trap(); // the NIC's registers (net/nvnet.cpp), after every other exception handler
     nv2a_display_install(); // (nv2a_display.cpp: only for a program without a profile)
     usb_ohci_install();     // ... and USB, with an Xbox controller on it (usb_ohci.cpp)
     if (running_unknown()) g_cfg.fps = 30;

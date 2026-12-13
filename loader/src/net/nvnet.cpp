@@ -296,8 +296,11 @@ void __stdcall net_thread(void *)
 
 } // namespace
 
-// A program without a build profile (the Insignia Setup Assistant) with online play off: the controller is there, its
-// cable out: the driver starts, no link, every frame it sends is dropped (no identity is read, nothing is sent)
+// Online play off: the controller is there, its cable out, as a console without one: the driver starts, no link, every
+// frame it sends is dropped (no identity is read, nothing is sent). XNET starts as it does on the console, and the
+// games find no connection their own way (Tenchu 3 lists its accounts, then fails to sign in; with XNetStartup made to
+// fail it waited for them for ever, docs/40). --offline-net-stub: only for a program without a build profile (the
+// Insignia Setup Assistant), the others' XNetStartup and WSAStartup report no network (games/ngb/d3d_ngb.cpp).
 bool nvnet_install_unplugged()
 {
     g_cfg.online_unplugged = true;
@@ -316,7 +319,7 @@ bool nvnet_install()
     g_wake = CreateEventW(nullptr, FALSE, FALSE, nullptr);
     set(TX_RX_CONTROL, TXRX_IDLE);
     set(ADAPTER_CONTROL, g_cfg.online_unplugged ? 0 : 0x4); // LINKUP, unless the cable is out (--online-unplugged)
-    if (g_cfg.online_unplugged) logf("[net] tests: the network cable is out (--online-unplugged): no link, nothing sent");
+    if (g_cfg.online_unplugged) logf("[net] the network cable is out (online play off, or --online-unplugged): no link, nothing sent");
     return true;
 }
 
@@ -326,6 +329,8 @@ void nvnet_install_trap()
     AddVectoredExceptionHandler(1, mmio_trap); // after the crash handlers: this one sees the access first
     logf("[net] NIC registers at 0x%08x trap to the controller model", MMIO_BASE);
 }
+
+bool nvnet_model_on() { return model_on(); }
 
 bool nvnet_connect_interrupt(void *kinterrupt)
 {

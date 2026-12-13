@@ -7,6 +7,7 @@
 #include "kernel/kexports.h"
 #include "game_features.h"
 #include "kernel/nt.h"
+#include "net/nvnet.h"
 #include "net/online.h"
 
 #include <algorithm>
@@ -246,11 +247,11 @@ uint32_t __stdcall MmGetPhysicalAddress(void *BaseAddress)
     KTRACE("%p", BaseAddress);
     uint8_t *p = (uint8_t *)BaseAddress;
     if (p >= g_contig_base && p < g_contig_base + CONTIGUOUS_SIZE + 1) return (uint32_t)(p - g_contig_base);
-    // Online play: XNET hands the NIC pool buffers by these addresses. "& 0x7FFFFFFF" of an address below 64 MB would
+    // Online play, or offline with the cable out (net/nvnet.cpp): XNET hands the NIC pool buffers by these addresses. "& 0x7FFFFFFF" of an address below 64 MB would
     // read as contiguous memory (a frame of zeros on the wire, run user_online), so XNET gets the address with the top
     // bit set, which the NIC model (net/nvnet.cpp) maps back; real physical addresses are all below 64 MB.
     uint32_t caller = (uint32_t)(uintptr_t)_ReturnAddress();
-    if (online_enabled() && caller >= g_xnet_lo && caller < g_xnet_hi) return (uint32_t)(uintptr_t)p | 0x80000000u;
+    if (nvnet_model_on() && caller >= g_xnet_lo && caller < g_xnet_hi) return (uint32_t)(uintptr_t)p | 0x80000000u;
     // A program without a build profile (nxdk: its own NIC and USB drivers hand these to the device models): the same
     if (running_unknown()) return (uint32_t)(uintptr_t)p | 0x80000000u;
     KNOTE_ONCE("MmGetPhysicalAddress(%p) on non-contiguous memory; returning address & 0x7FFFFFFF", BaseAddress);

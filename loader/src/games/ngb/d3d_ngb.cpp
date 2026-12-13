@@ -367,7 +367,9 @@ void __stdcall DirectSoundUseFullHRTF()
 // XNET: XNetStartup (0x3AFB34) brings up the network stack, and XnInit programs the NIC's registers directly
 // (0xFEF00110 written by FUN_003B786C: an access violation in r116, when the Ranking menu started the online
 // module). There is no network here: report it down. The caller FUN_00300BA0 checks the result and gives up
-// (0x300C91), the same as with a console without a working connection.
+// (0x300C91), the same as with a console without a working connection. Since 2026-12-14 only with --offline-net-stub:
+// offline, XNET runs on the network controller with its cable out (net/nvnet.cpp), as a console without one; a game
+// that does not check this result (Tenchu 3: 0x3D210's caller 0x2BCD2) waited for its accounts for ever.
 int __stdcall XNetStartup(const void *pParams)
 {
     DTRACE("%p", pParams);

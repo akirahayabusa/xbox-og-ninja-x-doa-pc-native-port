@@ -13,6 +13,7 @@
 #include "game_load.h"
 #include "hooks.h"
 #include "image.h"
+#include "net/nvnet.h"
 #include "net/online.h"
 #include "xbe.h"
 #include "xthread.h"
@@ -266,8 +267,9 @@ bool install_d3d_hooks(const BuildProfile &profile)
     for (const Hle &r : all) {
         bool found = false;
         for (const LibFunc &f : g_funcs) found |= f.addr == r.addr;
-        if (!found && r.impl && online_enabled() && (!strcmp(r.name, "XNetStartup") || !strcmp(r.name, "WSAStartup"))) {
-            logf("hooks: online play: %s runs as the game has it (net/nvnet.cpp)", r.name); // the game's own
+        if (!found && r.impl && nvnet_model_on() && (!strcmp(r.name, "XNetStartup") || !strcmp(r.name, "WSAStartup"))) {
+            logf("hooks: %s runs as the game has it, on the network controller model (net/nvnet.cpp%s)", r.name,
+                 online_enabled() ? "" : ": the cable out"); // the game's own
             continue;
         }
         if (!found && r.impl) { // replacement outside the library sections (BLACK: InsertFence-style LTCG strays)

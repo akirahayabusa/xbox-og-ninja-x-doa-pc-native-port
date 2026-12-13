@@ -130,6 +130,8 @@ struct Config {
     std::wstring online_config_out; // --online-config-out F (tests): the disk's config area as the game left it, saved to F
                                     // after each write (net/online.cpp; the registered disk stays unchanged)
     bool online_unplugged = false; // --online-unplugged (tests): the console and its accounts as online, the cable out
+    bool offline_net_stub = false; // --offline-net-stub (comparison): online play off, XNetStartup and WSAStartup report
+                                   // no network (before 2026-12-14) instead of the controller with its cable out
                                    // (the NIC reports no link and drops what it is given: net/nvnet.cpp)
     std::wstring online_eeprom, online_hdd, online_dns; // online_dns: Insignia's DNS server (default 46.101.64.175)
     // hayabusa.ini online_dns_mode: insignia (default) relays every DNS query to online_dns; console sends them where the
