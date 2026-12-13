@@ -175,6 +175,7 @@ struct Config {
     bool trace_fog_ps = false; // --trace-fog-ps (diagnosis): trace the frame after the first fogged pixel-shader draw
     bool ms_copy = true;       // press-file "cfg:mscopy:0": CopyRects counts a multisampled back buffer in Xbox pixels, not its
                                // samples (d3d/device.cpp bb_samples; Tenchu 3's cutscenes then fill half the screen)
+    bool draw_copy = true;     // press-file "cfg:drawcopy:0": scaled copies between host textures by StretchRect, not a draw
     bool vs_divide_fix = true; // press-file "cfg:vsdivide:0": refraction coordinates divided per vertex, as the game does
     bool vs_tex_w = true;      // press-file "cfg:progw:0": a vertex program's texture coordinates not divided by their w when the
                                // pixels are the fixed pipeline's (d3d/vshader.cpp vs_tex_w_stages)
