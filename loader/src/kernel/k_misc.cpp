@@ -3,6 +3,7 @@
 // log and return values that keep XAPI going.
 #include "hooks.h"
 #include "game_features.h"
+#include "games/games.h"
 #include "kernel/kexports.h"
 #include "net/nvnet.h"
 #include "d3d/draw.h"
@@ -371,7 +372,19 @@ static bool relaunch(const std::wstring &xbe, bool with_data = true, const XLAUN
     args.insert(args.begin(), extra.begin(), extra.end());
     wchar_t exe[MAX_PATH];
     GetModuleFileNameW(nullptr, exe, MAX_PATH);
-    std::wstring cmd = L"\"" + std::wstring(exe) + L"\"";
+    std::wstring program = exe;
+    // Another game of this disc (Dead or Alive Ultimate's 1 starting 2): its own program (games.h stub_program_for_xbe), so
+    // it gets its own settings' section, icon, taskbar button and GPU choice, as in Dead or Alive 1.1.0. Not beside this
+    // one (a folder of only one of them): this program, as before. Every argument kept is the disc's or the run's.
+    const std::wstring file = xbe.substr(xbe.find_last_of(L"\\/") + 1);
+    const StubProgram *self = this_program(), *other = stub_program_for_xbe(self, file.c_str());
+    if (other && other != self && other->exe) {
+        const std::wstring named = g_cfg.port_dir + L"\\" + widen(other->exe);
+        if (GetFileAttributesW(named.c_str()) != INVALID_FILE_ATTRIBUTES) program = named;
+        logf("[k] relaunch: %s is %s's game: %s", narrow(file).c_str(), other->exe,
+             program == named ? "started in it" : "that program is not beside this one, so started in this one");
+    }
+    std::wstring cmd = L"\"" + program + L"\"";
     for (const std::wstring &a : args) cmd += L" \"" + a + L"\"";
     STARTUPINFOW si = {sizeof si};
     PROCESS_INFORMATION pi = {};

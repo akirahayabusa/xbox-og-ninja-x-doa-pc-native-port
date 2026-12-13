@@ -142,8 +142,9 @@ void usage()
     else if (!g_cfg.background) MessageBoxW(nullptr, widen(kUsage).c_str(), L"BLACK - command-line options", MB_OK);
 }
 
-// The program this is (the stub's NGB_GAME, BlackMainFor; games.h StubProgram; BlackMain: 0, any game). It only decides the
-// game started without one on the command line, and what the messages say.
+// The program this is (the stub's NGB_GAME, BlackMainFor; games.h StubProgram; BlackMain: 0, any game): the game started
+// without one on the command line, what the messages say, the settings' section, the seed and cache folders, and the
+// program another game of its disc is started in (kernel/k_misc.cpp relaunch).
 const StubProgram *g_stub = nullptr;
 bool g_game_from_default; // no game on the command line: found beside the program (launcher.ini, game folders)
 
@@ -589,6 +590,8 @@ void request_exit(int code, const char *why)
 }
 
 bool exit_requested() { return g_exit_code.load() >= 0; }
+
+const StubProgram *this_program() { return g_stub; } // games.h
 
 namespace {
 // Proton/Wine can leave the last thread stuck on the way out (a D3D or audio thread in a driver call), so the

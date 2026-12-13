@@ -68,8 +68,10 @@ struct StubProgram {
 };
 const StubProgram *stub_program(int id); // nullptr: no such program (games/games.cpp: every game's)
 const StubProgram *stub_program_for_title(uint32_t title_id);
+const StubProgram *this_program(); // the one this process runs as (main.cpp)
 // The program for another game of the same disc (Dead or Alive Ultimate: a game over in 1 starts 2): the one with self's
-// launcher.ini key whose xbe is this file name (case ignored). nullptr: none, or self has no xbe (Ninja Gaiden's)
+// launcher.ini key whose xbe is this file name (case ignored). nullptr: none, or self has no xbe (Ninja Gaiden's).
+// kernel/k_misc.cpp relaunch starts that game in it, so it runs with its own settings, icon and GPU choice.
 const StubProgram *stub_program_for_xbe(const StubProgram *self, const wchar_t *xbe);
 struct StubPrograms {
     const StubProgram *data;
