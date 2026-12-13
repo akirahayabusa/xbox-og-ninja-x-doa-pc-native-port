@@ -1,0 +1,2 @@
+# Known programs (shared/known_xbes.inc) not on this machine, for project/tools/program_list.py: "<sha256> <reason>".
+df2739c372d254a90aeeccf5971d12097f22d89fbb90db021fda96dd4deb68f6 BLACK (Criterion), black-pc's game: no dump of it on this machine (searched the port's game and work folders, route A's folder and the DOA port's, 2026-12-13)
