@@ -30,8 +30,10 @@ copies of the address, decoded as the instruction holding them or as a table slo
             passed to a replaced function, or to a natively run one that calls nothing through a register or memory
             (it reads the table, it does not call what it holds). A table slot counts only for an instruction that
             passes the table's address, indexes it, or reads that slot (not one that stores into another field); a
-            value in a run of numbers, a copy at an unaligned place in data, or one in code that no instruction has as
-            its operand, is not an address.
+            value in a run of numbers, in packed 16-bit numbers or text, a copy at an unaligned place in data, or one
+            in code that no instruction (as the code is decoded) has as its operand, is not an address. A jump from
+            a compiler's adjustor thunk (sub ecx, n; jmp) in the game's code is not the game's call: the thunk is a
+            class's method, come to as its vtable is, so its own ways count.
 With --all, the stops of every program are put together (unique.txt): one entry a distinct function, by its library's
 version (the XBE's library table) and its code with the addresses left out (so the same library code moved to other
 addresses is one entry), with the best status of its programs and one chain. These are static findings: "reached"
@@ -58,6 +60,24 @@ from capstone import x86
 REPLACED, NATIVE, STOP = 'HO', 'N', 'SI'
 # sections of x86 code outside the hooked ones (the game's and the libraries' the loader leaves whole); every other
 # section is data (the section flags do not tell: .rdata is marked executable as .text is)
+# Instructions compilers do not make for these programs: decoded where data sits in a code section (NinjaFCU .text
+# 0x96755 `lcall 0x8E0B, 0x1E335A`; Dead or Alive 2's title update .text 0x1CD1B7 `les`, 0x20746F `loop`)
+NOT_COMPILED = {'lcall', 'ljmp', 'les', 'lds', 'lss', 'lfs', 'lgs', 'loop', 'loope', 'loopne', 'jecxz', 'arpl',
+                'bound', 'into', 'hlt', 'in', 'out', 'insb', 'insd', 'outsb', 'outsd', 'aaa', 'aas', 'daa', 'das',
+                'aam', 'aad', 'salc', 'int1', 'sahf', 'lahf', 'xlatb', 'cmc', 'retf', 'iretd', 'enter'}
+# The replaced functions that are handed a table of the library's (a device type with its callbacks, or a table of
+# such types) and never call what it holds (loader/src/input/xinput.cpp): a table passed to one of them blocks the
+# ways up through it. Any other replaced function may call what it is given (a thread's start, a callback), so a
+# table passed to one does not block.
+TABLE_READERS = {
+    'xinput::XInitDevices': 'loads XInput; does not read the table of types (XInitDevices)',
+    'xinput::XGetDevices': 'compares the type pointer with the profile\'s gamepad type, reads nothing of it',
+    'xinput::XGetDeviceChanges': 'compares the type pointer with the profile\'s gamepad type, reads nothing of it',
+    'xinput::XGetDevicesWithMasks': 'XGetDevices of the type pointer, writes the two masks',
+    'xinput::XInputOpen': 'keeps the type pointer for the log only; the device is the loader\'s own',
+}
+# Values the rules take for addresses that a reading of the code found are not, written by hand (read_not_addresses)
+NOT_ADDRESSES_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'reach_not_addresses.txt')
 CODE_SECTIONS = {'.text', 'D3DX', 'XGRPH', 'XNET', 'XONLINE', 'XACTENG', 'WMADEC', 'HANZI'}
 
 
@@ -121,12 +141,14 @@ class Xbe:
 class Program:
     def __init__(self, xbe, dump):
         self.xbe = Xbe(xbe)
-        self.kind, self.name = {}, {}
+        self.kind, self.name, self.impl = {}, {}, {}
         for line in open(dump, encoding='utf-8', errors='replace'):
             f = line.split()
             if len(f) >= 3 and len(f[0]) == 8:
                 a = int(f[0], 16)
                 self.kind[a], self.name[a] = f[1], f[2]
+                if len(f) >= 5 and f[3] == '->':
+                    self.impl[a] = f[4]  # the replacement's name, e.g. xinput::XInitDevices
         self.order = sorted(a for a in self.kind if self.kind[a] != 'O')
         self.end = {}
         for i, a in enumerate(self.order):
@@ -271,8 +293,13 @@ class Reach:
     code outside the hooked sections (the game's, or a library's the loader leaves whole), or to nothing but replaced
     and stopped code"""
 
-    def __init__(self, prog):
+    def __init__(self, prog, ignore=()):
+        """ignore: addresses holding a value that a hand reading found is not an address (gen_reach_lists.py's
+        reach_not_addresses.txt); ignored_used: those of them met. dropped: {rule: {(holder, value)}}, the holders
+        each rule took as no address, for checking the rules by hand"""
         self.p, self.calls = prog, {}
+        self.ignore, self.ignored_used, self.dropped = set(ignore), set(), {}
+        self._jump_slots = None
         self.pieces = prog.pieces()
         self.starts = sorted(self.pieces)
         self.piece_end = {a: prog.scan(a, self.pieces[a])[3] for a in self.starts if a not in prog.kind}
@@ -338,9 +365,98 @@ class Reach:
             for ins in self.p.cs.disasm(self.p.xbe.read(h - back, 16), h - back, 1):
                 if ins.address < h and h + 4 <= ins.address + ins.size and any(
                         (op.type == x86.X86_OP_IMM and op.imm & 0xFFFFFFFF == value) or
-                        (op.type == x86.X86_OP_MEM and op.mem.disp & 0xFFFFFFFF == value) for op in ins.operands):
+                        (op.type == x86.X86_OP_MEM and op.mem.disp & 0xFFFFFFFF == value) for op in ins.operands) \
+                        and self.on_stream(ins.address):
                     return ins
         return None
+
+    def jump_slots(self):
+        """{slot: (branch, table)} of the switches' jump tables: a jmp / call through [reg*4 + table] (FF 24 / FF 14
+        with no base register: NinjaTomoe .text 0x77CC1 `jmp [edx*4 + 0x77ED4]`), or a mov r, [reg*4 + table] the
+        jmp r / call r of the next three instructions goes through, decoded on the instruction stream; the table's
+        slots run from its start while each holds an address of code (of CODE_SECTIONS or a hooked section)"""
+        if self._jump_slots is not None:
+            return self._jump_slots
+        out, x = {}, self.p.xbe
+        code = [s for s in x.sections if s[0] in CODE_SECTIONS or s[0] in self.p.hooked]
+        for n, va, _, raw, rsize in code:
+            d = x.data[raw:raw + rsize]
+            for op in (b'\xff', b'\x8b'):
+                i = d.find(op)
+                while i != -1:
+                    if i + 3 <= len(d) and d[i + 1] & 0xC7 == 0x04 and d[i + 2] & 0xC7 == 0x85 and \
+                            (op == b'\x8b' or d[i + 1] & 0x38 in (0x10, 0x20)):
+                        self.add_jump_table(va + i, out)
+                    i = d.find(op, i + 1)
+        self._jump_slots = out
+        return out
+
+    def add_jump_table(self, a, out):
+        ins = next(self.p.cs.disasm(self.p.xbe.read(a, 16), a, 1), None)
+        if ins is None or not ins.operands or not self.on_stream(a):
+            return
+        mem = ins.operands[-1] if ins.mnemonic == 'mov' else ins.operands[0]
+        if mem.type != x86.X86_OP_MEM or mem.mem.base or mem.mem.scale != 4:
+            return
+        branch = a if ins.mnemonic in ('jmp', 'call') else None
+        if ins.mnemonic == 'mov':
+            reg = ins.operands[0].reg
+            for nxt in list(self.p.cs.disasm(self.p.xbe.read(a + ins.size, 48), a + ins.size))[:3]:
+                if nxt.mnemonic in ('jmp', 'call') and nxt.operands and nxt.operands[0].type == x86.X86_OP_REG and \
+                        nxt.operands[0].reg == reg:
+                    branch = nxt.address
+                    break
+                if any(o.type == x86.X86_OP_REG and o.reg == reg for o in nxt.operands[:1]):
+                    break  # (the register written again)
+        if branch is None:
+            return
+        table = mem.mem.disp & 0xFFFFFFFF
+        for k in range(1024):
+            v = struct.unpack('<I', self.p.xbe.read(table + 4 * k, 4) or b'\0' * 4)[0]
+            s = self.p.xbe.section(v)
+            if not s or not (s[0] in CODE_SECTIONS or s[0] in self.p.hooked):
+                break
+            out.setdefault(table + 4 * k, (branch, table))
+
+    def drop(self, rule, h, value):
+        self.dropped.setdefault(rule, set()).add((h, value))
+
+    def not_code_address(self, h, value):
+        """None when the instruction holding value at h takes it as the address of code: pushes or moves it (an
+        immediate), or loads it (lea with no register); else the rule that says it does not:
+          rule 1  it computes or compares with it (or, and, test, cmp...: the 2004 downloader .text 0x1CE11
+                  `or esi, 0x80000`), adds it to a register's value (Dead or Alive 3 Europe .text 0x140659
+                  `lea edx, [eax + 0x1DE7B4]`, eax a buffer's base), or reads memory there
+          rule 2  it, or one of the three instructions after it, is NOT_COMPILED: data in a code section
+        (no instruction: the bytes of other instructions)"""
+        ins = self.instruction_at(h, value)
+        if ins is None:
+            return 'no instruction holds it'
+        if any(i.mnemonic in NOT_COMPILED for i in self.p.cs.disasm(self.p.xbe.read(ins.address, 64), ins.address, 4)):
+            return 'rule 2: decoded from data (an instruction compilers do not make)'
+        for op in ins.operands:
+            if op.type == x86.X86_OP_IMM and op.imm & 0xFFFFFFFF == value:
+                return None if ins.mnemonic in ('push', 'mov') else 'rule 1: a constant of %s' % ins.mnemonic
+            if op.type == x86.X86_OP_MEM and op.mem.disp & 0xFFFFFFFF == value:
+                if ins.mnemonic == 'lea' and not op.mem.base and not op.mem.index:
+                    return None
+                return 'rule 1: added to a register or read' if op.mem.base or op.mem.index else \
+                    'rule 1: memory read there'
+        return 'no instruction holds it'
+
+    def on_stream(self, a):
+        """a is where an instruction starts as the code is decoded: of the decodings started 33 to 64 bytes before
+        it that get as far, most come to a, as x86 decoding falls in step (one started inside another instruction's
+        bytes reads them as others: Ninja Gaiden Black x2.1 .text 0x32FEB2, `add eax, 3; cmp eax, 0x100` read as one
+        holding 0x3D03C0); one that meets bytes that are no instruction (data, padding) does not count"""
+        hits = votes = 0
+        for start in range(a - 64, a - 32):
+            for ins in self.p.cs.disasm(self.p.xbe.read(start, a - start + 16), start):
+                if ins.address >= a:
+                    votes += 1
+                    hits += ins.address == a
+                    break
+        return hits * 2 > votes
 
     def passed_to(self, h, value):
         """the function the address held at h is passed to: the first call after its instruction, when that is
@@ -375,29 +491,75 @@ class Reach:
 
     def uses_slot(self, h, value, k):
         """the instruction holding value at h comes to the slot 4 * k bytes after it: it passes the address (an
-        immediate: push, mov reg, lea), indexes from it ([value + reg]), or (k 0) reads the slot itself; a store into
-        [value] or a read of another slot does not"""
+        immediate of push or mov), indexes from it ([value + reg], reading 32 bits, or lea), or (k 0) reads the slot
+        itself (32 bits); a store into [value], a read of another slot, a constant to compute or compare with (test,
+        and, cmp...: NinjaTomoe .text 0x22DF9 `test ecx, 0xC0000`) or a table of bytes (0x68720 `movsx eax, byte
+        [.. + 0x8E3F8]`; the 2004 European title update .text 0x172EB6 `movzx esi, byte [0x42B7DC]`) does not"""
         for back in range(1, 8):
             for ins in self.p.cs.disasm(self.p.xbe.read(h - back, 16), h - back, 1):
-                if not ins.address < h < ins.address + ins.size or ins.address + ins.size < h + 4:
+                if not ins.address < h < ins.address + ins.size or ins.address + ins.size < h + 4 or \
+                        not self.on_stream(ins.address):
                     continue
                 for i, op in enumerate(ins.operands):
                     if op.type == x86.X86_OP_IMM and op.imm & 0xFFFFFFFF == value:
-                        return True
+                        return ins.mnemonic in ('push', 'mov')
                     if op.type == x86.X86_OP_MEM and op.mem.disp & 0xFFFFFFFF == value:
                         if op.mem.base or op.mem.index:
-                            return True
+                            return ins.mnemonic == 'lea' or op.size == 4
                         if ins.mnemonic == 'lea':
                             return True
                         written = i == 0 and ins.mnemonic.startswith(('mov', 'and', 'or', 'add', 'sub', 'inc', 'dec'))
-                        return k == 0 and not written
+                        if k == 0 and not written and op.size != 4:
+                            self.drop('rule 4: a read of %d byte(s) of the slot' % op.size, h, value)
+                        return k == 0 and not written and op.size == 4
         return False  # no instruction has it as an operand: the bytes of other instructions
 
+    def adjustor(self, r):
+        """the start of the adjustor thunk (sub ecx, imm8 then jmp rel32: 83 E9 xx E9) whose jmp is at r, or None"""
+        b = self.p.xbe.read(r - 3, 4)
+        return r - 3 if len(b) == 4 and b[:2] == b'\x83\xe9' and b[3] == 0xE9 else None
+
     def number_run(self, h):
-        """the value at h is one of a run of numbers (its neighbours differ from it by the same small step), not an
-        address that happens to be the same"""
-        v = [struct.unpack('<I', self.p.xbe.read(q, 4) or b'\0' * 4)[0] for q in (h - 4, h, h + 4)]
-        return 0 < abs(v[1] - v[0]) <= 16 and v[1] - v[0] == v[2] - v[1]
+        """the value at h is not an address that happens to be the same, but one of
+          a run of numbers: its neighbours differ from it by the same small step; or the first, middle or last of
+            three in records of two (the slots 8 bytes apart step by 1 to 3, closer than two functions' starts: DOA3
+            Japan .data 0x28B2BC, pairs of 16-bit numbers);
+          packed 16-bit numbers: three slots in a row with it, not all the same, have the same low 16 bits (Ninja
+            Gaiden Black x2.1 .data 0x45AFF0, 0x322FFF, 0x332FFF...; 0x45B100, 0x330078, 0x3D0078...);
+          text: the slots either side are four printable characters each, and its bytes printable or 0 (x2.1
+            .rdata 0x3E208C, "E200" "4090" "218");
+          small 16-bit numbers: it and a slot up to 8 bytes from it are two numbers under 0x100 (or 0xFFFF) each, not
+            0 (Dead or Alive 1 .data 0x2C28B0 ... 0x00150000 [0x00170016] 0x00190018; DOA2 .data 0x64CD88, records
+            of 16-bit pairs and floats). Of the slots of the 47 programs holding a listed function's start this way
+            (work/tenchu3/audit_half.txt, 801), none is among addresses of code"""
+        def word(q):
+            return struct.unpack('<I', self.p.xbe.read(q, 4) or b'\0' * 4)[0]
+
+        def run(at, most):
+            v = [word(q) for q in at]
+            return 0 < abs(v[1] - v[0]) <= most and v[1] - v[0] == v[2] - v[1]
+
+        def packed(at):
+            v = [word(q) for q in at]
+            return len(set(v)) > 1 and len({x & 0xFFFF for x in v}) == 1
+
+        def text(q, zero):
+            return all(0x20 <= c < 0x7F or (zero and c == 0) for c in self.p.xbe.read(q, 4))
+
+        def small(q):
+            v = word(q)
+            return v != 0 and all(x < 0x100 or x == 0xFFFF for x in (v >> 16, v & 0xFFFF))
+        if run((h - 4, h, h + 4), 16):
+            return 'a run of numbers'
+        if any(run((h + o - 8, h + o, h + o + 8), 3) for o in (-8, 0, 8)):
+            return 'records of two numbers'
+        if any(packed((h + o - 4, h + o, h + o + 4)) for o in (-4, 0, 4)):
+            return 'packed 16-bit numbers'
+        if text(h - 4, False) and text(h + 4, False) and text(h, True):
+            return 'text'
+        if small(h) and any(small(h + o) for o in (-8, -4, 4, 8)):
+            return 'rule 3: small 16-bit numbers'
+        return None
 
     def refs_to(self, a, data_depth=0):
         """the code sites that come to a: calls / jmps, instructions holding it, and (through up to two tables) the
@@ -405,11 +567,32 @@ class Reach:
         sites, loose = [], []
         sites += [(c, 'call / jmp') for c in self.calls.get(a, [])]
         for h, sec in self.holders(a):
+            if h in self.ignore:
+                self.ignored_used.add(h)
+                continue
+            if h in self.jump_slots():
+                branch, table = self.jump_slots()[h]
+                sites.append((branch, 'jump table 0x%X (slot +%d) of the branch' % (table, h - table)))
+                continue
             if self.is_code(h):
-                if self.instruction_at(h, a):  # (bytes of other instructions can read as the address)
+                why = self.not_code_address(h, a)  # (bytes of other instructions can read as the address)
+                if why is None:
                     sites.append((h, 'holds it'))
-            elif sec != '.XTLID' and not h % 4:  # (.XTLID: the library's function numbers, which no code reads;
-                # a table of addresses is aligned: an unaligned copy is the bytes of other values, as a float's)
+                elif why.startswith('rule 1: added') and a in self.jump_slots() and self.jump_slots()[a][1] == a:
+                    self.drop('code: a jump table\'s start (its slots are counted as held)', h, a)
+                else:
+                    self.drop(why if why.startswith('rule') else 'code: ' + why, h, a)
+                continue
+            numbers = self.number_run(h) if sec != '.XTLID' and not h % 4 else None
+            if sec == '.XTLID' or h % 4:
+                self.drop('data: .XTLID (the library\'s function numbers)' if sec == '.XTLID' else
+                          'data: not aligned', h, a)
+                continue
+            if numbers:
+                self.drop(numbers if numbers.startswith('rule') else 'data: ' + numbers, h, a)
+            if not numbers:  # (.XTLID: the library's function
+                # numbers, which no code reads; a table of addresses is aligned: an unaligned copy is the bytes of
+                # other values, as a float's)
                 found = []
                 for k in range(64):  # the table's start: the nearest slot at or before it that something holds
                     for h2, sec2 in self.holders(h - 4 * k):
@@ -425,42 +608,81 @@ class Reach:
                         break
                 if found:
                     sites += found
-                elif not self.number_run(h):
+                else:
                     loose.append('%s 0x%X' % (sec, h))
         return sites, loose
 
-    def why(self, a, depth=0, path=()):
+    def why(self, a):
         """('reached' / 'open' / 'blocked', [chains]) for the code starting at a"""
+        return self.ways(a)[:2]
+
+    def blockers(self, a):
+        """the replaced and stopped functions where the ways up from a end (a blocked root holds while none of them
+        runs natively): {address: its kind}"""
+        return self.ways(a)[2]
+
+    def site(self, r, how):
+        """what one way to a piece of code is (r: the site of refs_to, how: its text): ('game', step) code outside the
+        hooked sections; ('up', step, code) code that runs as it is, whose own ways count (an adjustor thunk of the
+        game's, a natively run function, a piece not in the list); ('blocked', step, {function: kind}) a replaced or
+        stopped function, a table passed to one that does not call what it holds, data"""
+        kind, at = self.code_at(r)
+        step = '0x%X %s in %s' % (r, how, at if kind == 'game' else self.p.label(at))
+        thunk = self.adjustor(r) if kind == 'game' else None
+        if thunk is not None:  # a compiler's this-adjusting thunk: the class's, come to as its vtable is
+            return 'up', '0x%X adjustor thunk 0x%X <- ' % (r, thunk), thunk
+        # a table passed to a function, or a table holding the table (Dead or Alive 3 .text 0xA0685 pushes 0x331C40,
+        # which holds the gamepad type 0x1E59E0 and its callbacks, for XInitDevices); not a function's own address,
+        # which a replaced function may call (a thread's start, a vblank callback)
+        held = struct.unpack('<I', self.p.xbe.read(r, 4) or b'\0' * 4)[0]
+        table = how.startswith('holds') and how != 'holds it'
+        via = self.passed_to(r, held) if kind == 'game' and table else None
+        if via and via[0] in REPLACED and self.p.impl.get(via[1]) in TABLE_READERS:
+            return 'blocked', step + ': passed to %s, replaced by %s (%s)' % \
+                (self.p.label(via[1]), self.p.impl[via[1]], TABLE_READERS[self.p.impl[via[1]]]), {via[1]: via[0]}
+        if via and via[0] in NATIVE and not self.calls_through(via[1]):
+            return 'blocked', step + ': passed to %s, which runs natively and calls nothing through a register or ' \
+                'memory (it reads the table, it does not call what it holds)' % self.p.label(via[1]), {}
+        if kind == 'game':
+            return 'game', step
+        if kind in NATIVE + 'U':
+            return 'up', step + ' <- ', at
+        return 'blocked', step + ': ' + ('replaced, its body does not run' if kind in REPLACED else
+                                         'stops on its first call' if kind in STOP else 'not code'), \
+            {at: kind} if kind in REPLACED + STOP else {}
+
+    def from_game(self, a):
+        """the sites outside the hooked sections that come to a themselves (not through a thunk or a replaced
+        function): what the game's code calls"""
+        return [r for r, how in self.refs_to(a)[0] if self.site(r, how)[0] == 'game']
+
+    def ways(self, a, depth=0, path=()):
+        """why's status and chains, and blockers'"""
         if a in self.memo:
             return self.memo[a]
         if a in path or depth > 8:
-            return 'blocked', ['(back to 0x%X)' % a]
+            return 'blocked', ['(back to 0x%X)' % a], {}
         sites, loose = self.refs_to(a)
-        reached, blocked = [], []
+        reached, blocked, ends = [], [], {}
         open_ = ['0x%X held in data only: %s' % (a, ', '.join(loose))] if loose else []
+
+        def up(at, step):
+            st, chains, b = self.ways(at, depth + 1, path + (a,))
+            (reached if st == 'reached' else open_ if st == 'open' else blocked).extend(step + c for c in chains[:2])
+            ends.update(b)
+
         for r, how in sites:
-            kind, at = self.code_at(r)
-            step = '0x%X %s in %s' % (r, how, at if kind == 'game' else self.p.label(at))
-            via = self.passed_to(r, int(how.split()[2], 16)) if kind == 'game' and how.startswith('holds table') \
-                else None
-            if via and via[0] in REPLACED:
-                blocked.append(step + ': passed to %s, replaced (it does not call what the table holds)' %
-                               self.p.label(via[1]))
-            elif via and via[0] in NATIVE and not self.calls_through(via[1]):
-                blocked.append(step + ': passed to %s, which runs natively and calls nothing through a register or '
-                               'memory (it reads the table, it does not call what it holds)' % self.p.label(via[1]))
-            elif kind == 'game':
-                reached.append(step)
-            elif kind in NATIVE + 'U':
-                st, chains = self.why(at, depth + 1, path + (a,))
-                (reached if st == 'reached' else open_ if st == 'open' else blocked).extend(
-                    step + ' <- ' + c for c in chains[:2])
+            v = self.site(r, how)
+            if v[0] == 'game':
+                reached.append(v[1])
+            elif v[0] == 'up':
+                up(v[2], v[1])
             else:
-                blocked.append(step + ': ' + ('replaced, its body does not run' if kind in REPLACED else
-                                              'stops on its first call' if kind in STOP else 'not code'))
+                blocked.append(v[1])
+                ends.update(v[2])
         if not sites and not loose:
             blocked.append('0x%X: nothing calls it or holds its address' % a)
-        r = ('reached', reached) if reached else ('open', open_) if open_ else ('blocked', blocked)
+        r = ('reached', reached, ends) if reached else ('open', open_, ends) if open_ else ('blocked', blocked, ends)
         if not path:
             self.memo[a] = r
         return r
@@ -500,12 +722,37 @@ def report(prog, out):
 RANK = {'reached': 0, 'open': 1, 'blocked': 2}
 
 
-def collect(prog, tag, unique, indirect):
+def bytes_check(xbe, h, n=16):
+    """what reach_not_addresses.txt keeps of the n bytes at h: their count and the start of their SHA-256 (the game's
+    bytes themselves stay on the machine)"""
+    return '%d:%s' % (n, hashlib.sha256(xbe.read(h, n)).hexdigest()[:16])
+
+
+def read_not_addresses(path=NOT_ADDRESSES_FILE):
+    """{sha: {holder: (check, why)}} of reach_not_addresses.txt: SHA-256, holder, bytes_check of the holder's bytes,
+    why (tabs)"""
+    out = {}
+    for n, line in enumerate(open(path, encoding='utf-8'), 1):
+        if not line.strip() or line.startswith('#'):
+            continue
+        f = line.rstrip('\n').split('\t')
+        if len(f) != 4:
+            sys.exit('%s:%d: not SHA-256, holder, bytes check, why (tabs)' % (path, n))
+        out.setdefault(f[0].lower(), {})[int(f[1], 16)] = (f[2], f[3])
+    return out
+
+
+def ignored(prog, rows):
+    """the holders of rows (read_not_addresses' for the program's SHA-256) whose bytes are the program's"""
+    return {h for h, (check, _) in rows.items() if bytes_check(prog.xbe, h, int(check.split(':')[0])) == check}
+
+
+def collect(prog, tag, unique, indirect, ignore=()):
     """adds the program's stops (direct and address) to unique: {(library, code, size): [(tag, address, name, how,
     status, chain)]}, the status the best of its roots' (Reach.why): reached, open (held in data no code was found
     to read), blocked"""
     starts, direct, address, _ = prog.walk()
-    reach = Reach(prog)
+    reach = Reach(prog, ignore)
     for how, found in (('direct', direct), ('address', address)):
         for s, uses in found.items():
             best = None
@@ -580,6 +827,7 @@ def main(argv):
     tsv, ab, side, out = argv[1:]
     os.makedirs(out, exist_ok=True)
     errors, totals, unique, indirect = [], [0, 0, 0, 0, 0], {}, {}
+    not_addresses = read_not_addresses()
     print('%-34s %7s %8s %6s %7s %8s' % ('program', 'native', 'unlisted', 'direct', 'address', 'indirect'))
     for line in open(tsv, encoding='utf-8'):
         f = line.rstrip('\n').split('\t')
@@ -598,7 +846,7 @@ def main(argv):
         prog = Program(path, dump)
         with open(os.path.join(out, 'stop_reach_%s.txt' % tag), 'w', encoding='utf-8') as o:
             r = report(prog, o)
-        collect(prog, tag, unique, indirect)
+        collect(prog, tag, unique, indirect, ignored(prog, not_addresses.get(f[4].lower(), {})))
         for i, v in enumerate(r):
             totals[i] += v
         print('%-34s %7d %8d %6d %7d %8d' % (tag, *r))
