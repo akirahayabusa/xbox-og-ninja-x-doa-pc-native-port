@@ -95,6 +95,10 @@ NTSTATUS kthread_create(HANDLE *out_handle, DWORD *out_tid, uint32_t stack_size,
     }
     t->host_handle = h;
     t->host_tid = tid;
+    // On the game's CPU from its first instruction (xthread_bind sets the same mask once it runs): never beside its
+    // creator on another core, as on the single-CPU console (--thread-resume-first: as before, set by the thread itself)
+    DWORD_PTR m = g_game_cpu ? g_game_cpu : g_game_threads_mask;
+    if (m && !g_cfg.thread_resume_first) SetThreadAffinityMask(h, m);
     xthread_register(t);
     HANDLE dup = nullptr;
     DuplicateHandle(GetCurrentProcess(), h, GetCurrentProcess(), &dup, 0, FALSE, DUPLICATE_SAME_ACCESS);
@@ -111,14 +115,32 @@ NTSTATUS __stdcall PsCreateSystemThreadEx(HANDLE *ThreadHandle, uint32_t ThreadE
                                           uint32_t TlsDataSize, uint32_t *ThreadId, void *StartRoutine, void *StartContext,
                                           BOOLEAN CreateSuspended, BOOLEAN DebuggerThread, void *SystemRoutine)
 {
+    // The new thread is let go last, after the log line: on the console the creator goes on running until it waits or
+    // its time is up (one CPU, the same priority), and games count on it. Tenchu 3's base class 0x2FF220 starts its
+    // thread (0x2FF300, which calls the object's [vtable + 4] at once) before the derived constructor has set its vtable:
+    // with the log's file write between the resume and the return the creator could block, the new thread (on the same
+    // CPU) ran first and hit the base class's pure virtual function (_purecall 0x312CBC, int3 at 0x306926; 1 start in
+    // about 86, run altenter_fs/old1). --thread-resume-first: resumed before the log line, as before (and on any CPU until
+    // it sets the game's itself, kthread_create).
+    const bool resume_first = g_cfg.thread_resume_first;
     DWORD tid = 0;
     NTSTATUS s = kthread_create(ThreadHandle, &tid, KernelStackSize, TlsDataSize, (uint32_t)(uintptr_t)StartRoutine,
-                                (uint32_t)(uintptr_t)StartContext, (uint32_t)(uintptr_t)SystemRoutine, CreateSuspended != 0, nullptr);
+                                (uint32_t)(uintptr_t)StartContext, (uint32_t)(uintptr_t)SystemRoutine,
+                                CreateSuspended != 0 || !resume_first, nullptr);
     if (ThreadId) *ThreadId = tid;
     logf("[k] PsCreateSystemThreadEx(ext 0x%x, stack 0x%x, tls 0x%x, start %s, ctx %p, suspended %u, system %s) -> 0x%08x tid %lu "
          "handle %p",
          ThreadExtensionSize, KernelStackSize, TlsDataSize, sym_name((uint32_t)(uintptr_t)StartRoutine).c_str(), StartContext,
          CreateSuspended, sym_name((uint32_t)(uintptr_t)SystemRoutine).c_str(), s, tid, ThreadHandle ? *ThreadHandle : nullptr);
+    if (NT_OK(s) && !CreateSuspended && !resume_first) {
+        HANDLE h = OpenThread(THREAD_SUSPEND_RESUME, FALSE, tid);
+        if (h) {
+            ResumeThread(h);
+            CloseHandle(h);
+        } else {
+            logf("[k] PsCreateSystemThreadEx: cannot open thread %lu to start it (error %lu)", tid, GetLastError());
+        }
+    }
     return s;
 }
 
