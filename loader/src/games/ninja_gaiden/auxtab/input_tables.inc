@@ -51,6 +51,7 @@ static const HleEntry kAuxInputNG04TU[] = {
     {0x003c2533u, "XInputGetCapabilities", "XInputGetCapabilities", "s s", true}, // x2.1 0x003db993
     {0x003c270bu, "XInputGetState", "XInputGetState", "s s", true}, // x2.1 0x003dbb6b
     {0x003c277eu, "XInputSetState", "XInputSetState", "s s", true}, // x2.1 0x003dbbde
+    {0x003c7e09u, "XReadMUMetaData", "XReadMUMetaData", "s s s s s", true}, // x2.1 0x003e1269
     {0x003c1174u, "XInitDevices", "XInitDevices", "s s", false}, // by name; x2.1 0x003da5d4 // jmp thunk to 0x003c050f
     {0, nullptr, nullptr, "", false},
 };
@@ -65,6 +66,7 @@ static const HleEntry kAuxInputNG04DISC[] = {
     {0x003ae973u, "XInputGetCapabilities", "XInputGetCapabilities", "s s", true}, // x2.1 0x003db993
     {0x003aeb4bu, "XInputGetState", "XInputGetState", "s s", true}, // x2.1 0x003dbb6b
     {0x003aebbeu, "XInputSetState", "XInputSetState", "s s", true}, // x2.1 0x003dbbde
+    {0x003b4249u, "XReadMUMetaData", "XReadMUMetaData", "s s s s s", true}, // x2.1 0x003e1269
     {0x003ad5b4u, "XInitDevices", "XInitDevices", "s s", false}, // by name; x2.1 0x003da5d4 // jmp thunk to 0x003ac94f
     {0, nullptr, nullptr, "", false},
 };
@@ -76,6 +78,7 @@ static const HleEntry kAuxInputNG04DL[] = {
     {0x000b4370u, "XInputGetState", "XInputGetState", "s s", true},
     {0x000b0894u, "XGetDevices", "XGetDevices", "s", true},
     {0x000afc86u, "XGetDeviceEnumerationStatus", "XGetDeviceEnumerationStatus", "", true},
+    {0x000b3d33u, "XReadMUMetaData", "XReadMUMetaData", "s s s s s", true},
     {0x000b088fu, "XInitDevices", "XInitDevices", "s s", false}, // jmp thunk to 0x000aefaa
     {0, nullptr, nullptr, "", false},
 };
@@ -96,10 +99,12 @@ static const HleEntry kAuxInputXOD[] = {
     {0x001459b7u, "XInputOpen", "XInputOpen", "s s s s", true},
     {0x00145a0du, "XInputClose", "XInputClose", "s", false},
     {0x00145bf1u, "XInputGetState", "XInputGetState", "s s", true},
+    {0x00146240u, "XUnmountMU", "XUnmountMU", "s s", true},
     {0x00145928u, "XGetDevices", "XGetDevices", "s", true},
     {0x001458e7u, "XGetDevicesWithMasks", "XGetDevicesWithMasks", "s s s", true},
     {0x00144d1au, "XGetDeviceEnumerationStatus", "XGetDeviceEnumerationStatus", "", true},
     {0x00145a19u, "XInputGetCapabilities", "XInputGetCapabilities", "s s", true},
+    {0x0014634eu, "XReadMUMetaData", "XReadMUMetaData", "s s s s s", true},
     {0x00145923u, "XInitDevices", "XInitDevices", "s s", false}, // jmp thunk to 0x00144040
     {0, nullptr, nullptr, "", false},
 };
@@ -114,6 +119,7 @@ static const HleEntry kAuxInputEU[] = {
     {0x003de053u, "XInputGetCapabilities", "XInputGetCapabilities", "s s", true}, // x2.1 0x003db993
     {0x003de22bu, "XInputGetState", "XInputGetState", "s s", true}, // x2.1 0x003dbb6b
     {0x003de29eu, "XInputSetState", "XInputSetState", "s s", true}, // x2.1 0x003dbbde
+    {0x003e3929u, "XReadMUMetaData", "XReadMUMetaData", "s s s s s", true}, // x2.1 0x003e1269
     {0x003dcc94u, "XInitDevices", "XInitDevices", "s s", false}, // by name; x2.1 0x003da5d4 // jmp thunk to 0x003dc02f
     {0, nullptr, nullptr, "", false},
 };
@@ -128,6 +134,7 @@ static const HleEntry kAuxInputNG04EU[] = {
     {0x003b1053u, "XInputGetCapabilities", "XInputGetCapabilities", "s s", true}, // x2.1 0x003db993
     {0x003b122bu, "XInputGetState", "XInputGetState", "s s", true}, // x2.1 0x003dbb6b
     {0x003b129eu, "XInputSetState", "XInputSetState", "s s", true}, // x2.1 0x003dbbde
+    {0x003b6929u, "XReadMUMetaData", "XReadMUMetaData", "s s s s s", true}, // x2.1 0x003e1269
     {0x003afc94u, "XInitDevices", "XInitDevices", "s s", false}, // by name; x2.1 0x003da5d4 // jmp thunk to 0x003af02f
     {0, nullptr, nullptr, "", false},
 };
@@ -152,6 +159,7 @@ static const HleEntry kAuxInputNG04EUTU[] = {
     {0x003c4ad3u, "XInputGetCapabilities", "XInputGetCapabilities", "s s", true}, // x2.1 0x003db993
     {0x003c4cabu, "XInputGetState", "XInputGetState", "s s", true}, // x2.1 0x003dbb6b
     {0x003c4d1eu, "XInputSetState", "XInputSetState", "s s", true}, // x2.1 0x003dbbde
+    {0x003ca3a9u, "XReadMUMetaData", "XReadMUMetaData", "s s s s s", true}, // x2.1 0x003e1269
     {0x003c3714u, "XInitDevices", "XInitDevices", "s s", false}, // by name; x2.1 0x003da5d4 // jmp thunk to 0x003c2aaf
     {0, nullptr, nullptr, "", false},
 };
@@ -166,6 +174,7 @@ static const HleEntry kAuxInputNG04JPD[] = {
     {0x00385313u, "XInputGetCapabilities", "XInputGetCapabilities", "s s", true}, // x2.1 0x003db993
     {0x003854ebu, "XInputGetState", "XInputGetState", "s s", true}, // x2.1 0x003dbb6b
     {0x0038555eu, "XInputSetState", "XInputSetState", "s s", true}, // x2.1 0x003dbbde
+    {0x0038abe9u, "XReadMUMetaData", "XReadMUMetaData", "s s s s s", true}, // x2.1 0x003e1269
     {0x00383f54u, "XInitDevices", "XInitDevices", "s s", false}, // by name; x2.1 0x003da5d4 // jmp thunk to 0x003832ef
     {0, nullptr, nullptr, "", false},
 };

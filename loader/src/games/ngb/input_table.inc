@@ -10,3 +10,4 @@
     H(0x003db993, XInputGetCapabilities, "s s", true),
     H(0x003dbb6b, XInputGetState, "s s", true),
     H(0x003dbbde, XInputSetState, "s s", true),
+    H(0x003e1269, XReadMUMetaData, "s s s s s", true), // from XONLINE (input/memunit.cpp)

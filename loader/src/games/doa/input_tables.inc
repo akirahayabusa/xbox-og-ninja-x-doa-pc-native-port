@@ -8,9 +8,12 @@ static const HleEntry kAuxInputDOA2[] = {
     {0x003ba04cu, "XInputGetState", "XInputGetState", "s s", true},
     {0x003ba0bfu, "XInputSetState", "XInputSetState", "s s", true},
     {0x003c123eu, "XVoiceCreateMediaObjectEx", "XVoiceCreateMediaObjectEx", "s s s s s s s", true},
+    {0x003b94c4u, "XMountMUA", "XMountMUA", "s s s", true},
+    {0x003b95f6u, "XUnmountMU", "XUnmountMU", "s s", true},
     {0x003b9913u, "XGetDevices", "XGetDevices", "s", true},
     {0x003ba402u, "XGetDeviceEnumerationStatus", "XGetDeviceEnumerationStatus", "", true},
     {0x003b9e74u, "XInputGetCapabilities", "XInputGetCapabilities", "s s", true},
+    {0x003b9704u, "XReadMUMetaData", "XReadMUMetaData", "s s s s s", true},
     {0x003b990eu, "XInitDevices", "XInitDevices", "s s", false}, // jmp thunk to 0x003b87b3
     {0, nullptr, nullptr, "", false},
 };
@@ -23,9 +26,12 @@ static const HleEntry kAuxInputDOA1[] = {
     {0x0022443eu, "XInputSetState", "XInputSetState", "s s", true},
     {0x00224471u, "XInputPoll", "XInputPoll", "s", true},
     {0x0022b867u, "XVoiceCreateMediaObjectEx", "XVoiceCreateMediaObjectEx", "s s s s s s s", true},
+    {0x002236d7u, "XMountMUA", "XMountMUA", "s s s", true},
+    {0x00223975u, "XUnmountMU", "XUnmountMU", "s s", true},
     {0x00223c92u, "XGetDevices", "XGetDevices", "s", true},
     {0x00224803u, "XGetDeviceEnumerationStatus", "XGetDeviceEnumerationStatus", "", true},
     {0x002241f3u, "XInputGetCapabilities", "XInputGetCapabilities", "s s", true},
+    {0x00223a83u, "XReadMUMetaData", "XReadMUMetaData", "s s s s s", true},
     {0x00223c8du, "XInitDevices", "XInitDevices", "s s", false}, // jmp thunk to 0x002229b3
     {0, nullptr, nullptr, "", false},
 };
@@ -36,6 +42,8 @@ static const HleEntry kAuxInputDOA3[] = {
     {0x001e6eafu, "XInputClose", "XInputClose", "s", false},
     {0x001e70adu, "XInputGetState", "XInputGetState", "s s", true},
     {0x001e711eu, "XInputSetState", "XInputSetState", "s s", true},
+    {0x001e6736u, "XMountMUA", "XMountMUA", "s s s", true},
+    {0x001e6845u, "XUnmountMU", "XUnmountMU", "s s", true},
     {0x001e6958u, "XGetDevices", "XGetDevices", "s", true},
     {0x001e6ebbu, "XInputGetCapabilities", "XInputGetCapabilities", "s s", true},
     {0x001e6953u, "XInitDevices", "XInitDevices", "s s", false}, // jmp thunk to 0x001e5d4c
@@ -108,9 +116,12 @@ static const HleEntry kAuxInputDOA2TU[] = {
     {0x003bda2cu, "XInputGetState", "XInputGetState", "s s", true},
     {0x003bda9fu, "XInputSetState", "XInputSetState", "s s", true},
     {0x003c4c1eu, "XVoiceCreateMediaObjectEx", "XVoiceCreateMediaObjectEx", "s s s s s s s", true},
+    {0x003bcea4u, "XMountMUA", "XMountMUA", "s s s", true},
+    {0x003bcfd6u, "XUnmountMU", "XUnmountMU", "s s", true},
     {0x003bd2f3u, "XGetDevices", "XGetDevices", "s", true},
     {0x003bdde2u, "XGetDeviceEnumerationStatus", "XGetDeviceEnumerationStatus", "", true},
     {0x003bd854u, "XInputGetCapabilities", "XInputGetCapabilities", "s s", true},
+    {0x003bd0e4u, "XReadMUMetaData", "XReadMUMetaData", "s s s s s", true},
     {0x003bd2eeu, "XInitDevices", "XInitDevices", "s s", false}, // jmp thunk to 0x003bc193
     {0, nullptr, nullptr, "", false},
 };
@@ -123,9 +134,12 @@ static const HleEntry kAuxInputDOA1TU[] = {
     {0x0022473eu, "XInputSetState", "XInputSetState", "s s", true},
     {0x00224771u, "XInputPoll", "XInputPoll", "s", true},
     {0x0022bb67u, "XVoiceCreateMediaObjectEx", "XVoiceCreateMediaObjectEx", "s s s s s s s", true},
+    {0x002239d7u, "XMountMUA", "XMountMUA", "s s s", true},
+    {0x00223c75u, "XUnmountMU", "XUnmountMU", "s s", true},
     {0x00223f92u, "XGetDevices", "XGetDevices", "s", true},
     {0x00224b03u, "XGetDeviceEnumerationStatus", "XGetDeviceEnumerationStatus", "", true},
     {0x002244f3u, "XInputGetCapabilities", "XInputGetCapabilities", "s s", true},
+    {0x00223d83u, "XReadMUMetaData", "XReadMUMetaData", "s s s s s", true},
     {0x00223f8du, "XInitDevices", "XInitDevices", "s s", false}, // jmp thunk to 0x00222cb3
     {0, nullptr, nullptr, "", false},
 };

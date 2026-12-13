@@ -19,6 +19,7 @@
 #include "input/padkeys.h"
 #include "input/mouse.h"
 #include "input/ports.h"
+#include "input/memunit.h"
 #include "input/sdlpad.h"
 #include "input/voice.h"
 
@@ -810,6 +811,9 @@ static const xd3d::HleImpl kImpls[] = {
     HLE_IMPL(XGetDeviceEnumerationStatus),
     HLE_IMPL(XInputGetCapabilities),
     HLE_IMPL(XVoiceCreateMediaObjectEx), // input/voice.cpp
+    HLE_IMPL_STATIC_ONLY(XMountMUA, "docs/41 §2"), // input/memunit.cpp
+    HLE_IMPL_STATIC_ONLY(XUnmountMU, "docs/41 §2"),
+    HLE_IMPL_STATIC_ONLY(XReadMUMetaData, "docs/41 §2"),
 };
 
 
