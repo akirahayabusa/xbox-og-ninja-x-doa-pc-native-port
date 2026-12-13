@@ -360,7 +360,8 @@ static bool relaunch(const std::wstring &xbe, bool with_data = true, const XLAUN
         // the scripted presses belong to the program they were written for (a boot program, Dead or Alive Ultimate's
         // default.xbe, only starts the game: they are the game's)
         const bool presses = args[i] == L"--press" && !running_program(Program::Boot);
-        if ((args[i] == L"--log" || args[i] == L"--launch-data" || presses || args[i] == L"--return-xbe") &&
+        if ((args[i] == L"--log" || args[i] == L"--launch-data" || presses || args[i] == L"--return-xbe" ||
+             args[i] == L"--hooks-dump") &&
             i + 1 < args.size()) {
             args.erase(args.begin() + i, args.begin() + i + 2);
             if ((int)i < xbe_arg) xbe_arg -= 2;
@@ -381,6 +382,14 @@ static bool relaunch(const std::wstring &xbe, bool with_data = true, const XLAUN
     if (xbe_arg >= 0 && xbe_arg < (int)args.size()) args[xbe_arg] = xbe;
     else args.push_back(xbe);
     args.insert(args.begin(), {L"--log", new_log});
+    // --hooks-dump (tests): the next program's dump named as its log is (<dump>.<its stem>.<ext>), so the dump of the
+    // program given stays (a boot program starts the game within milliseconds; the downloader goes back to default.xbe)
+    if (!g_cfg.hooks_dump.empty()) {
+        std::wstring d = g_cfg.hooks_dump, ext;
+        const size_t dot = d.find_last_of(L'.'), cut = d.find_last_of(L"\\/");
+        if (dot != std::wstring::npos && (cut == std::wstring::npos || dot > cut)) ext = d.substr(dot), d.resize(dot);
+        args.insert(args.begin() + 2, {L"--hooks-dump", d + L"." + target + ext});
+    }
     if (with_data) args.insert(args.begin() + 2, {L"--launch-data", page_file});
     args.insert(args.begin(), extra.begin(), extra.end());
     wchar_t exe[MAX_PATH];
