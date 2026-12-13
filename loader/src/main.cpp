@@ -438,8 +438,6 @@ bool parse_args()
             GetPrivateProfileStringW(L"launcher", L"hdd", g_stub->hdd_default ? g_stub->hdd_default : L"", v, MAX_PATH, ini.c_str());
             if (v[0]) g_cfg.hdd_dir = absolute(v);
         }
-        if (g_cfg.cache_dir.empty() && g_stub->cache && !g_cfg.hdd_dir.empty())
-            g_cfg.cache_dir = g_cfg.hdd_dir + L"\\cache_" + g_stub->cache; // one disc's games share theirs
         for (size_t i = 0; i < g_stub->path_count && target.empty(); i++)
             if (GetFileAttributesW((g_cfg.port_dir + L"\\" + g_stub->paths[i]).c_str()) != INVALID_FILE_ATTRIBUTES)
                 target = g_cfg.port_dir + L"\\" + g_stub->paths[i];
@@ -467,6 +465,10 @@ bool parse_args()
     size_t slash = target.find_last_of(L"\\/");
     g_cfg.game_dir = slash == std::wstring::npos ? L"." : target.substr(0, slash);
     if (g_cfg.hdd_dir.empty()) g_cfg.hdd_dir = g_cfg.port_dir + L"\\savedata";
+    // The cache partitions in the saves' folder's cache_<program's> (one per disc: its games' install is one), however the
+    // game was started: by the launcher (--hdd and the game), a shortcut, or another game (relaunch). Until 1.0.1 only a
+    // start without a game got it, so every game the launcher started shared the saves' own partitions. --cache-dir wins.
+    if (g_cfg.cache_dir.empty() && g_stub->cache) g_cfg.cache_dir = g_cfg.hdd_dir + L"\\cache_" + g_stub->cache;
     if (g_cfg.log_path.empty()) g_cfg.log_path = g_cfg.port_dir + L"\\" + kLogFile;
     settings_load(g_stub->ini_section); // hayabusa.ini in the port folder, this game's section; flags given above keep their values
     if (g_cfg.symbols_path.empty() && GetFileAttributesW(L"notes\\functions.csv") != INVALID_FILE_ATTRIBUTES)
