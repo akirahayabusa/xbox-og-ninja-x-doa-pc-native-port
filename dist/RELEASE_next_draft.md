@@ -1,9 +1,20 @@
 <!-- 下一版发版说明的草稿（2026-12-14 用户要求：自 1.0.1 以来的改进都要写上）。发版时：定版本号、加上那时新合进来的内容
-     （例如天诛 3）、核对每一条仍然成立，再改名为 RELEASE_v<版本>.md。主线 ninja-x-doa 当时在 513d8dd。 -->
+     核对每一条仍然成立，再改名为 RELEASE_v<版本>.md。写到主线 fba6c28（天诛 3、设备持有计数已加入）。 -->
 
 # 中文
 
+## 新游戏：天诛 参（Tenchu: Return from Darkness）
+
+- 第三个系列。支持日版、美版、欧版（英、法）光盘；只有 4:3 画面，一个手柄口。
+- 联网（Insignia）在美版上测过：登录、排行榜正常，联网玩 10 分钟以上不崩。
+- 程序图标是我们自己画的「天诛」（不含游戏美术）；启动器里还没有它的主视觉图。
+- 还没有着色器预热数据：第一次进各个场景可能卡一下。日志在 `logs\tenchu3.log`。
+
 ## 修复：玩家会遇到的
+
+- **忍龙黑、忍龙 2004 的贴图泄漏**：加载器把贴图写进了显卡设备的调色板位置，游戏清空调色板时会把那张贴图的计数改坏，
+  它从此永远不释放（实测 300 秒：黑之章 10 张、2004 4 张）。现在贴图放在正确的位置，绑着的资源按原版的规则计数，
+  到不再使用时才释放。画面逐像素不变，性能不变。
 
 - **死或生 1、2 终极版互相切换**：在一作里选另一作，现在启动那一作自己的程序、用它自己的设置。1.0.x 有时会用错程序。
 - **死或生的缓存分区按光盘分开**，不论从哪里启动。升级后第一次启动死或生，会把缓存重新复制一次，之后不再复制。
@@ -37,10 +48,23 @@
 | 新线程登记后才开始跑 | 命令行 `--thread-resume-first` |
 | 多重采样画面的复制按采样数算 | 按键文件 `cfg:mscopy:0` |
 | 回调线程有线程局部存储 | 命令行 `--no-callback-tls` |
+| 绑着的资源按原版计数、贴图放回正确位置 | 命令行 `--no-device-hold` |
 
 # English
 
+## New game: Tenchu: Return from Darkness
+
+- A third series. The Japanese, US and European (English, French) discs; 4:3 only, one pad port.
+- Online (Insignia) tested on the US disc: sign-in and leaderboards work, over 10 minutes of online play without a crash.
+- Its program icon is drawn by us ("天诛", no game art); the launcher has no key art for it yet.
+- No shader seed yet: the first visit to each place may hitch once. Its log is `logs\tenchu3.log`.
+
 ## Fixes players can run into
+
+- **Texture leak in Ninja Gaiden Black and 2004**: the loader put textures in the device's palette slots, and the game's
+  "clear palette" took a texture's count below zero, so it was never freed (300 s measured: 10 textures in Black, 4 in
+  2004). Textures are now in their own slots and what is bound is counted as the original library counts it, freed once
+  nothing uses it. Every picture is the same to the pixel; performance unchanged.
 
 - **Dead or Alive Ultimate 1 and 2, switching from one to the other**: the other game now starts in its own program with its
   own settings. 1.0.x could start it in the wrong one.
@@ -81,3 +105,4 @@
 | New threads start after they are registered | `--thread-resume-first` |
 | Multisampled picture copies counted in samples | press file `cfg:mscopy:0` |
 | Loader threads calling the game get thread-local storage | `--no-callback-tls` |
+| What is bound counted as the library does, textures in their own slots | `--no-device-hold` |
