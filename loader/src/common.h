@@ -176,6 +176,7 @@ struct Config {
                                // (kernel/k_thread.cpp callback_tls_size)
     bool thread_resume_first = false; // --thread-resume-first (comparison): a new game thread resumed before its log line
                                       // (kernel/k_thread.cpp PsCreateSystemThreadEx)
+    bool copy_check = false;   // --copy-check (diagnosis): scaled host texture copies made both ways and compared
     bool trace_fog_ps = false; // --trace-fog-ps (diagnosis): trace the frame after the first fogged pixel-shader draw
     bool ms_copy = true;       // press-file "cfg:mscopy:0": CopyRects counts a multisampled back buffer in Xbox pixels, not its
                                // samples (d3d/device.cpp bb_samples; Tenchu 3's cutscenes then fill half the screen)

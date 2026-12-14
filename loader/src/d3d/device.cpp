@@ -109,7 +109,8 @@ extern HostRT *g_ms_bound;
 void ms_resolve_bound();
 void ms_resolve(HostRT &h);
 void ms_tex_written(HostRT &h);
-bool copy_texture(IDirect3DTexture9 *src, const RECT *a, IDirect3DTexture9 *dst, const RECT *b, D3DTEXTUREFILTERTYPE filter);
+bool copy_texture(IDirect3DTexture9 *src, const RECT *a, IDirect3DTexture9 *dst, const RECT *b, D3DTEXTUREFILTERTYPE filter,
+                  const char *what);
 uint32_t g_device_gen;       // new devices made (recreate_device): statics holding host objects check it
 // Objects some debug paths keep in statics of their own (--rawvideo, flash_watch, --debug-frame): let go with the rest
 // of the device (drop_device_objects) and made again by those paths
@@ -885,7 +886,7 @@ void present_backbuffer()
             IDirect3DSurface9 *st = nullptr;
             t->GetSurfaceLevel(0, &st);
             RECT part = {0, 0, std::max<LONG>(1, lroundf(bb.w * g_bb_scale_x)), std::max<LONG>(1, lroundf(bb.h * g_bb_scale_y))};
-            copy_texture(bb.tex, &part, t, nullptr, D3DTEXF_LINEAR);
+            copy_texture(bb.tex, &part, t, nullptr, D3DTEXF_LINEAR, "back buffer scale");
             s->Release();
             s = st;
             frame_tex = t;
@@ -1023,13 +1024,113 @@ const char kCopyPS[] = "sampler2D s : register(s0);\n"
                        "float4 main(float2 uv : TEXCOORD0) : COLOR0 { return tex2D(s, uv); }\n";
 IDirect3DPixelShader9 *g_copy_ps;
 
+// --copy-check (diagnosis): the first 3 scaled copies of each kind with something in them (of at most 600 looked at)
+// made both ways, StretchRect and the draw, from the same source into new targets, read back and compared; the log
+// has how many pixels differ and by how much, and how many a StretchRect with the other filter changes. With --screenshot the first pair that differs is saved
+// (copycheck_<kind>_stretchrect.png, _draw.png).
+void check_scaled_copy(IDirect3DTexture9 *src, const RECT &sa, const D3DSURFACE_DESC &dd, const RECT &db,
+                       D3DTEXTUREFILTERTYPE filter, const char *what)
+{
+    struct Seen {
+        const char *what;
+        int looked, compared;
+        bool saved;
+    };
+    static std::vector<Seen> done;
+    auto it = std::find_if(done.begin(), done.end(), [&](const Seen &e) { return e.what == what; });
+    if (it == done.end()) it = done.insert(done.end(), {what, 0, 0, false});
+    if (it->compared >= 3 || it->looked >= 600 || !g_copy_ps) return;
+    const int n = ++it->looked;
+    if (dd.Format != D3DFMT_A8R8G8B8 && dd.Format != D3DFMT_X8R8G8B8) {
+        logf("[d3d] copy check %s #%d: format %u not compared", what, n, (unsigned)dd.Format);
+        return;
+    }
+    IDirect3DDevice9 *d = host3d::dev();
+    // 0: StretchRect, 1: the draw, 2: StretchRect with the other filter (does the driver tell them apart?)
+    IDirect3DTexture9 *t[3] = {};
+    IDirect3DSurface9 *s[3] = {}, *sys[3] = {}, *from = nullptr;
+    bool ok = SUCCEEDED(src->GetSurfaceLevel(0, &from));
+    for (int i = 0; i < 3 && ok; i++)
+        ok = SUCCEEDED(d->CreateTexture(dd.Width, dd.Height, 1, D3DUSAGE_RENDERTARGET, dd.Format, D3DPOOL_DEFAULT, &t[i], nullptr)) &&
+             SUCCEEDED(t[i]->GetSurfaceLevel(0, &s[i])) && SUCCEEDED(d->ColorFill(s[i], nullptr, 0)) &&
+             SUCCEEDED(d->CreateOffscreenPlainSurface(dd.Width, dd.Height, dd.Format, D3DPOOL_SYSTEMMEM, &sys[i], nullptr));
+    if (ok) {
+        ok = SUCCEEDED(d->StretchRect(from, &sa, s[0], &db, filter)) &&
+             SUCCEEDED(d->StretchRect(from, &sa, s[2], &db, filter == D3DTEXF_LINEAR ? D3DTEXF_POINT : D3DTEXF_LINEAR));
+        D3DSURFACE_DESC sd = {};
+        src->GetLevelDesc(0, &sd);
+        const float uv[4] = {(float)sa.left / sd.Width, (float)sa.top / sd.Height, (float)sa.right / sd.Width, (float)sa.bottom / sd.Height};
+        fullscreen_pass(g_copy_ps, src, s[1], nullptr, dd.Width, dd.Height, false, nullptr, filter == D3DTEXF_LINEAR, &db, nullptr, nullptr, uv);
+        host3d::end_scene();
+    }
+    for (int i = 0; i < 3 && ok; i++) ok = SUCCEEDED(d->GetRenderTargetData(s[i], sys[i]));
+    D3DLOCKED_RECT l[3] = {};
+    bool save_pair = false;
+    if (ok && SUCCEEDED(sys[0]->LockRect(&l[0], nullptr, D3DLOCK_READONLY))) {
+        if (SUCCEEDED(sys[1]->LockRect(&l[1], nullptr, D3DLOCK_READONLY)) &&
+            SUCCEEDED(sys[2]->LockRect(&l[2], nullptr, D3DLOCK_READONLY))) {
+            const uint32_t mask = dd.Format == D3DFMT_X8R8G8B8 ? 0xFFFFFFu : 0xFFFFFFFFu;
+            uint64_t differ = 0, sum = 0, total = 0, lit = 0, other = 0;
+            int maxd = 0;
+            for (LONG y = db.top; y < db.bottom; y++) {
+                const uint32_t *a = (const uint32_t *)((const uint8_t *)l[0].pBits + y * l[0].Pitch);
+                const uint32_t *b = (const uint32_t *)((const uint8_t *)l[1].pBits + y * l[1].Pitch);
+                const uint32_t *o = (const uint32_t *)((const uint8_t *)l[2].pBits + y * l[2].Pitch);
+                for (LONG x = db.left; x < db.right; x++, total++) {
+                    const uint32_t p = a[x] & mask, q = b[x] & mask;
+                    lit += (p & 0xFFFFFFu) != 0;
+                    other += (o[x] & mask) != p;
+                    if (p == q) continue;
+                    differ++;
+                    for (int c = 0; c < 32; c += 8) {
+                        const int e = abs((int)((p >> c) & 255) - (int)((q >> c) & 255));
+                        sum += e;
+                        maxd = (std::max)(maxd, e);
+                    }
+                }
+            }
+            if (lit) it->compared++;
+            save_pair = lit && differ;
+            if (lit || n == 1) { // black copies after the first are not logged
+                logf("[d3d] copy check %s #%d (%ldx%ld -> %ldx%ld, %s): %llu of %llu pixels differ, largest %d, mean over "
+                     "the differing %.3f per channel; %llu not black; StretchRect %s differs from it in %llu",
+                     what, n, sa.right - sa.left, sa.bottom - sa.top, db.right - db.left, db.bottom - db.top, filter == D3DTEXF_LINEAR ? "linear" : "point",
+                     (unsigned long long)differ, (unsigned long long)total, maxd,
+                     differ ? (double)sum / (differ * (mask == 0xFFFFFFu ? 3 : 4)) : 0.0, (unsigned long long)lit,
+                     filter == D3DTEXF_LINEAR ? "point" : "linear", (unsigned long long)other);
+            }
+            sys[2]->UnlockRect();
+        }
+        if (l[1].pBits) sys[1]->UnlockRect();
+        sys[0]->UnlockRect();
+    } else {
+        logf("[d3d] copy check %s #%d: could not be made", what, n);
+    }
+    if (ok && save_pair && !it->saved && !g_cfg.screenshot_dir.empty()) {
+        it->saved = true;
+        CreateDirectoryW(g_cfg.screenshot_dir.c_str(), nullptr);
+        std::wstring base = g_cfg.screenshot_dir + L"\\copycheck_" + widen(what);
+        std::replace(base.begin() + g_cfg.screenshot_dir.size(), base.end(), L' ', L'_');
+        save_surface_png(s[0], (base + L"_stretchrect.png").c_str(), false);
+        save_surface_png(s[1], (base + L"_draw.png").c_str(), false);
+        logf("[d3d] copy check %s: both copies saved", what);
+    }
+    for (int i = 0; i < 3; i++) {
+        if (sys[i]) sys[i]->Release();
+        if (s[i]) s[i]->Release();
+        if (t[i]) t[i]->Release();
+    }
+    if (from) from->Release();
+}
+
 // A copy from part of one host texture into part of another (a, b: their rectangles, all of it when null). The same
 // size: StretchRect (a copy). Scaled: a draw with the copy shader, as the GPU's own copy is on the Xbox. A scaled
 // StretchRect between two render target textures left the NVIDIA driver (RTX 3060, 2026-12-14) so that the next
 // ResetEx crashed in its own thread (nvd3dum.dll+0x14f38cc, a null pointer), every time: Tenchu 3's CopyRects of its
 // multisampled back buffer into a texture twice as wide, then Alt+Enter (run altenter_DIAG_SAME: the same copy at its
 // size, no crash; by a draw, run altenter_draw, no crash). Press-file "cfg:drawcopy:0": StretchRect for those too.
-bool copy_texture(IDirect3DTexture9 *src, const RECT *a, IDirect3DTexture9 *dst, const RECT *b, D3DTEXTUREFILTERTYPE filter)
+bool copy_texture(IDirect3DTexture9 *src, const RECT *a, IDirect3DTexture9 *dst, const RECT *b, D3DTEXTUREFILTERTYPE filter,
+                  const char *what)
 {
     D3DSURFACE_DESC sd = {}, dd = {};
     if (!src || !dst || FAILED(src->GetLevelDesc(0, &sd)) || FAILED(dst->GetLevelDesc(0, &dd))) return false;
@@ -1040,7 +1141,16 @@ bool copy_texture(IDirect3DTexture9 *src, const RECT *a, IDirect3DTexture9 *dst,
     if (FAILED(dst->GetSurfaceLevel(0, &to))) return false;
     host3d::end_scene();
     bool ok = true;
+    if (!same) { // the first scaled copy of each kind in the log: which of them a game reaches
+        static std::vector<const char *> seen;
+        if (std::find(seen.begin(), seen.end(), what) == seen.end()) {
+            seen.push_back(what);
+            logf("[d3d] %s: a scaled copy, %ldx%ld -> %ldx%ld, by %s", what, sa.right - sa.left, sa.bottom - sa.top,
+                 db.right - db.left, db.bottom - db.top, g_cfg.draw_copy ? "a draw" : "StretchRect (cfg:drawcopy:0)");
+        }
+    }
     if (!same && g_cfg.draw_copy && !g_copy_ps) g_copy_ps = compile_ps(kCopyPS, "mscopy");
+    if (!same && g_cfg.copy_check) check_scaled_copy(src, sa, dd, db, filter, what);
     if (!same && g_cfg.draw_copy && g_copy_ps) {
         const float uv[4] = {(float)sa.left / sd.Width, (float)sa.top / sd.Height, (float)sa.right / sd.Width, (float)sa.bottom / sd.Height};
         fullscreen_pass(g_copy_ps, src, to, nullptr, dd.Width, dd.Height, false, nullptr, filter == D3DTEXF_LINEAR, &db, nullptr, nullptr, uv);
@@ -1623,7 +1733,7 @@ void upload_cpu_backbuffer()
     HostRT &bb = host_rt(g_backbuffer);
     if (bb.tex) {
         ms_resolve(bb); // its draws first, the CPU's pixels over them
-        copy_texture(g_bb_cpu_def, nullptr, bb.tex, nullptr, D3DTEXF_POINT);
+        copy_texture(g_bb_cpu_def, nullptr, bb.tex, nullptr, D3DTEXF_POINT, "CPU back buffer upload");
         ms_tex_written(bb);
     }
 }
@@ -1670,7 +1780,7 @@ void rt_cpu_lock(const Surface *s)
     IDirect3DSurface9 *to = nullptr, *sys = cpu_rt_sys(w, h);
     if (!xbox_size_rt || !sys || FAILED(xbox_size_rt->GetSurfaceLevel(0, &to))) return;
     D3DLOCKED_RECT lr;
-    if (copy_texture(it->second.tex, nullptr, xbox_size_rt, nullptr, D3DTEXF_LINEAR) && SUCCEEDED(d->GetRenderTargetData(to, sys)) &&
+    if (copy_texture(it->second.tex, nullptr, xbox_size_rt, nullptr, D3DTEXF_LINEAR, "render target CPU read") && SUCCEEDED(d->GetRenderTargetData(to, sys)) &&
         SUCCEEDED(sys->LockRect(&lr, nullptr, D3DLOCK_READONLY))) {
         uint8_t *mem = (uint8_t *)phys_to_virt(s->Data);
         for (uint32_t y = 0; y < h; y++) memcpy(mem + y * pitch, (const uint8_t *)lr.pBits + y * lr.Pitch, w * 4);
@@ -1698,7 +1808,7 @@ void rt_cpu_upload()
         sys->UnlockRect();
         IDirect3DSurface9 *mid = nullptr;
         if (SUCCEEDED(xbox_size_rt->GetSurfaceLevel(0, &mid)) && SUCCEEDED(d->UpdateSurface(sys, nullptr, mid, nullptr)))
-            copy_texture(xbox_size_rt, nullptr, it->second.tex, nullptr, D3DTEXF_LINEAR);
+            copy_texture(xbox_size_rt, nullptr, it->second.tex, nullptr, D3DTEXF_LINEAR, "render target CPU write");
         if (mid) mid->Release();
     }
     g_cpu_rts.clear();
@@ -2422,7 +2532,7 @@ void rebuild_changed_targets()
         if (g_ms_bound == &g_rts[key]) g_ms_bound = nullptr;
         g_rts.erase(key);
         HostRT &n = host_rt_at((uint32_t)(key >> 24), (uint32_t)(key >> 12) & 0xFFF, (uint32_t)key & 0xFFF);
-        if (n.tex) copy_texture(old.tex, nullptr, n.tex, nullptr, D3DTEXF_LINEAR);
+        if (n.tex) copy_texture(old.tex, nullptr, n.tex, nullptr, D3DTEXF_LINEAR, "render scale change");
         for (IUnknown *p : {(IUnknown *)old.tex, (IUnknown *)old.smooth, (IUnknown *)old.reduced, (IUnknown *)old.soft,
                             (IUnknown *)old.soft_tmp, (IUnknown *)old.ms})
             if (p) p->Release();
@@ -2459,7 +2569,7 @@ void change_render_scale(int pic_w, int pic_h)
     release_host_targets();
     for (auto &o : old) {
         HostRT &n = host_rt_at((uint32_t)(o.first >> 24), (uint32_t)(o.first >> 12) & 0xFFF, (uint32_t)o.first & 0xFFF);
-        if (n.tex) copy_texture(o.second, nullptr, n.tex, nullptr, D3DTEXF_LINEAR);
+        if (n.tex) copy_texture(o.second, nullptr, n.tex, nullptr, D3DTEXF_LINEAR, "device rebuild");
         o.second->Release();
     }
     rebind_game_target();
@@ -3962,7 +4072,7 @@ HRESULT __stdcall D3DDevice_CopyRects(Surface *pSource, const RECT *pSourceRects
                 const float ax = s.sx / spx, ay = s.sy / spy, bx = d.sx / dpx, by = d.sy / dpy;
                 RECT a = {at(r.left, ax), at(r.top, ay), at(r.right, ax), at(r.bottom, ay)};
                 RECT b = {at(p.x, bx), at(p.y, by), at(p.x + r.right - r.left, bx), at(p.y + r.bottom - r.top, by)};
-                if (!copy_texture(s.tex, &a, d.tex, &b, D3DTEXF_LINEAR)) KNOTE_ONCE("CopyRects: the host copy failed");
+                if (!copy_texture(s.tex, &a, d.tex, &b, D3DTEXF_LINEAR, "CopyRects")) KNOTE_ONCE("CopyRects: the host copy failed");
             });
             ms_tex_written(d);
         }
@@ -4002,7 +4112,7 @@ HRESULT __stdcall D3DDevice_PersistDisplay()
     IDirect3DSurface9 *to = nullptr, *sys = cpu_rt_sys(g_width, g_height);
     D3DLOCKED_RECT lr;
     if (h.tex && small_rt && sys && SUCCEEDED(small_rt->GetSurfaceLevel(0, &to)) &&
-        copy_texture(h.tex, nullptr, small_rt, nullptr, D3DTEXF_LINEAR) &&
+        copy_texture(h.tex, nullptr, small_rt, nullptr, D3DTEXF_LINEAR, "PersistDisplay") &&
         SUCCEEDED(host3d::dev()->GetRenderTargetData(to, sys)) && SUCCEEDED(sys->LockRect(&lr, nullptr, D3DLOCK_READONLY))) {
         const uint32_t pitch = (((kept->Size >> SIZE_PITCH_SHIFT) & 0xFF) + 1) * 64;
         for (int y = 0; y < g_height; y++)

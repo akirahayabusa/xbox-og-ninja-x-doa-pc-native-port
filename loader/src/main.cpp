@@ -105,6 +105,7 @@ void usage()
            "  --reverb-gain K   room reverb level (default 1.0)\n"
            "  --background      (tests) start minimised without focus, audio muted\n"
            "  --no-callback-tls (comparison) the loader's threads that call the game's code get no TLS block\n"
+           "  --copy-check      (diagnosis) the first scaled copies between host textures made both ways and compared\n"
            "  --thread-resume-first (comparison) a new game thread starts before its creation is logged, and on any\n"
            "                    CPU until it moves itself to the game's\n"
            "  --offline-net-stub (comparison) online play off: XNetStartup and WSAStartup report no network, not\n"
@@ -328,6 +329,7 @@ bool parse_args()
         else if (a == L"--background") g_cfg.background = true;
         else if (a == L"--no-callback-tls") g_cfg.callback_tls = false;
         else if (a == L"--thread-resume-first") g_cfg.thread_resume_first = true;
+        else if (a == L"--copy-check") g_cfg.copy_check = true;
         else if (a == L"--offline-net-stub") g_cfg.offline_net_stub = true;
         else if (a == L"--api-count") g_cfg.api_count = true;
         else if (a == L"--trace-fog-ps") g_cfg.trace_fog_ps = true;
