@@ -209,11 +209,12 @@ NTSTATUS __stdcall PsCreateSystemThreadEx(HANDLE *ThreadHandle, uint32_t ThreadE
         if (h) {
             if (!hold_for_creator(xthread_from_handle(h))) ResumeThread(h);
             CloseHandle(h);
-            if (g_cfg.thread_yield_test) Sleep(0); // tests: the creator's time ends here, which creator_first must survive
         } else {
             logf("[k] PsCreateSystemThreadEx: cannot open thread %lu to start it (error %lu)", tid, GetLastError());
         }
     }
+    // tests: the creator's time ends once the thread may run (either way), which creator_first must survive
+    if (g_cfg.thread_yield_test && NT_OK(s) && !CreateSuspended) Sleep(0);
     return s;
 }
 
