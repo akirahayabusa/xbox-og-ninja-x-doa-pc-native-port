@@ -2,11 +2,12 @@
 # launcher's blood red bar and gold edge. Drawn here, no game art. The same plate with other lettering for another series
 # (-Text, \uXXXX escapes for CJK; -SmallText for the sizes up to -SmallUpTo, where the full text cannot be read):
 #   powershell -ExecutionPolicy Bypass -File tools/make_doa_icon.ps1 [-Out launcher_doa/art/icon.ico] [-Preview x.png]
-#   Tenchu 3 (launcher_tenchu/art/icon.ico): -Out launcher_tenchu/art/icon.ico -Text "\u5929\u8bdb" -SmallText "\u5929"
-#     -Font "Microsoft YaHei" -Style Bold -Stretch 1 -Height 150 -Bar indigo
-# -PreviewDir <folder>: each size also as icon-<size>.png there. Paths are relative to the current folder.
+#   Tenchu 3 (launcher_tenchu/art/icon.ico): -Out launcher_tenchu/art/icon.ico -Text "\u5929\u8bdb" -Font "Microsoft YaHei"
+#     -Style Bold -Stretch 1 -Height 150 -Bar indigo -SmallWidth 240 -SmallHeight 210 -SmallEdge 0.6
+# -SmallWidth / -SmallHeight / -SmallEdge: the text's width, height cap and outline (pixels; 0 none) up to -SmallUpTo,
+# to give the letters more of a small plate. -PreviewDir <folder>: each size also as icon-<size>.png there. Paths are relative to the current folder.
 param([string]$Out = "launcher_doa/art/icon.ico", [string]$Preview = "", [string]$Text = "DOA", [string]$SmallText = "",
-      [int]$SmallUpTo = 24, [string]$Font = "Arial Black", [string]$Style = "Italic", [double]$Stretch = 1.25,
+      [int]$SmallUpTo = 24, [double]$SmallWidth = 206, [double]$SmallHeight = 0, [double]$SmallEdge = -1, [string]$Font = "Arial Black", [string]$Style = "Italic", [double]$Stretch = 1.25,
       [double]$Height = 0, [ValidateSet("red", "indigo")][string]$Bar = "red", [string]$PreviewDir = "")
 $Text = [regex]::Unescape($Text); $SmallText = [regex]::Unescape($SmallText)
 # the bar: the launcher's blood red, or the indigo of a night sky (Tenchu)
@@ -51,14 +52,20 @@ function New-Picture([int]$n) {
     $tb = $t.GetBounds()
     $m = New-Object System.Drawing.Drawing2D.Matrix
     $m.Translate($n / 2, $n / 2)
-    $k = 206 * $s / $tb.Width
-    if ($Height -gt 0) { $k = [Math]::Min($k, $Height * $s / ($tb.Height * $Stretch)) }
+    $small = $n -le $SmallUpTo
+    $wide = if ($small) { $SmallWidth } else { 206 }
+    $high = if ($small -and $SmallHeight -gt 0) { $SmallHeight } else { $Height }
+    $k = $wide * $s / $tb.Width
+    if ($high -gt 0) { $k = [Math]::Min($k, $high * $s / ($tb.Height * $Stretch)) }
     $m.Scale($k, $k * $Stretch)
     $m.Translate(-($tb.X + $tb.Width / 2), -($tb.Y + $tb.Height / 2))
     $t.Transform($m)
-    $edge = New-Object System.Drawing.Pen([System.Drawing.Color]::FromArgb(255, 11, 10, 13), [Math]::Max(1.5, 12 * $s))
-    $edge.LineJoin = 'Round'
-    $g.DrawPath($edge, $t)
+    $ew = if ($small -and $SmallEdge -ge 0) { $SmallEdge } else { [Math]::Max(1.5, 12 * $s) }
+    if ($ew -gt 0) {
+        $edge = New-Object System.Drawing.Pen([System.Drawing.Color]::FromArgb(255, 11, 10, 13), $ew)
+        $edge.LineJoin = 'Round'
+        $g.DrawPath($edge, $t)
+    }
     $g.FillPath((New-Object System.Drawing.SolidBrush([System.Drawing.Color]::FromArgb(255, 236, 231, 221))), $t)
     $g.Dispose()
     return $b
