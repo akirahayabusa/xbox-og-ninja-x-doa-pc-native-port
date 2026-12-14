@@ -284,7 +284,7 @@ X(ResetPage, L"恢复默认",
   L"Restore defaults")
 X(ResetTitle, L"恢复默认设定",
   L"Restore the defaults")
-X(ResetDisplay, L"把「显示」页恢复为默认：窗口模式、16:9、自动窗口大小、全屏分辨率跟随屏幕、亮度与伽马 1.00；主机设置（全部游戏共用，六作都变）：系统语言英文、立体声、数字输出关。\n\n按「保存」后才会生效；其他页的设定不受影响。",
+X(ResetDisplay, L"把「显示」页恢复为默认：窗口模式、16:9、自动窗口大小、全屏分辨率跟随屏幕、亮度与伽马 1.00；主机设置（全部游戏共用，七作都变）：系统语言英文、立体声、数字输出关。\n\n按「保存」后才会生效；其他页的设定不受影响。",
   L"Back to the Display page's defaults: window mode, 16:9, automatic window size, fullscreen at the screen\u2019s size, brightness and gamma 1.00; and the console settings (all games share them): English, stereo, digital output off.\n\nIt takes effect once saved; the other pages keep their settings.")
 X(ResetGraphics, L"把「图形」页恢复为默认：渲染 3×、阴影「中」、影子柔化开、抗锯齿 FXAA、纹理过滤关、垂直同步关、全屏时用 60 Hz 开、低延迟呈现关、填补接缝关、特效原尺寸关、屏幕白光开、性能参数关、编译预算关、显卡高性能。\n\n按「保存」后才会生效；其他页的设定不受影响。",
   L"Back to the Graphics page's defaults: 3\u00D7 rendering, medium shadows, soft shadows on, FXAA anti-aliasing, texture filtering off, vertical sync off, 60 Hz in fullscreen on, low-latency present off, seam fill off, effects at Xbox size off, screen flashes on, performance overlay off, compile budget off, the high-performance graphics card.\n\nIt takes effect once saved; the other pages keep their settings.")
@@ -1186,11 +1186,11 @@ X(GameCheckedDoa3Jp,
   L"Checked: Dead or Alive 3 (Japan; saves shared with the US disc)")
 X(GameCheckedDoa3As, L"已核对：死或生 3（亚洲版，和美版共用存档）", L"Checked: Dead or Alive 3 (Asia; saves shared with the US disc)")
 X(GameCheckedXtreme, L"已核对：死或生 沙滩排球（美版）", L"Checked: Dead or Alive Xtreme Beach Volleyball (US)")
-X(AllGames, L"六作一览（点一行切换过去）", L"The six games (click one to show it)")
+X(AllGames, L"七作一览（点一行切换过去）", L"The seven games (click one to show it)")
 X(AllGamesTag, L"全部游戏", L"All games")
 X(HelpAllGames,
-  L"标着「全部游戏」的设定，六个游戏共用一份：在哪一作里改，六作都跟着变。\n\n共用的有：联网的主机、账号、DNS、UPnP、麦克风和语音输出；显卡；主机的系统语言、声音、数字输出；CPU 核心、固定游戏时钟。\n\n其余设定（画面、图形、键位、联网开关、语音开关）每作各存一份，只对左上选中的这一作生效；想让几作一样，用页头的「复制自…」。",
-  L"Settings marked All games are one for all six games: change one in any game and every game has it.\n\nShared: the online console, its accounts, DNS, UPnP, the microphone and voice output; the graphics card; the console\u2019s language, sound and digital output; CPU cores and the fixed game clock.\n\nEvery other setting (picture, graphics, keys, the online and voice switches) is kept for each game and applies to the game chosen at the top left; to make games alike, use Copy from at the top of the page.")
+  L"标着「全部游戏」的设定，七个游戏共用一份：在哪一作里改，七作都跟着变。\n\n共用的有：联网的主机、账号、DNS、UPnP、麦克风和语音输出；显卡；主机的系统语言、声音、数字输出；CPU 核心、固定游戏时钟。\n\n其余设定（画面、图形、键位、联网开关、语音开关）每作各存一份，只对左上选中的这一作生效；想让几作一样，用页头的「复制自…」。",
+  L"Settings marked All games are one for all seven games: change one in any game and every game has it.\n\nShared: the online console, its accounts, DNS, UPnP, the microphone and voice output; the graphics card; the console\u2019s language, sound and digital output; CPU cores and the fixed game clock.\n\nEvery other setting (picture, graphics, keys, the online and voice switches) is kept for each game and applies to the game chosen at the top left; to make games alike, use Copy from at the top of the page.")
 X(CopyFrom, L"复制自", L"Copy from")
 X(CopyFromNote, L"把那一作这一页的设定复制过来（先确认，按「保存」后才生效）",
   L"Takes that game\u2019s settings on this page (asked first; they take effect once saved)")
@@ -1282,8 +1282,8 @@ X(InstallingNoSwitch, L"正在安装：装完再切换到别的游戏。", L"Ins
 X(ShortcutMade, L"已放到桌面", L"On the desktop")
 X(ShortcutFailed, L"没能创建", L"Failed")
 X(HelpLibrary,
-  L"六个游戏一行一个：装没装、点一行就切到那一作。\n\n已装的旁边有「快捷方式」：在桌面放一个直接开始那一作的图标，不经过启动器（存档、设定和从这里按「开始游戏」完全一样）。改了设定照样在启动器里改；整个文件夹搬了地方，重新点一次就好。",
-  L"One row for each of the six games: installed or not; click a row to show that game.\n\nAn installed game has Shortcut: an icon on the desktop that starts that game without the launcher (the same saves and settings as Play here). Settings are still changed in the launcher; if the folder moves, click it again.")
+  L"七个游戏一行一个：装没装、点一行就切到那一作。\n\n已装的旁边有「快捷方式」：在桌面放一个直接开始那一作的图标，不经过启动器（存档、设定和从这里按「开始游戏」完全一样）。改了设定照样在启动器里改；整个文件夹搬了地方，重新点一次就好。",
+  L"One row for each of the seven games: installed or not; click a row to show that game.\n\nAn installed game has Shortcut: an icon on the desktop that starts that game without the launcher (the same saves and settings as Play here). Settings are still changed in the launcher; if the folder moves, click it again.")
 X(AspectNote,
   L"1 终极版是 4:3 的游戏，这里选什么都按 4:3 显示",
   L"1 Ultimate is a 4:3 game and shown so whatever is chosen here")

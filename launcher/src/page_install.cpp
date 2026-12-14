@@ -203,7 +203,7 @@ float Painter::update_card(float x, float w, float top, bool busy)
     return cu.bottom + 16;
 }
 
-// The six games at a glance (Dead or Alive's launcher had its four): installed or not; a click shows that game
+// The seven games at a glance (Dead or Alive's launcher had its four): installed or not; a click shows that game
 float Painter::library_card(float x, float w, float top)
 {
     D2D1_RECT_F c = {x, top, x + w, top + 50 + 3 * 34 + 8};
