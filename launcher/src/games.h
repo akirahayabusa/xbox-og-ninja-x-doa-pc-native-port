@@ -66,7 +66,7 @@ struct GameInfo {
                                // resign; games.cpp kSign*, from the game's code), ended by an empty one; nullptr: none
     bool pad_ports;            // a port for each player (BuildProfile::pad_ports): two keyboard players, a pad page each
                                // port, the ports card; else one keyboard and one pad page (every pad is player 1's)
-    bool online;               // has Xbox Live (XNET): the Online page's switch (docs/37 §4: not 3, not Xtreme)
+    bool online;               // has Xbox Live (XNET): the Online page's switch (docs/37 §4: not 3, not Xtreme; Tenchu 3 docs/40)
     bool voice;                // voice chat (BuildProfile::voice): its switch and the microphone / speaker lists
     bool upnp;                 // players connect to each other (matches): the UPnP switch (leaderboards alone need none)
     bool xrevive;              // xRevive's saves can be imported (where xRevive keeps the others' is not known)

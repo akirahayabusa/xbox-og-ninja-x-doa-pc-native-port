@@ -115,8 +115,9 @@ const GameInfo kGames[kGameCount] = {
     [] { // Tenchu 3 (project/docs/40): its Japanese, US and European discs. As its program (loader games/tenchu/programs.cpp):
          // launcher.ini game_tenchu3 holds the folder, the program its default.xbe (the European one starts UK.xbe or
          // France.xbe by the console's language). One port, one keyboard and every pad player 1's (its profile's
-         // pad_ports false), no communicator; its Xbox Live is not tested, so no Online switch; nothing known to sign
-         // its saves, so no re-sign; no key art of its own yet (the user's pictures to come)
+         // pad_ports false), no communicator; Xbox Live: the Online switch (the user signed in to Insignia and saw the
+         // leaderboards on the US disc, 2026-12-13, run/t3_online), no UPnP (no matches between players known);
+         // nothing known to sign its saves, so no re-sign; no key art of its own yet (the user's pictures to come)
         GameInfo g = {};
         g.series = kSeriesTenchu; g.key = L"tenchu3"; g.section = "tenchu3"; g.exe = L"Tenchu Return from Darkness.exe";
         g.folder_key = L"game_tenchu3"; g.key_holds_folder = true; g.folder = L"game_tenchu3"; g.xbe = L"default.xbe";
@@ -126,6 +127,7 @@ const GameInfo kGames[kGameCount] = {
         g.help_from_image = Str::HelpFromImageTenchu3; g.hero = 0; g.hero_h = 450; g.extra = Extra::None;
         g.buffer_w = 640; // all four programs, the European disc's (PAL) too: run/t3_snd7, t3_us1, t3_eu2, t3_fr2
         g.aspects = kAspectsTenchu; g.aspect_count = 1; g.aspect_note = Str::AspectNoteTenchu3;
+        g.online = true;
         return g;
     }(),
 };

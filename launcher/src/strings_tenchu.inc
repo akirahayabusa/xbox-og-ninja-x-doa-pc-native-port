@@ -18,11 +18,11 @@ X(HelpInstalled,
 X(AboutTitle, L"天诛 参 · PC 原生移植", L"Tenchu: Return from Darkness · native PC port")
 X(AboutDesc,
   L"《天诛 参》（初代 Xbox）的非官方 Windows 原生移植，和忍者龙剑传、死或生在同一个启动器里，在左上角切换。支持日版《天誅 参 ～回帰ノ章～》、美版和欧版（英文 / 法文）光盘镜像。"
-  L"目前日版、美版和欧版英文版能进到第一关，欧版法文版能启动；手柄、存档和联网还没有在实际游玩中测过。需要你自己合法取得的游戏镜像。",
+  L"目前日版、美版和欧版英文版能进到第一关，欧版法文版能启动；美版的 Insignia 登录和排行榜已经测过；手柄、存档还没有在实际游玩中测过。需要你自己合法取得的游戏镜像。",
   L"An unofficial native Windows port of Tenchu: Return from Darkness for the original Xbox, in one launcher with Ninja "
   L"Gaiden and Dead or Alive; switch at the top left. The Japanese (Kaiki no Shou), US and European (English / French) "
   L"disc images. The Japanese, US and English European games reach the first level so far, the French one starts; "
-  L"controllers, saves and online play are not tested in real play yet. Your own legally obtained game image is required.")
+  L"signing in to Insignia and the leaderboards are tested on the US disc; controllers and saves are not tested in real play yet. Your own legally obtained game image is required.")
 X(LegalText,
   L"本项目与 FromSoftware、K2、Activision 及 Microsoft 无关，也未获其认可。天诛（Tenchu）是其权利人的商标，Xbox 是 Microsoft 的商标。"
   L"本程序不含游戏代码或数据，也不含 Microsoft Xbox 开发包的代码。请使用自己合法取得的游戏。",
@@ -117,3 +117,16 @@ X(HelpSavesCard,
   L"\n"
   L"The saves are in the standard Xbox format; a copy of the whole savedata folder is a full backup. The location is "
   L"launcher.ini\u2019s hdd, by default the savedata folder beside the launcher.")
+X(OnlineCard, L"联网（Insignia）", L"Online (Insignia)")
+X(LoginHow,
+  L"进游戏后：标题菜单「XBOX LIVE」→ 选自己的玩家代号，登录和排行榜都在游戏里。还没有账号：看「注册步骤」，在 xemu 里或直接在移植版里注册。",
+  L"In the game: the title menu\u2019s XBOX LIVE \u2192 your gamertag; signing in and the leaderboards are there. No account yet: see How to register (in xemu, or right here in the port).")
+X(HelpOnline,
+  L"用你自己的 Insignia 账号在游戏标题菜单的「XBOX LIVE」里登录、查看排行榜。游戏用的是存档目录里的主机身份（online_eeprom.bin）和账号（online_accounts.bin），有两种来源：在本页「新建主机」再「注册主机」；或点「从 xemu 导入」，复制你在 xemu 里注册好的那台主机和它的账号（xemu 的文件只读，不会被修改，也不会上传到别处）。\n\n"
+  L"存档目录里的 online_eeprom.bin 就是你的主机身份：不要把它发给别人。\n\n"
+  L"默认关闭；关闭时游戏看到的是一台没插网线的主机，选「XBOX LIVE」会提示没有账号，按 B 返回。用的是从 xemu 导入的主机时，xemu 在运行就不会开联网，因为同一台主机不能同时登录两次。\n\n"
+  L"实测：美版登录和排行榜正常；日版、欧版的联网还没有测过。",
+  L"Sign in with your own Insignia account in XBOX LIVE on the game\u2019s title menu and see the leaderboards. The game uses the console identity (online_eeprom.bin) and accounts (online_accounts.bin) in the save folder, from either of two places: New console, then Register, on this page; or Import, which copies the console you registered in xemu and its accounts (xemu\u2019s files are only read, never changed or sent anywhere).\n\n"
+  L"online_eeprom.bin in the save folder is your console\u2019s identity: do not give it to anyone.\n\n"
+  L"Off by default; off, the game sees a console with no network cable: XBOX LIVE says there is no account, and B goes back. With a console imported from xemu, the port stays offline while xemu runs, since one console cannot sign in twice.\n\n"
+  L"Tested: signing in and the leaderboards on the US disc; the Japanese and European discs\u2019 online play is not tested yet.")
