@@ -43,14 +43,15 @@ if (-not $Bin) { $Bin = "$root\loader\build\win32\$Config" }
 $Bin = (Resolve-Path $Bin).Path
 # The game programs, one per game (games/ StubProgram), and the launcher
 $gameNames = 'Ninja Gaiden Black.exe', 'Ninja Gaiden.exe', 'Dead or Alive 1 Ultimate.exe', 'Dead or Alive 2 Ultimate.exe',
-    'Dead or Alive 3.exe', 'Dead or Alive Xtreme Beach Volleyball.exe'
+    'Dead or Alive 3.exe', 'Dead or Alive Xtreme Beach Volleyball.exe', 'Tenchu Return from Darkness.exe'
 $games = @($gameNames | ForEach-Object { "$Bin\$_" })
 $launcherName = 'XBOX OG NINJA x DOA PC Launcher.exe' # shared/port_files.h kLauncherFile
 $launcher = "$Bin\$launcherName"
 $programs = @($launcher) + $games + @("$Bin\hayabusa.dll")
 foreach ($f in $programs) { if (-not (Test-Path -LiteralPath $f)) { throw "missing ${f}: build first" } }
 
-# The seeds: one folder per StubProgram::seed, each with its files
+# The seeds: one folder per StubProgram::seed, each with its files (Tenchu 3's tenchu3 not recorded yet: it compiles as it
+# first shows each thing, as every game did before its seed)
 $seedFiles = @{
     'ninja_gaiden' = @('shader_seed.bin', 'draw_states.bin', 'texture_pool.txt', 'vertex_programs.bin', 'cpu_textures.bin')
     'dou'          = @('shader_seed.bin', 'draw_states.bin', 'texture_pool.txt', 'vertex_programs.bin')
