@@ -109,7 +109,7 @@ void usage()
            "  --no-device-hold  (comparison) bound textures, palettes, streams, index buffers and render targets are not\n"
            "                    counted as held by the device, as before\n"
            "  --thread-resume-first (comparison) a new game thread starts before its creation is logged, and on any\n"
-           "                    CPU until it moves itself to the game's\n"
+           "                    CPU until it moves itself to the game's; over --no-creator-first and the default\n"
            "  --no-creator-first (comparison) a new game thread starts at once, not when its creator first waits\n"
            "                    (as on the console)\n"
            "  --thread-yield-after-create (tests) the creator gives up its time right after it lets a new thread go\n"
