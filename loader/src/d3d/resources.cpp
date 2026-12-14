@@ -4,6 +4,7 @@
 #include "d3d/dispatch.h"
 #include "d3d/state.h"
 #include "kernel/kexports.h"
+#include "xdk_hooks.h"
 
 #include <algorithm>
 #include <cstring>
@@ -196,8 +197,8 @@ uint32_t __stdcall D3DResource_AddRef(Resource *pThis)
 }
 
 // As the library's (Tenchu US 0x340FA0): the last reference destroys the resource only while the device holds none
-// of its own (COMMON_INTREFCOUNT_MASK, which the library's SetIndices, run natively, adds 0x80000 to); otherwise the
-// count goes to 0 and the device's release calls D3D_DestroyResource when it lets go.
+// of its own (COMMON_INTREFCOUNT_MASK: device_hold below, and the library's SetIndices where it runs natively); otherwise
+// the count goes to 0 and the device's release calls D3D_DestroyResource when it lets go.
 uint32_t __stdcall D3DResource_Release(Resource *pThis)
 {
     DTRACE("%p", pThis);
@@ -216,6 +217,62 @@ void __stdcall D3D_DestroyResource(Resource *pResource)
 {
     DTRACE("%p", pResource);
     destroy(pResource);
+}
+
+// ---- the device's hold on what is bound ----
+// The library counts in Common's bits 19-22 (COMMON_INTREFCOUNT_MASK, 0x80000 a slot) how many of the device's slots hold
+// a resource, in every build of it seen (3925, 4134, 4928, 5659, 5849; project/docs/04 §9): SetTexture, SetPalette,
+// SetStreamSource and SetIndices add one for the resource they bind and take one from the one they replace, destroying
+// that one when neither a reference nor a hold is left (Common & 0x78FFFF == 0; Tenchu US 0x33DD60, 0x33F670, 0x33DF10);
+// SetRenderTarget does the same for the target and the depth buffer, with a surface's parent (0x340F20 / 0x341080).
+// Release then destroys only what no slot holds, so a game may release what is still bound and the device keeps it
+// until it lets it go. The library checks neither overflow nor underflow; here a let-go of what is not held is skipped
+// and said once (the loader's own headers: the frame buffers it copies over). The library also stamps the fence into
+// the let-go resource's Lock for BlockUntilNotBusy; the host has no such wait. --no-device-hold: nothing counted.
+void device_hold(Resource *r)
+{
+    if (!r || !g_cfg.device_hold) return;
+    // 3925 binds through one function (0x1B4960) that holds a surface's parent first while the surface is not held
+    if (g_xdk.hold_parent && resource_type(r) == RTYPE_SURFACE && !(r->Common & COMMON_INTREFCOUNT_MASK))
+        device_hold(((Surface *)r)->Parent);
+    r->Common += 0x80000;
+}
+
+void device_let_go(Resource *r)
+{
+    if (!r || !g_cfg.device_hold) return;
+    if (!(r->Common & COMMON_INTREFCOUNT_MASK)) {
+        KNOTE_ONCE("[d3d] the device lets go of %p (Common 0x%08x), which it does not hold: left as it is", r, r->Common);
+        return;
+    }
+    r->Common -= 0x80000;
+    if (!(r->Common & (COMMON_INTREFCOUNT_MASK | COMMON_REFCOUNT_MASK))) destroy(r);
+}
+
+// 0x340F20: a surface's parent is held with the surface's first hold
+void device_hold_target(Surface *s)
+{
+    if (!s || !g_cfg.device_hold) return;
+    if (!(s->Common & COMMON_INTREFCOUNT_MASK) && resource_type(s) == RTYPE_SURFACE && s->Parent) s->Parent->Common += 0x80000;
+    s->Common += 0x80000;
+}
+
+// 0x341080: with the last hold the parent is let go, and a surface no reference is left on destroyed
+void device_let_go_target(Surface *s)
+{
+    if (!s || !g_cfg.device_hold) return;
+    if (!(s->Common & COMMON_INTREFCOUNT_MASK)) {
+        KNOTE_ONCE("[d3d] the device lets go of target %p (Common 0x%08x), which it does not hold: left as it is", s, s->Common);
+        return;
+    }
+    if ((s->Common & COMMON_INTREFCOUNT_MASK) == 0x80000) {
+        if (resource_type(s) == RTYPE_SURFACE && s->Parent) device_let_go(s->Parent);
+        if (!(s->Common & COMMON_REFCOUNT_MASK)) {
+            destroy(s);
+            return;
+        }
+    }
+    s->Common -= 0x80000;
 }
 
 void __stdcall D3DResource_BlockUntilNotBusy(Resource *pThis) { DTRACE("%p", pThis); }

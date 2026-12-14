@@ -63,9 +63,11 @@ struct OldXdk {
     bool inline_deferred;    // the program writes deferred render and texture states into the tables itself
     int index_data;          // D3D__IndexData: dwords before the texture states
     uint32_t sb_flags, sb_size; // the state block flags (D3D_ClearStateBlockFlags): bytes after the render states, and size
+    uint32_t dev_textures;   // the device's texture slots (SetTexture 0x1B1CC0 / 0x1DDFB0), its palettes' 0x10 after (0x1B1E20 / 0x1DE130)
+    bool hold_parent;        // binding a surface holds its parent (0x1B4960; 4134 adds to the resource only: 0x1DE047)
 };
-const OldXdk k3925 = {3925, 116, 134, true, 144, true, false, -1, 0x3028, 516};
-const OldXdk k4134 = {4134, 117, 137, false, 146, false, true, -3, 0x2F28, 520}; // Europe and Japan alike
+const OldXdk k3925 = {3925, 116, 134, true, 144, true, false, -1, 0x3028, 516, 0xBA0, true};
+const OldXdk k4134 = {4134, 117, 137, false, 146, false, true, -3, 0x2F28, 520, 0xA78, false}; // Europe and Japan alike
 const OldXdk *g_x = &k3925;
 
 uint32_t g_rs[XRS_MAX], g_ts[4 * 32]; // 5849's order
@@ -237,6 +239,8 @@ Resource *g_indices;
 HRESULT __stdcall SetIndices(Resource *pIndexData, uint32_t BaseVertexIndex)
 {
     DTRACE("%p, %u", pIndexData, BaseVertexIndex);
+    device_hold(pIndexData); // as SetIndices 0x1B1EA0 / 0x1DE1C0 count them (d3d/resources.cpp)
+    device_let_go(g_indices);
     g_indices = pIndexData;
     g_old_texture_state[g_x->index_data] = pIndexData ? pIndexData->Data : 0;
     *(uint32_t *)(g_dev + DEV_BASEVERTEX) = BaseVertexIndex;
@@ -382,6 +386,8 @@ void oldxdk_install(uint32_t d3d8_build)
     g_layout.texture_state = (uint32_t)(uintptr_t)g_ts;
     // the program writes the simple states (and from 4134 the deferred ones) into its own tables: copied in before use
     g_xdk = {sync_in, sync_out, stored, stored_texture};
+    g_xdk.dev_textures = g_x->dev_textures;
+    g_xdk.hold_parent = g_x->hold_parent;
     hle_register_impls(kImpls, sizeof kImpls / sizeof kImpls[0]);
     logf("hooks: D3D8 %u (XDK %u's numbering): render and texture states are translated (the program's tables at %p and %p)",
          d3d8_build, g_x->build, g_old_render_state, g_old_texture_state);

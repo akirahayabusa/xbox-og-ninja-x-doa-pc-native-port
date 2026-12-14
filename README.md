@@ -345,6 +345,7 @@ cmake --build build --config RelWithDebInfo
 | `--set 键=值` | 从命令行给任何一项 `hayabusa.ini` 设置（后台测试模式不读 `hayabusa.ini`） |
 | `--compile-port-shaders` | 启动时把移植层所有着色器版本编进缓存，用来做种子 |
 | `--no-draw-warm` / `--no-tex-pool` / `--no-cpu-tex` / `--ring-discard` | 关掉对应的流畅度改动，对照用 |
+| `--no-device-hold` | 绑定的贴图、调色板、顶点流、索引、渲染目标不算作设备持有（改前的做法，贴图也写回原来的位置），对照用 |
 | `--cpu-tex-verify` | 水波纹贴图每次仍由游戏计算，并与缓存逐字节比对 |
 | `--ffp-vs` / `--ffp-vs-check N` | 用生成的顶点着色器代替 D3D9 固定管线（默认关）/ 两种画法逐像素比较 |
 

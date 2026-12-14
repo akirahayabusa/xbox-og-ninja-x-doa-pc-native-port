@@ -44,9 +44,14 @@ HRESULT __stdcall GetVisibilityTestResult(uint32_t Index, uint32_t *pResult, uin
 }
 
 // 0x1E4660. D3D__IndexData, which inline DrawIndexedPrimitive adds the start index to, is two dwords before the texture states.
+// The index buffer is held as the library holds it (+0x38C there; d3d/resources.cpp device_hold).
+Resource *g_indices;
 HRESULT __stdcall SetIndices(Resource *pIndexData, uint32_t BaseVertexIndex)
 {
     DTRACE("%p, %u", pIndexData, BaseVertexIndex);
+    device_hold(pIndexData);
+    device_let_go(g_indices);
+    g_indices = pIndexData;
     ((uint32_t *)(uintptr_t)g_layout.texture_state)[-2] = pIndexData ? pIndexData->Data : 0;
     *(uint32_t *)(g_dev + DEV_BASEVERTEX) = BaseVertexIndex;
     return D3D_OK;
@@ -63,6 +68,7 @@ const HleImpl kImpls[] = {X4928(GetViewport), X4928(GetScreenSpaceOffset), X4928
 void x4928_install()
 {
     hle_register_impls(kImpls, sizeof kImpls / sizeof kImpls[0]);
+    g_xdk.dev_textures = 0xB38; // SetTexture 0x1E43F0, SetPalette 0x1E45D0 at +0xB48
     logf("hooks: D3D8 4928: its device fields are not 5849's, the four functions reading them replaced");
 }
 

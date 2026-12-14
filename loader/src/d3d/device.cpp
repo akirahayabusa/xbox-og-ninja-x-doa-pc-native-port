@@ -2012,6 +2012,8 @@ HRESULT __stdcall Direct3D_CreateDevice(uint32_t Adapter, uint32_t DeviceType, u
     dev_field<Surface *>(DEV_FRONTBUFFER) = g_frontbuffer;
     g_st.render_target = g_backbuffer;
     g_st.depth_stencil = g_depthbuffer;
+    device_hold_target(g_backbuffer); // as SetRenderTarget holds them: let go by the game's first one
+    device_hold_target(g_depthbuffer);
     bind_render_target(g_backbuffer, g_depthbuffer);
     g_st.viewport = {0, 0, (uint32_t)g_width, (uint32_t)g_height, 0.0f, 1.0f};
     g_requested_viewport = g_st.viewport;
@@ -3055,6 +3057,12 @@ HRESULT __stdcall D3DDevice_SetRenderTarget(Surface *pRenderTarget, Surface *pNe
              pRenderTarget == g_backbuffer ? " (back buffer)" : "", pNewZStencil, pRenderTarget->Common, pRenderTarget->Format,
              pRenderTarget->Size);
     }
+    // held as the library holds them (0x33D0F0 in Tenchu US): the new target, then the old one let go; the old depth
+    // buffer let go, then the new one held. No target keeps the one there is.
+    device_hold_target(pRenderTarget ? pRenderTarget : g_st.render_target);
+    device_let_go_target(g_st.render_target);
+    device_let_go_target(g_st.depth_stencil);
+    device_hold_target(pNewZStencil);
     if (pRenderTarget) {
         g_st.render_target = pRenderTarget;
         dev_field<Surface *>(DEV_RENDERTARGET) = pRenderTarget;
@@ -3779,19 +3787,41 @@ void __stdcall D3DDevice_SetScissors(uint32_t Count, BOOL Exclusive, const D3DRE
 
 // ---- textures and streams ----
 
+// The device's slots as the library keeps them (the textures at +0xF88 in 5849 and 5659, their palettes 0x10 after; an
+// older XDK's: XdkHooks::dev_textures), each binding held (d3d/resources.cpp device_hold). Game code reads them: Ninja
+// Gaiden Black's and 2004's inline SetPalette(0, NULL) (0x21AA10, 0x3256D0; 2004 0x1F87B0, 0x3024A0) lets go of +0xF98,
+// where SetTexture put stage 0's texture before (--no-device-hold) and so took a hold the texture never had.
+static Resource **device_slot(uint32_t first, uint32_t stage)
+{
+    return (Resource **)(g_dev + (g_xdk.dev_textures ? g_xdk.dev_textures : DEV_TEXTURES) + first) + stage;
+}
+
 void __stdcall D3DDevice_SetTexture(uint32_t Stage, Resource *pTexture)
 {
     DTRACE("%u, %p", Stage, pTexture);
     if (Stage >= 4) return;
     pb_flush();
     g_st.textures[Stage] = pTexture;
-    ((Resource **)(g_dev + DEV_TEXTURES))[Stage] = pTexture;
+    if (!g_cfg.device_hold) {
+        ((Resource **)(g_dev + DEV_TEXTURES_BEFORE))[Stage] = pTexture;
+        return;
+    }
+    Resource **slot = device_slot(0, Stage), *old = *slot;
+    *slot = pTexture;
+    device_hold(pTexture); // before the let-go: the same texture again stays
+    device_let_go(old);
 }
 
 void __stdcall D3DDevice_SetPalette(uint32_t Stage, Palette *pPalette)
 {
     DTRACE("%u, %p", Stage, pPalette);
-    if (Stage < 4) g_st.palettes[Stage] = pPalette;
+    if (Stage >= 4) return;
+    g_st.palettes[Stage] = pPalette;
+    if (!g_cfg.device_hold) return;
+    Resource **slot = device_slot(0x10, Stage), *old = *slot;
+    *slot = pPalette;
+    device_hold(pPalette);
+    device_let_go(old);
 }
 
 void __stdcall D3DDevice_SetStreamSource(uint32_t StreamNumber, VertexBuffer *pStreamData, uint32_t Stride)
@@ -3799,7 +3829,10 @@ void __stdcall D3DDevice_SetStreamSource(uint32_t StreamNumber, VertexBuffer *pS
     DTRACE("%u, %p, %u", StreamNumber, pStreamData, Stride);
     if (StreamNumber >= 16) return;
     pb_flush();
+    VertexBuffer *old = g_st.streams[StreamNumber].vb;
     g_st.streams[StreamNumber] = {pStreamData, Stride};
+    device_hold(pStreamData);
+    device_let_go(old);
 }
 
 // ---- render / texture-stage states ----

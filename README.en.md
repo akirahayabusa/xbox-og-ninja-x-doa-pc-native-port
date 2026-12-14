@@ -397,6 +397,7 @@ Start options for tracking down performance and hitches:
 | `--set key=value` | any hayabusa.ini setting from the command line (background test runs read no hayabusa.ini) |
 | `--compile-port-shaders` | every variant of the port's own shaders compiled into the cache at start, for the seed |
 | `--no-draw-warm` / `--no-tex-pool` / `--no-cpu-tex` / `--ring-discard` | turn the matching smoothness change off, to compare |
+| `--no-device-hold` | bound textures, palettes, streams, index buffers and render targets not counted as held by the device (as before, textures put back where they were), to compare |
 | `--cpu-tex-verify` | the game still computes every ripple texture, compared byte for byte with the kept one |
 | `--ffp-vs` / `--ffp-vs-check N` | generated vertex shaders instead of D3D9's fixed-function pipeline (off) / both drawn and compared per pixel |
 
