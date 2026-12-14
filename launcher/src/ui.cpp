@@ -427,7 +427,7 @@ void Painter::nav()
              on ? DWRITE_FONT_WEIGHT_SEMI_BOLD : DWRITE_FONT_WEIGHT_NORMAL, nullptr, DWRITE_TEXT_ALIGNMENT_CENTER);
     }
     fill({28, 182, 64, 184}, kBlood);
-    // pages (where they start: the same for both series, under Dead or Alive's two rows of games)
+    // pages (where they start: the same for every series, under Dead or Alive's two rows of games)
     for (int i = 0; i < kPageCount; i++) {
         D2D1_RECT_F r = {12, 196.0f + i * 48, kNavW - 13, 196.0f + i * 48 + 44};
         g_hits.push_back({i, r, [i] { show_page((Page)i); }});

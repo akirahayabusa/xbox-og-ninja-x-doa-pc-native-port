@@ -72,7 +72,7 @@ void Painter::about_page()
     row(Str::AboutAuthorLabel, L"bilibili \u54C8\u96C5\u5E03\u6492", -1);
     row(Str::AboutSiteLabel, kLinks[0], 0);
     row(Str::AboutSourceLabel, kLinks[1], 1);
-    row(Str::AboutGithubLabel, kLinks[2], 2); // the two series' sources
+    row(Str::AboutGithubLabel, kLinks[2], 2); // every series' sources
     row(Str::AboutDoaSourceLabel, kLinks[3], 3);
     row(Str::AboutBilibiliLabel, kLinks[4], 4);
     row(Str::AboutEmailLabel, L"2682557218@qq.com", 5);

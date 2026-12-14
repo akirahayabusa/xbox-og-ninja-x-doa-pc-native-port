@@ -260,7 +260,7 @@ const wchar_t kSite[] = L"https://akirahayabusa.github.io/ngb-hurricane-patch/";
 // The author's links on the About page (the user, 2026-10-22): signed "bilibili 哈雅布撒", with the release and source
 // repositories (the source public since 2026-11-11, GPL) and contacts. Clicking one opens it (kHitWebsite + index).
 const wchar_t *const kLinks[6] = {kSite, L"https://github.com/akirahayabusa/xbox-og-ninja-x-doa-pc-launcher-release",
-                                  L"https://github.com/akirahayabusa/xbox-og-ninja-x-doa-pc-native-port", // all six games (renamed from ngb-pc-native-port, the user 2026-12-12)
+                                  L"https://github.com/akirahayabusa/xbox-og-ninja-x-doa-pc-native-port", // every game (renamed from ngb-pc-native-port, the user 2026-12-12)
                                   L"https://github.com/akirahayabusa/DOA123x-xbox-collection-pc-native-port",
                                   L"https://space.bilibili.com/20292587", L"mailto:2682557218@qq.com"};
 constexpr int kLinkCount = (int)(sizeof kLinks / sizeof kLinks[0]);
