@@ -116,11 +116,20 @@ bool write_file(const std::wstring &p, const void *data, size_t n)
     return ok;
 }
 
-uint32_t free_id()
+// A soundtrack id not in use, from want on: the song files' folder number is its low 16 bits (XOpenSoundtrackSong's
+// "%04x\\%08x.WMA" of the song id's high and whole words), so ids stay within them
+uint32_t free_id(uint32_t want)
 {
-    uint32_t id = 0;
-    for (const stdb::Soundtrack &t : g_tracks) id = std::max(id, t.id + 1);
-    return id;
+    for (uint32_t id = want & 0xFFFF;; id = (id + 1) & 0xFFFF)
+        if (std::none_of(g_tracks.begin(), g_tracks.end(), [&](const stdb::Soundtrack &t) { return t.id == id; })) return id;
+}
+// The same 16 bits for the same name each run: a soundtrack's and a song's ids stay when others are added or taken away
+// (a game may keep them in its saves: Xtreme's playlists)
+uint32_t stable16(const std::wstring &s)
+{
+    uint32_t h = 2166136261u;
+    for (wchar_t c : s) h = (h ^ c) * 16777619u;
+    return (h ^ h >> 16) & 0xFFFF;
 }
 
 // Under g_mu: g_tracks written as the next ST.DB, which the games' next look at it reads (XAPI opens it each time)
@@ -395,40 +404,41 @@ DWORD WINAPI worker(void *)
     scan(root, leaf(root), exists(root + L"\\ST.DB"), folders);
     int songs = 0, tracks = 0, left_out = 0;
     std::vector<std::wstring> used;
-    DWORD published = GetTickCount();
     for (const Folder &f : folders) {
-        // one soundtrack a folder (a second and more past the console's 504 songs), shown from its first song ready and
-        // growing as the others are (the games read ST.DB again each time they list the soundtracks)
-        int track = -1, part = 0;
+        std::vector<Ready> ready;
+        std::vector<std::wstring> names;
         for (const std::wstring &file : f.files) {
             Ready r;
-            if (!make_ready(file, r, used)) {
-                left_out++;
-                continue;
-            }
-            std::lock_guard<std::mutex> lk(g_mu);
-            if (track >= 0 && g_tracks[track].songs.size() >= (size_t)stdb::kMaxSongs) track = -1;
-            if (track < 0) {
-                if (g_tracks.size() >= stdb::kMaxSoundtracks) break;
-                stdb::Soundtrack t;
-                t.id = free_id();
-                t.name = stdb::fit_name(u16(f.name));
-                if (part++) t.name = stdb::fit_name(t.name.substr(0, 27)) + u" " + u16(std::to_wstring(part));
-                g_tracks.push_back(std::move(t));
-                track = (int)g_tracks.size() - 1, tracks++;
-            }
-            stdb::Soundtrack &t = g_tracks[track];
-            stdb::Song s;
-            s.id = t.id << 16 | (uint32_t)t.songs.size();
-            s.ms = r.ms;
-            s.name = stdb::fit_name(r.title);
-            g_songs[song_path(s.id)] = r.host;
-            t.songs.push_back(s);
-            songs++;
-            if (GetTickCount() - published >= 5000) publish(), published = GetTickCount();
+            if (make_ready(file, r, used)) ready.push_back(r), names.push_back(leaf(file));
+            else left_out++;
         }
-        std::lock_guard<std::mutex> lk(g_mu);
-        publish(), published = GetTickCount();
+        // one soundtrack a folder (a second and more past the console's 504 songs), whole: XGetSoundtrackSongInfo keeps
+        // the soundtrack and the song group it read last (0x2820C0, 0x281F00) and does not read them again, so one the
+        // game has seen must not change (docs/42)
+        const std::wstring rel = lower(f.path.substr(std::min(f.path.size(), root.size())));
+        for (size_t first = 0, part = 1; first < ready.size(); first += stdb::kMaxSongs, part++) {
+            std::lock_guard<std::mutex> lk(g_mu);
+            if (g_tracks.size() >= stdb::kMaxSoundtracks) break;
+            stdb::Soundtrack t;
+            t.id = free_id(stable16(rel + L"|" + std::to_wstring(part)));
+            t.name = stdb::fit_name(u16(f.name));
+            if (part > 1) t.name = stdb::fit_name(t.name.substr(0, 27)) + u" " + u16(std::to_wstring(part));
+            std::vector<uint32_t> ids;
+            for (size_t i = first; i < ready.size() && i < first + stdb::kMaxSongs; i++) {
+                uint32_t low = stable16(lower(names[i]));
+                while (std::find(ids.begin(), ids.end(), low) != ids.end()) low = (low + 1) & 0xFFFF;
+                ids.push_back(low);
+                stdb::Song s;
+                s.id = t.id << 16 | low;
+                s.ms = ready[i].ms;
+                s.name = stdb::fit_name(ready[i].title);
+                g_songs[song_path(s.id)] = ready[i].host;
+                t.songs.push_back(s);
+            }
+            songs += (int)t.songs.size(), tracks++;
+            g_tracks.push_back(std::move(t));
+            publish();
+        }
     }
     logf("[soundtrack] the music folder: %d songs in %d soundtracks ready, %d files left out", songs, tracks, left_out);
     prune(used);
@@ -468,7 +478,12 @@ void start(const std::wstring &hdd)
     int copied_songs = 0;
     for (stdb::Soundtrack t : copied) {
         if (g_tracks.size() >= stdb::kMaxSoundtracks) break;
-        const uint32_t id = free_id();
+        // the same soundtrack as one of the saves' (the console's MUSIC folder copied to both): once
+        if (std::any_of(own.begin(), own.end(), [&](const stdb::Soundtrack &o) {
+                return o.id == t.id && o.name == t.name && o.songs.size() == t.songs.size();
+            }))
+            continue;
+        const uint32_t id = free_id(t.id); // its own when free
         std::vector<stdb::Song> songs;
         for (stdb::Song s : t.songs) {
             wchar_t rel[32];

@@ -6,7 +6,8 @@
 // and the folder's music files (MP3, AAC, FLAC, WAV, WMA...) as more soundtracks, one a folder. A WMA the console's decoder
 // plays is used as it is; the rest are converted to one by Windows' Media Foundation on a thread of its own, away from
 // the game's CPU and below its priority, into the port's cache\music folder (once: kept for the next runs; a file whose
-// music left the folder deleted). A folder's soundtrack shows from its first song ready and grows as the others are.
+// music left the folder deleted). A folder's soundtrack shows once all its songs are ready, whole (the games keep what they read of one: it must not
+// change after), its id and its songs' the same each run.
 #pragma once
 
 #include <string>
