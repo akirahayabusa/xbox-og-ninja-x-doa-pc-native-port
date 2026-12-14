@@ -300,7 +300,7 @@ bool make_ready(const std::wstring &file, Ready &r, std::vector<std::wstring> &u
     if (!direct && !g_can_convert) return false;
     if (!direct) {
         const DWORD t0 = GetTickCount();
-        const std::wstring part = wma + L".part";
+        const std::wstring part = base + L".part.wma"; // Media Foundation picks the container by the extension
         if (!convert(file, part) || !MoveFileExW(part.c_str(), wma.c_str(), MOVEFILE_REPLACE_EXISTING)) {
             DeleteFileW(part.c_str());
             logf("[soundtrack] %s: could not be converted", narrow(file).c_str());
@@ -458,7 +458,7 @@ void start(const std::wstring &hdd)
     CreateDirectoryW(g_cache.c_str(), nullptr);
     { // the databases and parts of a run before
         WIN32_FIND_DATAW fd;
-        for (const wchar_t *pat : {L"\\ST_*.DB", L"\\*.part"}) {
+        for (const wchar_t *pat : {L"\\ST_*.DB", L"\\*.part.wma"}) {
             HANDLE h = FindFirstFileW((g_cache + pat).c_str(), &fd);
             if (h == INVALID_HANDLE_VALUE) continue;
             do DeleteFileW((g_cache + L"\\" + fd.cFileName).c_str());
