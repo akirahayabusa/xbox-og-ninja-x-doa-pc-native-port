@@ -108,7 +108,7 @@ const GameInfo kGames[kGameCount] = {
         g.title = Str::TitleDoax; g.subtitle = Str::SubDoax; g.is_this = Str::GameIsDoax;
         g.help_from_image = Str::HelpFromImage; g.hero = IDR_HERO_DOAX; g.hero_h = 506; g.extra = Extra::None;
         g.aspects = kAspectsDoa; g.aspect_count = 2; g.aspect_note = Str::AspectNote; g.tdata_saves = true;
-        g.resign = kSignDoax; g.pad_ports = true;
+        g.resign = kSignDoax; g.pad_ports = true; g.soundtracks = true;
         g.english_for = 1u << 7 | 1u << 8 | 1u << 9; // Korean, Chinese, Portuguese
         return g;
     }(),

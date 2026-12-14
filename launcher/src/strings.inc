@@ -935,6 +935,50 @@ X(DigitalRow, L"数字输出",
   L"Digital output")
 X(DigitalBoth, L"两者",
   L"Both")
+// the Display page's console card: the player's music as the console's soundtracks (hayabusa.ini music_dir, every
+// game's; the row only for the games that use soundtracks, games.h GameInfo::soundtracks; loader audio/soundtrack.h)
+X(MusicRow, L"自选音乐",
+  L"Your music")
+X(MusicNone, L"未选择：只用存档里的主机音乐",
+  L"None: only the console music in the saves")
+X(MusicChoose, L"选择文件夹…",
+  L"Choose folder…")
+X(MusicClear, L"清除",
+  L"Clear")
+X(MusicMissing, L"找不到此文件夹：只用存档里的主机音乐",
+  L"Folder not found: the saves' console music only")
+X(MusicNoEncoder, L"Windows 缺 WMA 编码器：只能用 WMA 和主机音乐",
+  L"No WMA encoder in Windows: WMA and console music only")
+X(MusicClearConfirm, L"不再使用自选音乐，并删除已转换好的缓存（%s）？\n\n你的音乐文件不会被动。之后再选这个文件夹，需要重新转换。",
+  L"Stop using your music and delete the converted copies (%s)?\n\nYour music files are not touched. Choosing the folder again converts them again.")
+X(HelpMusic, L"让游戏里能选自定义音乐的地方（目前是死或生 沙滩排球的电台）播放电脑里的音乐。所有游戏共用这一项。\n\n"
+    L"选一个文件夹：里面的 MP3、M4A/AAC、FLAC、WAV、WMA 都能用；每个子文件夹在游戏里算一张专辑（主机叫「音轨」），"
+    L"歌名取音乐文件里的标题，没有就用文件名。也可以直接选从主机拷出来的 MUSIC 文件夹（里面有 ST.DB 和 0000 等子文件夹），"
+    L"原样使用，不用任何工具转换。存档里原有的主机音乐照样都在。\n\n"
+    L"代价：游戏只会播放主机的 WMA 格式，其他格式要先转换一次。转换用 Windows 自带的 Media Foundation，在后台、"
+    L"不占游戏用的 CPU 核心，不影响帧率；每首约 2–5 秒。转好的歌会陆续出现在游戏的列表里：第一次用一个大文件夹时，"
+    L"进电台可能只看到一部分，过一会儿再进就全了。以后直接用转好的，不再转换。\n\n"
+    L"占用空间：转好的放在程序目录的 cache\\music 里，每分钟音乐约 1.4 MB（100 首约 500 MB）。从文件夹里删掉的歌，"
+    L"下次开始游戏时自动删掉它的缓存；点「清除」停用这一项并删掉全部缓存，你的音乐文件不会被动。\n\n"
+    L"建议：放常听的几十首即可；普通 WMA 文件直接使用，不转换、不占额外空间。\n\n"
+    L"Windows N / KN 版没装「媒体功能包」、或部分 Wine / Proton 环境没有 WMA 编码器时，只能用 WMA 和从主机拷出的音乐，"
+    L"其他格式会跳过（这一行会写明）。不选（默认）时和原来完全一样。\n\n下次开始游戏时生效。",
+  L"Lets the places in a game where you pick your own music (for now Dead or Alive Xtreme's radio) play the music on "
+    L"this PC. Every game shares this setting.\n\nChoose a folder: MP3, M4A/AAC, FLAC, WAV and WMA files in it all work; "
+    L"each folder becomes an album in the game (a \"soundtrack\" on the console), the songs named by their files' titles, "
+    L"else by their file names. You can also choose a MUSIC folder copied from a console (with ST.DB and folders such as "
+    L"0000): it is used as it is, no tool needed. The console music already in the saves stays there too.\n\n"
+    L"Cost: the game plays only the console's WMA, so other formats are converted once first, by Windows' own Media "
+    L"Foundation, in the background and off the CPU core the game uses, so the frame rate is not touched: about 2-5 s a "
+    L"song. Songs show up in the game's list as they are ready: the first time with a big folder, the radio may list "
+    L"only some of them; look again a little later. After that the converted songs are used, with no converting.\n\n"
+    L"Space: the converted songs are kept in cache\\music in the program's folder, about 1.4 MB a minute of music (some "
+    L"500 MB for 100 songs). A song taken out of the folder has its copy deleted the next time the game starts; Clear "
+    L"turns this off and deletes all the copies. Your music files are never touched.\n\nSuggested: a few dozen songs you "
+    L"like; plain WMA files are used as they are, with no converting and no extra space.\n\nOn Windows N / KN without "
+    L"the Media Feature Pack, or a Wine / Proton set-up without a WMA encoder, only WMA files and music copied from a "
+    L"console can be used; other formats are skipped (this row says so). Not chosen (the default): exactly as before."
+    L"\n\nTakes effect the next time the game starts.")
 X(AudioDigitalNote, L"数字输出开启时以 5.1 输出，此项不起作用",
   L"Digital output on: 5.1 out, this has no effect")
 X(ShadowSoft, L"影子柔化",

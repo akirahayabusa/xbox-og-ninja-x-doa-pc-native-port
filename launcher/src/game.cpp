@@ -422,6 +422,60 @@ void clear_shader_cache()
                 MB_OK | (ok ? MB_ICONINFORMATION : MB_ICONWARNING));
 }
 
+// Whether Windows' Media Foundation can encode WMA (WMAudioV8), as the game program's music conversion needs (loader
+// audio/soundtrack.cpp wma_type): absent on Windows N / KN without the Media Feature Pack and in some Wine set-ups.
+// Asked once, loaded only here (the launcher does not need Media Foundation otherwise).
+bool wma_encoder_present()
+{
+    static int known = -1;
+    if (known >= 0) return known != 0;
+    known = 0;
+    HMODULE plat = LoadLibraryW(L"mfplat.dll"), mf = LoadLibraryW(L"mf.dll");
+    if (!plat || !mf) return false;
+    typedef HRESULT(WINAPI * Startup)(ULONG, DWORD);
+    typedef HRESULT(WINAPI * Types)(REFGUID, DWORD, IUnknown *, IUnknown **);
+    Startup startup = (Startup)GetProcAddress(plat, "MFStartup");
+    Types types = (Types)GetProcAddress(mf, "MFTranscodeGetAudioOutputAvailableTypes");
+    // MFAudioFormat_WMAudioV8 (mfapi.h: the WAVE_FORMAT_WMAUDIO2 subtype)
+    static const GUID kWma2 = {0x00000161, 0x0000, 0x0010, {0x80, 0x00, 0x00, 0xAA, 0x00, 0x38, 0x9B, 0x71}};
+    if (!startup || !types || FAILED(startup(0x00020070 /* MF_VERSION */, 1 /* MFSTARTUP_LITE */))) return false;
+    IUnknown *list = nullptr;
+    // MFT_ENUM_FLAG_ALL; the list is an IMFCollection: any at all is enough
+    if (SUCCEEDED(types(kWma2, 0x3F, nullptr, &list)) && list) {
+        known = 1;
+        list->Release();
+    }
+    return known != 0;
+}
+
+// The music row's Clear: music_dir off (a change to save, as the page's others) and the converted songs deleted now
+void clear_music()
+{
+    const std::wstring dir = g.dir + L"\\cache\\music";
+    unsigned long long bytes = 0;
+    WIN32_FIND_DATAW fd;
+    HANDLE h = FindFirstFileW((dir + L"\\*").c_str(), &fd);
+    if (h != INVALID_HANDLE_VALUE) {
+        do bytes += (unsigned long long)fd.nFileSizeHigh << 32 | fd.nFileSizeLow;
+        while (FindNextFileW(h, &fd));
+        FindClose(h);
+    }
+    wchar_t size[32], ask[512];
+    swprintf(size, 32, L"%.0f MB", bytes / 1048576.0);
+    swprintf(ask, 512, S(Str::MusicClearConfirm), size);
+    if (MessageBoxW(g.hwnd, ask, S(Str::MusicRow), MB_YESNO | MB_ICONQUESTION) != IDYES) return;
+    game_ini_set("music_dir", "");
+    if (GetFileAttributesW(dir.c_str()) == INVALID_FILE_ATTRIBUTES) return;
+    std::wstring from = dir;
+    from.push_back(L'\0');
+    SHFILEOPSTRUCTW op = {};
+    op.hwnd = g.hwnd;
+    op.wFunc = FO_DELETE;
+    op.pFrom = from.c_str();
+    op.fFlags = FOF_NOCONFIRMATION | FOF_SILENT | FOF_NOERRORUI;
+    SHFileOperationW(&op);
+}
+
 // The game folder ("Change"): where an install goes and where the game starts from
 void set_game_folder(const std::wstring &dir)
 {

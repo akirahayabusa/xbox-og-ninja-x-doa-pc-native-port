@@ -34,7 +34,8 @@ void Painter::display_page()
     text(S(Str::GainNote), {cx, y + 34, right, y + 56}, 12, kAsh, 0.75f);
 
     // the console's settings the game reads at start (loader kernel/k_misc.cpp ExQueryNonVolatileSetting)
-    D2D1_RECT_F c2 = {c.left, c.bottom + 14, c.right, c.bottom + 14 + 172};
+    const bool music = game().soundtracks;
+    D2D1_RECT_F c2 = {c.left, c.bottom + 14, c.right, c.bottom + 14 + 172 + (music ? 40 : 0)};
     float y2 = card(c2, S(Str::ConsoleCard), help_id(Str::ConsoleCard), true);
     setting_label(Str::SysLang, lx, y2, cx);
     sys_lang_list(cx, y2 - 2);
@@ -55,6 +56,38 @@ void Painter::display_page()
                   game_ini_set("audio_ac3", k == 1 || k == 3 ? "1" : "0");
                   game_ini_set("audio_dts", k >= 2 ? "1" : "0");
               });
+    if (music) {
+        y2 += 40;
+        music_row(lx, cx, y2, c2.right - 20);
+    }
+}
+
+// The player's music as the console's soundtracks (hayabusa.ini music_dir, every game's; loader audio/soundtrack.h): the
+// folder, or what is used without one; Choose folder and Clear. Whatever keeps it from working said in the row (a
+// folder not there, no WMA encoder: only WMA and a console's music then), in the colour of a warning.
+void Painter::music_row(float lx, float cx, float y, float right)
+{
+    setting_label(Str::MusicRow, lx, y, cx);
+    const std::string v = game_ini("music_dir");
+    const std::wstring dir = from_utf8(v);
+    const float bw = 120;
+    const float bx = right - (v.empty() ? bw : 2 * bw + 10);
+    std::wstring st = v.empty() ? S(Str::MusicNone) : dir;
+    uint32_t color = v.empty() ? kAsh : kBone;
+    float alpha = v.empty() ? 0.75f : 1.0f;
+    if (!v.empty()) {
+        const DWORD a = GetFileAttributesW(dir.c_str());
+        if (a == INVALID_FILE_ATTRIBUTES || !(a & FILE_ATTRIBUTE_DIRECTORY)) st = dir + L"\n" + S(Str::MusicMissing), color = kBlood;
+        else if (!wma_encoder_present()) st = dir + L"\n" + S(Str::MusicNoEncoder), color = kGold;
+    }
+    const bool two = st.find(L'\n') != std::wstring::npos; // the folder and what keeps it from working
+    text(st, {cx, two ? y - 2 : y, bx - 12, y + 36}, two ? 12.0f : 13.5f, color, alpha, DWRITE_FONT_WEIGHT_NORMAL, nullptr,
+         DWRITE_TEXT_ALIGNMENT_LEADING, 0.0f, !two);
+    button(kHitMusicPick, {bx, y, bx + bw, y + 30}, S(Str::MusicChoose), false, [] {
+        std::wstring f;
+        if (pick(true, &f)) game_ini_set("music_dir", to_utf8(f));
+    });
+    if (!v.empty()) button(kHitMusicClear, {bx + bw + 10, y, bx + 2 * bw + 10, y + 30}, S(Str::MusicClear), false, [] { clear_music(); });
 }
 
 // The console's language (hayabusa.ini language: the Xbox's XC_LANGUAGE numbers 1-9), each in its own words

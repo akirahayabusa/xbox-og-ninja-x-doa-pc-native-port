@@ -71,6 +71,8 @@ struct GameInfo {
     bool upnp;                 // players connect to each other (matches): the UPnP switch (leaderboards alone need none)
     bool xrevive;              // xRevive's saves can be imported (where xRevive keeps the others' is not known)
     bool same_number;          // its saves are checked for two with one number (2004 names them SAVE GAME NOnn)
+    bool soundtracks;          // plays the player's soundtracks (XAPI XFindFirstSoundtrack called: Xtreme only of the
+                               // seven, work/doax_st/soundtrack_users.txt; docs/42): the Display page's music row
     unsigned english_for;      // the console languages (bit n: hayabusa.ini language n) it is known to show in English
                                // (tested by the Dead or Alive session, 2026-12-12); untested ones are not claimed
 };

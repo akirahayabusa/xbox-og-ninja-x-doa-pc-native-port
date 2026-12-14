@@ -172,7 +172,7 @@ enum {
     kHitSave, kHitDiscard, kHitAskAlt,
     kHitHelpSet = 400, // + the setting's index in kSettingHelp: its "?"
     kHitMode = 200, kHitAspect = 210, kHitAa = 230, kHitSeam = 240, kHitFx = 250, kHitGpu = 260, kHitListClose = 269,
-    kHitGain = 270, kHitGamma, kHitWin = 280, kHitVsync = 290, kHitHud = 294, kHitFsRes = 296, kHitBudget = 298, kHitResList = 300, kHitShadow = 320, kHitAniso = 340, kHitSysLang = 350, kHitAudioMode = 360, kHitDigital = 364, kHitShadowSoft = 370, kHitCpuMode = 380, kHitPresent = 384, kHitExcl60 = 386, kHitMoveFlash = 388, kHitFixedClock = 390,
+    kHitGain = 270, kHitGamma, kHitWin = 280, kHitVsync = 290, kHitHud = 294, kHitFsRes = 296, kHitBudget = 298, kHitResList = 300, kHitShadow = 320, kHitAniso = 340, kHitSysLang = 350, kHitAudioMode = 360, kHitDigital = 364, kHitMusicPick = 368, kHitMusicClear = 369, kHitShadowSoft = 370, kHitCpuMode = 380, kHitPresent = 384, kHitExcl60 = 386, kHitMoveFlash = 388, kHitFixedClock = 390,
     kHitCtlTab = 600, kHitKey = 620, kHitPadPorts = 680, kHitPadSwap = 684, kHitPadMap = 700, // + input * 2 + slot; + button * 16 (+ 1 + row: its list)
     kHitWebsite = 484, kHitClearCache = 495, kHitOpenSaves = 500, kHitBackupNow, kHitOpenBackups, kHitPickXrevive, kHitImport, kHitExport, kHitRestore = 510,
     kHitOnline = 520, kHitPickEeprom = 530, kHitPickHdd, kHitImportXemu, kHitNewConsole, kHitRegister, kHitDashboard, kHitRebuildConsole, kHitDnsMode = 540, kHitNetCheck = 545, kHitInsignia, kHitDnsAddr, kHitDnsFind, kHitHelpRegister, kHitVoice = 560, kHitUpnp = 562,
@@ -249,7 +249,8 @@ const struct {
     {Str::DnsCard, Str::HelpDns},
     {Str::AllGamesTag, Str::HelpAllGames},
     {Str::AllGames, Str::HelpLibrary},
-    {Str::MigrateCard, Str::HelpMigrate}
+    {Str::MigrateCard, Str::HelpMigrate},
+    {Str::MusicRow, Str::HelpMusic} // last: the help panels' numbers before it stay (tools/launcher_clicks.ps1)
 };
 constexpr int kSettingHelpCount = (int)(sizeof kSettingHelp / sizeof kSettingHelp[0]);
 // Texture filtering levels (1 = off, the game's own linear filtering)
@@ -420,6 +421,8 @@ void start_install();
 void install_finished();
 void delete_image();
 void clear_shader_cache();
+bool wma_encoder_present();          // Windows' Media Foundation can make WMA (the music row; loader audio/soundtrack.cpp)
+void clear_music();                  // the music row's Clear: music_dir off and cache\music deleted, asked first
 void set_game_folder(const std::wstring &dir);
 void switch_module(int m, bool remember = true);
 void switch_series(int s);
