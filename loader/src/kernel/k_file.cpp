@@ -347,6 +347,20 @@ NTSTATUS open_common(const char *what, HANDLE *FileHandle, ACCESS_MASK access, X
     // The Xbox kernel lets any handle query attributes (XAPI queries FileNetworkOpenInformation on
     // write-only handles); Windows needs FILE_READ_ATTRIBUTES for that.
     a |= FILE_READ_ATTRIBUTES;
+    // The console's NtCreateFile (5838: 0x80016AD8) calls IoCreateFile (0x80015E24) without IO_CHECK_CREATE_PARAMETERS
+    // (0x200), so the attributes are never checked (the test at 0x80015E3D is skipped); Windows refuses any bit outside
+    // FILE_ATTRIBUTE_VALID_FLAGS (0x7FB7) with INVALID_PARAMETER. XAPI opens the soundtrack database (DOAX ST.DB) with
+    // 0xC: 0x8 is not a file attribute and goes; --no-file-attr-mask passes them as they are.
+    const uint32_t valid_attrs = 0x7FB7;
+    if (g_cfg.file_attr_mask && (attrs & ~valid_attrs)) {
+        static bool told = false;
+        if (!told) {
+            told = true;
+            logf("[k] %s('%s'): attributes 0x%x, Windows gets 0x%x (the console's kernel does not check them)", what,
+                 req.c_str(), attrs, attrs & valid_attrs);
+        }
+        attrs &= valid_attrs;
+    }
     host::UNICODE_STRING us{(USHORT)(r.host_nt.size() * 2), (USHORT)(r.host_nt.size() * 2), r.host_nt.data()};
     host::OBJECT_ATTRIBUTES hoa;
     host::init_oa(hoa, &us);

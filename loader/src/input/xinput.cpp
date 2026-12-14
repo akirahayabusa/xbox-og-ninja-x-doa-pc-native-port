@@ -296,6 +296,7 @@ void read_press_file(uint32_t now_ms)
                     bool v = c != std::string::npos && line[c + 1] == '1';
                     if (k == "aa") g_cfg.aa = v;
                     else if (k == "seamfill") g_cfg.seam_fill = v;
+                    else if (k == "fileattrmask") g_cfg.file_attr_mask = v; // kernel/k_file.cpp NtCreateFile
                     else if (k == "perfhud") g_cfg.perfhud = v; // the performance overlay (hayabusa.ini perfhud)
                     else if (k == "moveflash") g_cfg.move_flash = v; // a move's full-screen flash (hayabusa.ini move_flash)
                     else if (k == "aniso") { // anisotropic filtering N (hayabusa.ini aniso), sent again with every sampler state

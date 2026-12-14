@@ -180,6 +180,8 @@ struct Config {
                                       // (kernel/k_thread.cpp PsCreateSystemThreadEx)
     bool creator_first = true; // --no-creator-first (comparison): a new game thread is let go at once, not kept suspended
                                // until its creator waits (kernel/k_thread.cpp hold_for_creator)
+    bool file_attr_mask = true; // --no-file-attr-mask (comparison): a file's attributes go to Windows as the game gave them
+                                // (kernel/k_file.cpp NtCreateFile; Windows refuses bits the console's kernel ignores)
     bool thread_yield_test = false; // --thread-yield-after-create (tests): the creator gives up the rest of its time right
                                     // after it lets a new thread go, as when Windows ends its time there (k_thread.cpp)
     bool copy_check = false;   // --copy-check (diagnosis): scaled host texture copies made both ways and compared

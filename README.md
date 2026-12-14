@@ -346,6 +346,7 @@ cmake --build build --config RelWithDebInfo
 | `--compile-port-shaders` | 启动时把移植层所有着色器版本编进缓存，用来做种子 |
 | `--no-draw-warm` / `--no-tex-pool` / `--no-cpu-tex` / `--ring-discard` | 关掉对应的流畅度改动，对照用 |
 | `--no-creator-first` | 新建的游戏线程立刻开始跑，不等创建者第一次等待（1.1.0 的做法；默认按原机：创建者先跑到等待为止），对照用 |
+| `--no-file-attr-mask`（运行中 `cfg:fileattrmask:0/1`） | 打开文件时把游戏给的属性原样交给 Windows（默认去掉 Windows 不认、原机内核不检查的位：DOAX 打开主机音轨库 ST.DB 用 0xC，原样会被拒），对照用 |
 | `--thread-resume-first` | 新建的游戏线程在写日志之前就恢复（1.1.0 之前的做法），优先于上一项和默认做法，对照用 |
 | `--thread-yield-after-create` | 测试用：创建者放行新线程后立刻让出时间片，把天诛3 开机那个崩溃的窗口放大到必现 |
 | `--no-device-hold` | 绑定的贴图、调色板、顶点流、索引、渲染目标不算作设备持有（改前的做法，贴图也写回原来的位置），对照用 |
