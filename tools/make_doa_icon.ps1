@@ -1,7 +1,16 @@
 # Draws launcher_doa/art/icon.ico, the icon of Dead or Alive.exe and its launcher: "DOA" in bone on a dark plate with the
-# launcher's blood red bar and gold edge. Drawn here, no game art.
+# launcher's blood red bar and gold edge. Drawn here, no game art. The same plate with other lettering for another series
+# (-Text, \uXXXX escapes for CJK; -SmallText for the sizes up to -SmallUpTo, where the full text cannot be read):
 #   powershell -ExecutionPolicy Bypass -File tools/make_doa_icon.ps1 [-Out launcher_doa/art/icon.ico] [-Preview x.png]
-param([string]$Out = "launcher_doa/art/icon.ico", [string]$Preview = "")
+#   Tenchu 3 (launcher_tenchu/art/icon.ico): -Out launcher_tenchu/art/icon.ico -Text "\u5929\u8bdb" -SmallText "\u5929"
+#     -Font "Microsoft YaHei" -Style Bold -Stretch 1 -Height 150 -Bar indigo
+# -PreviewDir <folder>: each size also as icon-<size>.png there. Paths are relative to the current folder.
+param([string]$Out = "launcher_doa/art/icon.ico", [string]$Preview = "", [string]$Text = "DOA", [string]$SmallText = "",
+      [int]$SmallUpTo = 24, [string]$Font = "Arial Black", [string]$Style = "Italic", [double]$Stretch = 1.25,
+      [double]$Height = 0, [ValidateSet("red", "indigo")][string]$Bar = "red", [string]$PreviewDir = "")
+$Text = [regex]::Unescape($Text); $SmallText = [regex]::Unescape($SmallText)
+# the bar: the launcher's blood red, or the indigo of a night sky (Tenchu)
+$barColours = @{ red = @((224, 72, 79), (140, 28, 38)); indigo = @((70, 86, 140), (24, 30, 58)) }[$Bar]
 Add-Type -AssemblyName System.Drawing
 
 function New-Picture([int]$n) {
@@ -28,20 +37,23 @@ function New-Picture([int]$n) {
     $bar = [System.Drawing.PointF[]]@(
         (New-Object System.Drawing.PointF((150 * $s), 0)), (New-Object System.Drawing.PointF((232 * $s), 0)),
         (New-Object System.Drawing.PointF((106 * $s), $n)), (New-Object System.Drawing.PointF((24 * $s), $n)))
-    $red = New-Object System.Drawing.Drawing2D.LinearGradientBrush($rect, [System.Drawing.Color]::FromArgb(255, 224, 72, 79), [System.Drawing.Color]::FromArgb(255, 140, 28, 38), 90.0)
+    $top = $barColours[0]; $bottom = $barColours[1]
+    $red = New-Object System.Drawing.Drawing2D.LinearGradientBrush($rect, [System.Drawing.Color]::FromArgb(255, $top[0], $top[1], $top[2]), [System.Drawing.Color]::FromArgb(255, $bottom[0], $bottom[1], $bottom[2]), 90.0)
     $g.FillPolygon($red, $bar)
     $g.ResetClip()
     $pen = New-Object System.Drawing.Pen([System.Drawing.Color]::FromArgb(230, 207, 166, 80), [Math]::Max(1.0, 7 * $s))
     $g.DrawPath($pen, $p)
     # the letters: one path, scaled to the plate's width
     $t = New-Object System.Drawing.Drawing2D.GraphicsPath
-    $fam = New-Object System.Drawing.FontFamily("Arial Black")
-    $t.AddString("DOA", $fam, [int][System.Drawing.FontStyle]::Italic, 100, (New-Object System.Drawing.PointF(0, 0)), [System.Drawing.StringFormat]::GenericTypographic)
+    $fam = New-Object System.Drawing.FontFamily($Font)
+    $str = if ($SmallText -and $n -le $SmallUpTo) { $SmallText } else { $Text }
+    $t.AddString($str, $fam, [int][System.Drawing.FontStyle]$Style, 100, (New-Object System.Drawing.PointF(0, 0)), [System.Drawing.StringFormat]::GenericTypographic)
     $tb = $t.GetBounds()
     $m = New-Object System.Drawing.Drawing2D.Matrix
     $m.Translate($n / 2, $n / 2)
     $k = 206 * $s / $tb.Width
-    $m.Scale($k, $k * 1.25)
+    if ($Height -gt 0) { $k = [Math]::Min($k, $Height * $s / ($tb.Height * $Stretch)) }
+    $m.Scale($k, $k * $Stretch)
     $m.Translate(-($tb.X + $tb.Width / 2), -($tb.Y + $tb.Height / 2))
     $t.Transform($m)
     $edge = New-Object System.Drawing.Pen([System.Drawing.Color]::FromArgb(255, 11, 10, 13), [Math]::Max(1.5, 12 * $s))
@@ -60,6 +72,7 @@ foreach ($n in $sizes) {
     $b.Save($ms, [System.Drawing.Imaging.ImageFormat]::Png)
     $pngs += , $ms.ToArray()
     if ($Preview -and $n -eq 256) { $b.Save([System.IO.Path]::GetFullPath((Join-Path (Get-Location) $Preview))) }
+    if ($PreviewDir) { $b.Save([System.IO.Path]::GetFullPath((Join-Path (Get-Location) (Join-Path $PreviewDir "icon-$n.png")))) }
     $b.Dispose()
 }
 $o = New-Object System.IO.MemoryStream
