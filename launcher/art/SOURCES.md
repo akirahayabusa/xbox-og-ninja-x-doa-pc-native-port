@@ -45,11 +45,12 @@ the same plate. SHA-256 `12dba5ba13c0b73e8429`. Carried through LAUNCHER_ICON (l
 ## `launcher_tenchu/art/icon.ico`: Tenchu 3's program icon
 
 Drawn by `tools/make_doa_icon.ps1`, no game art: Dead or Alive's plate (dark rounded square, gold edge) with an indigo bar
-instead of its red one, and 天诛 in bone white (Microsoft YaHei Bold) with a dark outline; at 16 and 24 pixels 天 alone,
-since 诛 cannot be read there. The author chose this one over the same plate with the red bar on 2026-12-14 (the red one
-is hard to tell from Dead or Alive's in the taskbar). Command: `-Out launcher_tenchu/art/icon.ico -Text "\u5929\u8bdb"
--SmallText "\u5929" -Font "Microsoft YaHei" -Style Bold -Stretch 1 -Height 150 -Bar indigo`. SHA-256
-`ecad5b258de89479c4be`. Carried through TENCHU_ICON (loader/CMakeLists.txt).
+instead of its red one, and 天诛 in bone white (Microsoft YaHei Bold) with a dark outline. The author chose this one over
+the same plate with the red bar on 2026-12-14 (the red one is hard to tell from Dead or Alive's in the taskbar), and the
+same day asked for both characters at every size ("不管图标多小，天诛两字都显示全"; at first 16 and 24 pixels had 天 alone):
+there the text is wider and taller on the plate (240 / 210 of 256) and its outline 0.6 pixels, so the strokes stay
+apart. Command: `-Out launcher_tenchu/art/icon.ico -Text "\u5929\u8bdb" -Font "Microsoft YaHei" -Style Bold -Stretch 1
+-Height 150 -Bar indigo -SmallWidth 240 -SmallHeight 210 -SmallEdge 0.6`. SHA-256 `d7ef994d11c70cdd95d2`. Carried through TENCHU_ICON (loader/CMakeLists.txt).
 
 ## `pay_wechat.jpg`, `pay_alipay.jpg`: the author's payment codes
 

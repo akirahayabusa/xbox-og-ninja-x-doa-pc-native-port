@@ -200,7 +200,7 @@ target_link_options(hayabusa PRIVATE /SAFESEH:NO /MAP) # hayabusa.map: port addr
 # Dead or Alive's plate: launcher/art/icon.ico, drawn by tools/make_icons.py.
 # DOA_ICON, Dead or Alive's: "DOA" on a plate, drawn by tools/make_doa_icon.ps1 (no game art), as in the DOA port
 # (the user, 2026-12-11: its own icon).
-# TENCHU_ICON, Tenchu 3's: 天诛 (天 alone up to 24 px) on Dead or Alive's plate with an indigo bar, drawn by
+# TENCHU_ICON, Tenchu 3's: 天诛 (larger, thinner-edged at 16 and 24 px) on Dead or Alive's plate with an indigo bar, drawn by
 # tools/make_doa_icon.ps1 (no game art; the user chose the indigo one, 2026-12-14).
 # LAUNCHER_ICON, the launcher's: the character Hayabusa over a steel and a red bar crossed, drawn by tools/make_icons.py
 # (no game art; the user, 2026-12-12).
