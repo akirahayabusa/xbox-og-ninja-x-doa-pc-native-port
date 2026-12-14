@@ -2,18 +2,19 @@
 
 # XBOX OG NINJA×DOA PC Launcher（隼龙 · 初代 Xbox 合集）
 
-初代 Xbox 上《忍者龙剑传》和《死或生》两个系列共六作的非官方 Windows 原生移植，一个启动器、一个包：
+初代 Xbox 上《忍者龙剑传》《死或生》《天诛》三个系列共七作的非官方 Windows 原生移植，一个启动器、一个包：
 
 | 系列 | 作品与版本 | 这一系列的说明 |
 |---|---|---|
 | 忍者龙剑传 | 黑之章：美版、日韩版、欧版原版，基本版 va-zh-x2、飓风版 vb-zh-x2.1 / vb-jp-x2.1；忍者龙剑传（2004）：美版、欧版光盘（含各自的联网更新）、日版店头体验版和飓风包 | [README-Ninja-Gaiden.md](README-Ninja-Gaiden.md) |
 | 死或生 | 死或生 1 终极版、死或生 2 终极版、死或生 3（美版、欧版、日版、亚洲版）、死或生 沙滩排球 | [README-DOA.md](README-DOA.md) |
+| 天诛 | 天诛 参：日版、美版、欧版（英文、法文） | 本文下方「天诛 参」 |
 
-这份说明写两个系列共同的部分：启动器与安装、每作分开和六作共用的设置、显示、手柄、联网准备、在 Windows 和 Linux 上运行、
-构建。各作支持哪些版本、截图、更新记录、已知问题和只属于这一系列的内容，见上表里的两份说明。
+这份说明写三个系列共同的部分：启动器与安装、每作分开和七作共用的设置、显示、手柄、联网准备、在 Windows 和 Linux 上运行、
+构建。各作支持哪些版本、截图、更新记录、已知问题和只属于这一系列的内容，见上表里各系列的说明。
 
 每作一个游戏程序，读取你自己的 `default.xbe`，把原版 x86 游戏代码直接放在 PC 上运行；Xbox 内核、Direct3D 8、DirectSound
-等系统部分由六作共用的加载器 `hayabusa.dll` 在 PC 上重新实现（HLE）。游戏代码不经模拟器逐条解释，也不在磁盘上修改。
+等系统部分由七作共用的加载器 `hayabusa.dll` 在 PC 上重新实现（HLE）。游戏代码不经模拟器逐条解释，也不在磁盘上修改。
 
 本项目从 [black-pc](https://github.com/Spark198rus/black-pc) 分支而来。black-pc 是 BLACK 的原生移植：BLACK 中文名
 《黑煞》，是 Criterion / EA 2006 年的第一人称射击游戏，**不是《忍者龙剑传 黑之章》**。
@@ -50,29 +51,30 @@
 
    ```
    XBOX-OG-NINJA-x-DOA\
-     XBOX OG NINJA x DOA PC Launcher.exe         启动器：六作都从这里进
+     XBOX OG NINJA x DOA PC Launcher.exe         启动器：七作都从这里进
      Ninja Gaiden Black.exe                      忍者龙剑传 黑之章
      Ninja Gaiden.exe                            忍者龙剑传（2004）
      Dead or Alive 1 Ultimate.exe                死或生 1 终极版
      Dead or Alive 2 Ultimate.exe                死或生 2 终极版
      Dead or Alive 3.exe                         死或生 3
      Dead or Alive Xtreme Beach Volleyball.exe   死或生 沙滩排球
-     hayabusa.dll                                六个游戏程序共用的运行库
-     seed\                                       预先做好的着色器等，每作一份：第一次进场景少卡一下
-     game\  game_ng04\  game_dou\  game_doa3\  game_doax\
+     Tenchu Return from Darkness.exe             天诛 参
+     hayabusa.dll                                七个游戏程序共用的运行库
+     seed\                                       预先做好的着色器等，每作一份（天诛 参还没有）：第一次进场景少卡一下
+     game\  game_ng04\  game_dou\  game_doa3\  game_doax\  game_tenchu3\
                                                  各作的安装位置（启动器装进来；终极版 1、2 同一张盘，共用 game_dou）
      savedata\                                   Xbox 硬盘：存档与游戏设定（第一次运行时自动建立）
-     hayabusa.ini                                设置：每作一节，六作共用的在最前面
+     hayabusa.ini                                设置：每作一节，七作共用的在最前面
    ```
 
-2. 打开启动器，左上角先选系列（忍者龙剑传 / 死或生），再选作品。在「安装」页选这一作的游戏镜像（`.iso`），装到「游戏安装
+2. 打开启动器，左上角先选系列（忍者龙剑传 / 死或生 / 天诛），再选作品。在「安装」页选这一作的游戏镜像（`.iso`），装到「游戏安装
    路径」（默认是启动器旁对应的 `game…` 文件夹）。装完会逐个核对游戏程序，也可以选择把镜像移到回收站。已经解包过的游戏，
    在同一页选那个文件夹即可。
-   「安装」页下面的「六作一览」显示哪几作已经装好，点一行切过去；已装的作品可以按「快捷方式」在桌面建一个，效果和按「开始
+   「安装」页下面的「七作一览」显示哪几作已经装好，点一行切过去；已装的作品可以按「快捷方式」在桌面建一个，效果和按「开始
    游戏」一样。装好后也可以直接双击游戏程序开始，各自找启动器装好的那个游戏。
 3. 在「显示」「图形」「控制」「联网」页按需要调整（按「保存」才生效，每项旁的「?」有说明），回到「开始游戏」页开始。
 
-**每作的设置分开**：设置按作品保存，改一作不影响别的作品。带金色「全部游戏」标签的项是六作共用的：系统语言、声音与数字输出、
+**每作的设置分开**：设置按作品保存，改一作不影响别的作品。带金色「全部游戏」标签的项是七作共用的：系统语言、声音与数字输出、
 显卡、CPU 核心与固定游戏时钟，以及联网用的主机、账号、DNS、UPnP 和语音设备。点标签可以看到完整的共用清单。想让这一作和
 另一作一样，用页头的「复制自」把另一作这一页的设置复制过来：目标作品没有的项不复制，确认框里会列出来；复制后按「保存」才生效。
 
@@ -113,7 +115,7 @@ device ... on '显卡名'` 一行记着实际用的是哪张卡。
 驱动（如 DsHidMini）。按键按位置对应 Xbox 布局：最下面的键是 A、右边是 B、左边是 X、上面是 Y，所以 Switch 手柄上标着 B
 的键是 A；PS 手柄的触摸板按下等于 Back。几个手柄可以同时插着：忍者龙剑传里都控制同一个角色，死或生里每个手柄一位玩家（见 [README-DOA.md](README-DOA.md)）。只想用 XInput 时加 `--no-sdl-pads`。
 
-**着色器缓存**：程序第一次遇到某个着色器时要现场编译，会卡一下；编译结果存在程序旁的 `cache\shaders\`（六作共用），下次启动时一次读进
+**着色器缓存**：程序第一次遇到某个着色器时要现场编译，会卡一下；编译结果存在程序旁的 `cache\shaders\`（七作共用），下次启动时一次读进
 内存，之后就不再卡。启动器「图形」页最下面的「清理着色器缓存」可以主动清空（确认后执行）；删掉这个文件夹没有坏处，只是会重新编译一遍。
 
 **联网（Insignia，可选）**
@@ -153,7 +155,7 @@ device ... on '显卡名'` 一行记着实际用的是哪张卡。
 
 **进游戏**：在这一作的「联网」页把「联网」选「开」，按「保存」。游戏里从哪里进联网菜单、能玩什么，各作不同，见各系列的
 说明：忍者龙剑传是排行榜（[README-Ninja-Gaiden.md](README-Ninja-Gaiden.md)），死或生是 1、2 终极版的 DOA ONLINE
-（[README-DOA.md](README-DOA.md)）。联网主机、账号和 DNS 六作共用，在哪一作的「联网」页改都一样。
+（[README-DOA.md](README-DOA.md)），天诛 参是标题菜单「XBOX LIVE」（见下文「天诛 参」）。联网主机、账号和 DNS 七作共用，在哪一作的「联网」页改都一样。
 
 **账号文件的备份**：每次运行第一次改动 `online_accounts.bin` 之前，旧的一份先存为 `online_accounts.bak`；
 `online_accounts.bin` 丢失或损坏时自动从它读回。备份时复制整个 `savedata` 文件夹即可。主机文件坏到读不回来时，「本机主机」
@@ -216,6 +218,19 @@ xemu 主机设定里填的 DNS 不用，也不再显示：移植版会把游戏�
 一句话：游戏原封不动，移植版给它造了一块网卡，配了一台注册过的主机身份，再把查服务器地址的电话簿换成 Insignia 的。
 
 细节与证据见 `project/docs/09_联网_Insignia.md`。
+
+## 天诛 参
+
+《天诛 参》（Tenchu: Return from Darkness，FromSoftware / Activision）还没有自己的说明，这里写它和另外两个系列不同的地方：
+
+- **版本**：日版、美版、欧版光盘。欧版按 Xbox 系统语言自己选英文（`UK.xbe`）或法文（`France.xbe`）。启动器认镜像里的
+  `default.xbe`，装到 `game_tenchu3\`，程序是 `Tenchu Return from Darkness.exe`。
+- **画面**：游戏只有 4:3，没有宽屏，启动器的画面比例只有 4:3；一个手柄口；没有语音。
+- **联网**：美版作者测过，在标题菜单「XBOX LIVE」登录 Insignia、看排行榜都正常。日版、欧版没测过。
+- **还没测过**：手柄的实际操作和存档写入没在完整游玩里核对过；没有和 xemu 的截图、录音对照；还没有预先做好的着色器
+  （`seed\`），第一次进每个场景会卡一下；还没有自己的图标和启动器主视觉图。遇到问题请附上 `logs\tenchu3.log`。
+
+细节与证据见 `project/docs/39_天诛3静态分析.md`、`project/docs/40_天诛3移植计划.md`。
 
 ## 在 Windows 和 Linux 上运行
 
@@ -288,19 +303,19 @@ cmake -S loader -B build -G "Visual Studio 15 2017" -A Win32
 cmake --build build --config RelWithDebInfo
 ```
 
-得到 `build\RelWithDebInfo\` 下的六个游戏程序、启动器与 `hayabusa.dll`。`loader/CMakePresets.json` 里另有上游的 Visual Studio
+得到 `build\RelWithDebInfo\` 下的七个游戏程序、启动器与 `hayabusa.dll`。`loader/CMakePresets.json` 里另有上游的 Visual Studio
 2022 / 2026 预设。
 
 **SDL3**：配置时 CMake 会下载 SDL3 3.4.18 的源码包（校验 SHA256）并与程序一起编译；已有解压好的源码时用
 `-DNGB_SDL3_DIR=<路径>`，不再下载。
 
-**图标**：忍者龙剑传的两个程序默认带 `launcher/art/icon.ico`（龙剑），死或生的四个带 `launcher_doa/art/icon.ico`，启动器带 `launcher/art/launcher.ico`（见"法律声明"；
+**图标**：忍者龙剑传的两个程序默认带 `launcher/art/icon.ico`（龙剑），死或生的四个带 `launcher_doa/art/icon.ico`，天诛 参暂时没有图标，启动器带 `launcher/art/launcher.ico`（见"法律声明"；
 前一个和启动器的由 `tools/make_icons.py` 画）。要换别的图标或不要图标，配置时用
 `-DPORT_ICON=<.ico 路径>` / `-DDOA_ICON=<.ico 路径>` / `-DLAUNCHER_ICON=<.ico 路径>`，或设为空。
 
 **发布包**：运行 `tools\make_release.ps1 -Bin <构建目录>\RelWithDebInfo -GameFolder <忍者龙剑传的游戏> -DoaGameFolder <死或生的游戏>`，得到
-`dist\xbox-og-ninja-x-doa-pc-launcher-<版本>-win32.zip`（启动器、六个游戏程序、`hayabusa.dll`、`seed\`、三组中英文 README、LICENSE）与符号包。
-打包前脚本会检查每份 seed、版本号、图标、Windows Defender 扫描，并跑两个系列的全部检查。
+`dist\xbox-og-ninja-x-doa-pc-launcher-<版本>-win32.zip`（启动器、七个游戏程序、`hayabusa.dll`、`seed\`、三组中英文 README、LICENSE）与符号包。
+打包前脚本会检查每份 seed、版本号、图标、Windows Defender 扫描，并跑忍者龙剑传、死或生两个系列的全部检查（天诛 参还没有自动检查）。
 
 ## 诊断工具
 
@@ -360,8 +375,8 @@ XbSymbolDatabase 的识别结果生成。每一条模拟规则都要有依据：
 
 ## 法律声明
 
-本项目与 Koei Tecmo、Team NINJA 及 Microsoft 无关，也未获其认可。Ninja Gaiden 和 Dead or Alive 是 Koei Tecmo 的商标，
-Xbox 是 Microsoft 的商标。仓库和发布包都不含游戏代码或数据，也不含 Microsoft Xbox 开发包的代码。请使用自己合法取得的游戏。
+本项目与 Koei Tecmo、Team NINJA、FromSoftware、Activision 及 Microsoft 无关，也未获其认可。Ninja Gaiden 和 Dead or Alive 是
+Koei Tecmo 的商标，Tenchu（天诛）是 FromSoftware 的商标，Xbox 是 Microsoft 的商标。仓库和发布包都不含游戏代码或数据，也不含 Microsoft Xbox 开发包的代码。请使用自己合法取得的游戏。
 
 例外是 `launcher/art/` 里的图和程序图标：
 - 启动器的背景图：忍者龙剑传的取自作者自己的网站，其中隼龙的主视觉版权属于 Koei Tecmo；死或生的是在本移植里运行游戏时截的图，

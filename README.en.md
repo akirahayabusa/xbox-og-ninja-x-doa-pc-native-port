@@ -2,20 +2,21 @@
 
 # XBOX OG NINJA×DOA PC Launcher
 
-An unofficial native Windows port of six original-Xbox games of two series, Ninja Gaiden and Dead or Alive, in one package
+An unofficial native Windows port of seven original-Xbox games of three series, Ninja Gaiden, Dead or Alive and Tenchu, in one package
 with one launcher:
 
 | Series | Games and releases | This series' notes |
 |---|---|---|
 | Ninja Gaiden | *Ninja Gaiden Black*: the original US, Japan / Korea and European releases, the basic edition va-zh-x2 and the Hurricane editions vb-zh-x2.1 / vb-jp-x2.1; *Ninja Gaiden* (2004): the US and European discs (each with its online update), the Japanese shop demo and the Hurricane Packs | [README-Ninja-Gaiden.en.md](README-Ninja-Gaiden.en.md) |
 | Dead or Alive | *Dead or Alive 1 Ultimate*, *Dead or Alive 2 Ultimate*, *Dead or Alive 3* (US, European, Japanese, Asian), *Dead or Alive Xtreme Beach Volleyball* | [README-DOA.en.md](README-DOA.en.md) |
+| Tenchu | *Tenchu: Return from Darkness*: the Japanese, US and European (English, French) discs | "Tenchu: Return from Darkness" below |
 
-This file covers what both series share: the launcher and installing, the settings kept per game and the ones all six
+This file covers what the three series share: the launcher and installing, the settings kept per game and the ones all seven
 share, display, controllers, getting ready for online play, running on Windows and Linux, building. Which releases each
-game supports, screenshots, the change history, known issues and everything only one series has are in the two files above.
+game supports, screenshots, the change history, known issues and everything only one series has are in each series' notes above.
 
 Each game has its own program, which loads your own `default.xbe` and runs the original x86 game code directly on the PC;
-the Xbox kernel, Direct3D 8, DirectSound and the other system parts are reimplemented on the PC by the loader all six
+the Xbox kernel, Direct3D 8, DirectSound and the other system parts are reimplemented on the PC by the loader all seven
 share, `hayabusa.dll` (HLE). The game code is not interpreted instruction by instruction, and it is never modified on disk.
 
 This project is a fork of [black-pc](https://github.com/Spark198rus/black-pc), the native port of BLACK (Chinese
@@ -56,34 +57,35 @@ XInput come with Windows, and the C++ runtime is built into the programs.
 
    ```
    XBOX-OG-NINJA-x-DOA\
-     XBOX OG NINJA x DOA PC Launcher.exe         the launcher: the way into all six games
+     XBOX OG NINJA x DOA PC Launcher.exe         the launcher: the way into all seven games
      Ninja Gaiden Black.exe                      Ninja Gaiden Black
      Ninja Gaiden.exe                            Ninja Gaiden (2004)
      Dead or Alive 1 Ultimate.exe                Dead or Alive 1 Ultimate
      Dead or Alive 2 Ultimate.exe                Dead or Alive 2 Ultimate
      Dead or Alive 3.exe                         Dead or Alive 3
      Dead or Alive Xtreme Beach Volleyball.exe   Dead or Alive Xtreme Beach Volleyball
-     hayabusa.dll                                the runtime all six programs use
-     seed\                                       shaders and more made ahead, one set per game: fewer hitches the first time
-     game\  game_ng04\  game_dou\  game_doa3\  game_doax\
+     Tenchu Return from Darkness.exe             Tenchu: Return from Darkness
+     hayabusa.dll                                the runtime all seven programs use
+     seed\                                       shaders and more made ahead, one set per game (none yet for Tenchu): fewer hitches the first time
+     game\  game_ng04\  game_dou\  game_doa3\  game_doax\  game_tenchu3\
                                                  where each game is installed (by the launcher; Ultimate 1 and 2 are one
                                                  disc and share game_dou)
      savedata\                                   the Xbox hard disk: saved games and the game's settings (made at first start)
-     hayabusa.ini                                the settings: a section per game, the ones all six share at the top
+     hayabusa.ini                                the settings: a section per game, the ones all seven share at the top
    ```
 
-2. Open the launcher and pick the series at the top left (Ninja Gaiden / Dead or Alive), then the game. On the Install page
+2. Open the launcher and pick the series at the top left (Ninja Gaiden / Dead or Alive / Tenchu), then the game. On the Install page
    choose that game's disc image (`.iso`) and install it to the game folder (by default the matching `game...` folder next
    to the launcher). The game's programs are checked file by file after installing, and the image can go to the Recycle
    Bin. For a game you have already unpacked, choose that folder on the same page.
-   "The six games" at the bottom of the Install page shows which are installed; click one to show it. An installed game's
+   "The seven games" at the bottom of the Install page shows which are installed; click one to show it. An installed game's
    "Shortcut" button puts one on the desktop that starts it just as Play does. Once installed, each game program also
    starts by double-clicking it, and finds the game the launcher installed.
 3. Adjust the Display, Graphics, Controls and Online pages as needed (Save applies them; the "?" beside each setting
    explains it), then start from the Play page.
 
 **Settings are per game**: each game keeps its own, and changing one game's never changes another's. Settings with the gold
-"All games" tag are shared by all six: the system language, sound and digital output, the graphics card, CPU cores and
+"All games" tag are shared by all seven: the system language, sound and digital output, the graphics card, CPU cores and
 the fixed game clock, and for online play the console, accounts, DNS, UPnP and voice devices. Click the tag for the whole
 list. To make a game like another, "Copy from" in a page's header copies that page's settings from the other game: what
 this game does not have is not copied, and the confirmation lists it; Save then applies them.
@@ -137,7 +139,7 @@ plugged in at once: in Ninja Gaiden they all drive the same character, in Dead o
 [README-DOA.en.md](README-DOA.en.md)). `--no-sdl-pads` keeps to XInput.
 
 **Shader cache**: the first time the program meets a shader it compiles it on the spot, which can stutter; the result
-is kept in `cache\shaders\` next to the program (shared by all six) and read into memory at the next start, so it stutters no more.
+is kept in `cache\shaders\` next to the program (shared by all seven) and read into memory at the next start, so it stutters no more.
 The Graphics page's "Clear shader cache" button removes it after a confirmation; deleting the folder by hand is also safe.
 
 **Online (Insignia, optional)**
@@ -180,8 +182,8 @@ You need:
 
 **In the game**: on that game's Online page set Online to On and press Save. Where the game's online menu is and what it
 offers differs by game; see each series' notes: Ninja Gaiden's leaderboards ([README-Ninja-Gaiden.en.md](README-Ninja-Gaiden.en.md)),
-Dead or Alive Ultimate 1 and 2's DOA ONLINE ([README-DOA.en.md](README-DOA.en.md)). The console, accounts and DNS are shared
-by all six games: changing them on any game's Online page is the same.
+Dead or Alive Ultimate 1 and 2's DOA ONLINE ([README-DOA.en.md](README-DOA.en.md)), Tenchu's XBOX LIVE on its title menu
+(see "Tenchu: Return from Darkness" below). The console, accounts and DNS are shared by all seven games: changing them on any game's Online page is the same.
 
 **The accounts file's backup**: each run, before it first changes `online_accounts.bin`, the old one is kept as
 `online_accounts.bak`; a missing or damaged `online_accounts.bin` is read back from it. To back up, copy the whole
@@ -260,6 +262,23 @@ swaps the phone book for Insignia's.
 
 Details and evidence: `project/docs/09_联网_Insignia.md`.
 
+## Tenchu: Return from Darkness
+
+*Tenchu: Return from Darkness* (FromSoftware / Activision) has no notes of its own yet; what differs from the other two
+series:
+
+- **Releases**: the Japanese, US and European discs. The European one picks English (`UK.xbe`) or French (`France.xbe`) by
+  the Xbox system language itself. The launcher knows the image by its `default.xbe`, installs it to `game_tenchu3\`; the
+  program is `Tenchu Return from Darkness.exe`.
+- **Picture**: 4:3 only, no widescreen, so the launcher's aspect list has only 4:3; one controller port; no voice.
+- **Online**: tested by the author on the US disc: signing in to Insignia from XBOX LIVE on the title menu and the
+  leaderboards work. The Japanese and European discs are untested.
+- **Not tested yet**: controllers and saving in a full playthrough; no comparison with xemu's pictures or sound; no
+  shaders made ahead (`seed\`), so each scene hitches the first time; no icon or launcher picture of its own yet. With a
+  problem, please attach `logs\tenchu3.log`.
+
+Details and evidence: `project/docs/39_天诛3静态分析.md`, `project/docs/40_天诛3移植计划.md`.
+
 ## Running on Windows and Linux
 
 ### Windows
@@ -334,21 +353,21 @@ cmake -S loader -B build -G "Visual Studio 15 2017" -A Win32
 cmake --build build --config RelWithDebInfo
 ```
 
-This produces the six game programs, the launcher and `hayabusa.dll` in `build\RelWithDebInfo\`. `loader/CMakePresets.json` also has upstream's
+This produces the seven game programs, the launcher and `hayabusa.dll` in `build\RelWithDebInfo\`. `loader/CMakePresets.json` also has upstream's
 Visual Studio 2022 / 2026 presets.
 
 **SDL3**: at configure time CMake downloads the SDL3 3.4.18 source release (SHA256 checked) and builds it with the
 program; `-DNGB_SDL3_DIR=<path>` builds from an unpacked copy instead.
 
 **Icon**: Ninja Gaiden's two programs carry `launcher/art/icon.ico` (the Dragon Sword), Dead or Alive's four
-`launcher_doa/art/icon.ico`, the launcher `launcher/art/launcher.ico` (see "Legal"; the first and the launcher's are
+`launcher_doa/art/icon.ico`, Tenchu's none yet, the launcher `launcher/art/launcher.ico` (see "Legal"; the first and the launcher's are
 drawn by `tools/make_icons.py`). For another icon or none, configure with `-DPORT_ICON=<path to .ico>` /
 `-DDOA_ICON=<path to .ico>` / `-DLAUNCHER_ICON=<path to .ico>`, or set them empty.
 
 **Release zip**: run `tools\make_release.ps1 -Bin <build folder>\RelWithDebInfo -GameFolder <Ninja Gaiden's games>
 -DoaGameFolder <Dead or Alive's games>` for `dist\xbox-og-ninja-x-doa-pc-launcher-<version>-win32.zip` (the launcher,
-the six game programs, `hayabusa.dll`, `seed\`, three pairs of READMEs, LICENSE) and a symbols zip. Before packing, the
-script checks every seed, the version numbers, the icons and a Windows Defender scan, and runs both series' checks.
+the seven game programs, `hayabusa.dll`, `seed\`, three pairs of READMEs, LICENSE) and a symbols zip. Before packing, the
+script checks every seed, the version numbers, the icons and a Windows Defender scan, and runs the Ninja Gaiden and Dead or Alive checks (Tenchu has none yet).
 
 ## Diagnostics
 
@@ -410,8 +429,8 @@ specifications or a measured comparison. The bases are recorded in `project/docs
 
 ## Legal
 
-This project is not affiliated with or endorsed by Koei Tecmo, Team NINJA or Microsoft. Ninja Gaiden and Dead or Alive are
-trademarks of Koei Tecmo; Xbox is a trademark of Microsoft. Neither the repository nor the package contains game code or
+This project is not affiliated with or endorsed by Koei Tecmo, Team NINJA, FromSoftware, Activision or Microsoft. Ninja
+Gaiden and Dead or Alive are trademarks of Koei Tecmo; Tenchu is a trademark of FromSoftware; Xbox is a trademark of Microsoft. Neither the repository nor the package contains game code or
 data, or code from the Microsoft Xbox Development Kit. Please use your own legally obtained copies of the games.
 
 The exceptions are the pictures in `launcher/art/` and the programs' icons:
