@@ -282,7 +282,8 @@ bool convert(const std::wstring &in, const std::wstring &out)
     return SUCCEEDED(w->Finalize());
 }
 
-bool make_ready(const std::wstring &file, Ready &r, std::vector<std::wstring> &used)
+// cached_only: from the cache's note alone (no Media Foundation; at the start, before the game runs)
+bool make_ready(const std::wstring &file, Ready &r, std::vector<std::wstring> &used, bool cached_only = false)
 {
     WIN32_FILE_ATTRIBUTE_DATA a;
     if (!GetFileAttributesExW(file.c_str(), GetFileExInfoStandard, &a)) return false;
@@ -293,6 +294,7 @@ bool make_ready(const std::wstring &file, Ready &r, std::vector<std::wstring> &u
         r.host = direct ? file : wma;
         return true;
     }
+    if (cached_only) return false;
     if (!probe(file, r.ms, r.title, direct)) {
         logf("[soundtrack] %s: not a music file Windows can read", narrow(file).c_str());
         return false;
@@ -377,6 +379,52 @@ void prune(const std::vector<std::wstring> &used)
     if (n) logf("[soundtrack] %d cache files of music no longer in the folder deleted", n);
 }
 
+// A folder's songs made ready, in its order; false (cached_only) when one is not in the cache yet
+bool folder_ready(const Folder &f, bool cached_only, std::vector<Ready> &ready, std::vector<std::wstring> &names,
+                  std::vector<std::wstring> &used, int &left_out)
+{
+    for (const std::wstring &file : f.files) {
+        Ready r;
+        if (make_ready(file, r, used, cached_only)) ready.push_back(r), names.push_back(leaf(file));
+        else if (cached_only) return false;
+        else left_out++;
+    }
+    return true;
+}
+
+// The folder's soundtrack(s) added to g_tracks (g_mu held), whole: one a folder (a second and more past the console's
+// 504 songs). XGetSoundtrackSongInfo keeps the soundtrack and the song group it read last (0x2820C0, 0x281F00) and does
+// not read them again, so one the game has seen must not change (docs/42). Returns the soundtracks added.
+int add_folder(const Folder &f, const std::wstring &root, const std::vector<Ready> &ready, const std::vector<std::wstring> &names)
+{
+    const std::wstring rel = lower(f.path.substr(std::min(f.path.size(), root.size())));
+    int added = 0;
+    for (size_t first = 0, part = 1; first < ready.size(); first += stdb::kMaxSongs, part++) {
+        if (g_tracks.size() >= stdb::kMaxSoundtracks) break;
+        stdb::Soundtrack t;
+        t.id = free_id(stable16(rel + L"|" + std::to_wstring(part)));
+        t.name = stdb::fit_name(u16(f.name));
+        if (part > 1) t.name = stdb::fit_name(t.name.substr(0, 27)) + u" " + u16(std::to_wstring(part));
+        std::vector<uint32_t> ids;
+        for (size_t i = first; i < ready.size() && i < first + stdb::kMaxSongs; i++) {
+            uint32_t low = stable16(lower(names[i]));
+            while (std::find(ids.begin(), ids.end(), low) != ids.end()) low = (low + 1) & 0xFFFF;
+            ids.push_back(low);
+            stdb::Song s;
+            s.id = t.id << 16 | low;
+            s.ms = ready[i].ms;
+            s.name = stdb::fit_name(ready[i].title);
+            g_songs[song_path(s.id)] = ready[i].host;
+            t.songs.push_back(s);
+        }
+        g_tracks.push_back(std::move(t));
+        added++;
+    }
+    return added;
+}
+
+std::vector<std::wstring> g_started; // the folders whose soundtracks start() made from the cache
+
 DWORD WINAPI worker(void *)
 {
     { // host code: off the game's CPU, below the game
@@ -407,40 +455,16 @@ DWORD WINAPI worker(void *)
     for (const Folder &f : folders) {
         std::vector<Ready> ready;
         std::vector<std::wstring> names;
-        for (const std::wstring &file : f.files) {
-            Ready r;
-            if (make_ready(file, r, used)) ready.push_back(r), names.push_back(leaf(file));
-            else left_out++;
-        }
-        // one soundtrack a folder (a second and more past the console's 504 songs), whole: XGetSoundtrackSongInfo keeps
-        // the soundtrack and the song group it read last (0x2820C0, 0x281F00) and does not read them again, so one the
-        // game has seen must not change (docs/42)
-        const std::wstring rel = lower(f.path.substr(std::min(f.path.size(), root.size())));
-        for (size_t first = 0, part = 1; first < ready.size(); first += stdb::kMaxSongs, part++) {
-            std::lock_guard<std::mutex> lk(g_mu);
-            if (g_tracks.size() >= stdb::kMaxSoundtracks) break;
-            stdb::Soundtrack t;
-            t.id = free_id(stable16(rel + L"|" + std::to_wstring(part)));
-            t.name = stdb::fit_name(u16(f.name));
-            if (part > 1) t.name = stdb::fit_name(t.name.substr(0, 27)) + u" " + u16(std::to_wstring(part));
-            std::vector<uint32_t> ids;
-            for (size_t i = first; i < ready.size() && i < first + stdb::kMaxSongs; i++) {
-                uint32_t low = stable16(lower(names[i]));
-                while (std::find(ids.begin(), ids.end(), low) != ids.end()) low = (low + 1) & 0xFFFF;
-                ids.push_back(low);
-                stdb::Song s;
-                s.id = t.id << 16 | low;
-                s.ms = ready[i].ms;
-                s.name = stdb::fit_name(ready[i].title);
-                g_songs[song_path(s.id)] = ready[i].host;
-                t.songs.push_back(s);
-            }
-            songs += (int)t.songs.size(), tracks++;
-            g_tracks.push_back(std::move(t));
-            publish();
-        }
+        folder_ready(f, false, ready, names, used, left_out);
+        songs += (int)ready.size();
+        if (std::find(g_started.begin(), g_started.end(), f.path) != g_started.end()) continue; // in since the start
+        std::lock_guard<std::mutex> lk(g_mu);
+        const int added = add_folder(f, root, ready, names);
+        tracks += added;
+        if (added) publish(); // at the end: what the game has read stays as it was
     }
-    logf("[soundtrack] the music folder: %d songs in %d soundtracks ready, %d files left out", songs, tracks, left_out);
+    logf("[soundtrack] the music folder: %d songs ready (%d soundtracks of them added now, for the next start in the games "
+         "that read the list once), %d files left out", songs, tracks, left_out);
     prune(used);
     CoUninitialize();
     return 0;
@@ -498,8 +522,33 @@ void start(const std::wstring &hdd)
         copied_songs += (int)songs.size();
         g_tracks.push_back(std::move(t));
     }
+    // the folders whose songs are all in the cache (converted in a run before): in now, before the game reads the list
+    // (Dead or Alive Xtreme reads it once, at its start). Their ids after the console's (those keep theirs), their place
+    // first: the game lists no more than 64 songs (0x1C4314), and the music put on the PC is what the player chose here.
+    const DWORD t0 = GetTickCount();
+    const size_t console_tracks = g_tracks.size();
+    int cached_songs = 0;
+    const DWORD at = GetFileAttributesW(root.c_str());
+    if (at != INVALID_FILE_ATTRIBUTES && (at & FILE_ATTRIBUTE_DIRECTORY)) {
+        std::vector<Folder> folders;
+        scan(root, leaf(root), exists(copied_db), folders);
+        std::vector<std::wstring> used;
+        int left_out = 0;
+        for (const Folder &f : folders) {
+            std::vector<Ready> ready;
+            std::vector<std::wstring> names;
+            if (!folder_ready(f, true, ready, names, used, left_out) || ready.empty()) continue;
+            if (add_folder(f, root, ready, names)) g_started.push_back(f.path), cached_songs += (int)ready.size();
+        }
+    }
+    std::rotate(g_tracks.begin(), g_tracks.begin() + console_tracks, g_tracks.end());
+    size_t all = 0;
+    for (const stdb::Soundtrack &t : g_tracks) all += t.songs.size();
     publish();
     g_on = true;
+    logf("[soundtrack] %d songs of the music folder from the cache (%d folders) in %lu ms; %d songs in all%s",
+         cached_songs, (int)g_started.size(), GetTickCount() - t0, (int)all,
+         all > 64 ? " (Dead or Alive Xtreme's radio lists the first 64: the PC's folders, then the console's)" : "");
     const bool mf = g_mf.load();
     logf("[soundtrack] music folder %s: the saves' %d soundtracks, its ST.DB's %d (%d songs); its music files %s (cache %s)",
          narrow(root).c_str(), (int)own.size(), (int)copied.size(), copied_songs,
