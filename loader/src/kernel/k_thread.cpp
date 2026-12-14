@@ -30,13 +30,17 @@ constexpr DWORD kHoldFallbackMs = 20;
 std::mutex g_hold_mu;
 std::vector<XThread *> g_held; // the threads kept back, under g_hold_mu
 
+// Every thread let go is logged with how long it was kept back (project/docs/03: the reviews' count of the delays)
 void let_go_locked(XThread *t, const char *why)
 {
     if (t->held_by) InterlockedDecrement(&t->held_by->held);
     t->held_by = nullptr;
     g_held.erase(std::remove(g_held.begin(), g_held.end(), t), g_held.end());
     ResumeThread(t->host_handle);
-    if (why) logf("[k] thread '%s' let go: %s", t->name, why);
+    LARGE_INTEGER now, f;
+    QueryPerformanceCounter(&now);
+    QueryPerformanceFrequency(&f);
+    logf("[k] thread '%s' let go after %.3f ms: %s", t->name, (now.QuadPart - t->held_since.QuadPart) * 1000.0 / f.QuadPart, why);
 }
 
 void CALLBACK hold_fallback(void *param, BOOLEAN)
@@ -63,6 +67,7 @@ bool hold_for_creator(XThread *t)
         return false;
     }
     t->held_by = c;
+    QueryPerformanceCounter(&t->held_since);
     InterlockedIncrement(&c->held);
     g_held.push_back(t);
     return true;
@@ -133,7 +138,7 @@ void kthread_creator_waits()
     std::lock_guard<std::mutex> lk(g_hold_mu);
     // (from the end: let_go_locked takes the thread out of g_held)
     for (size_t i = g_held.size(); i-- > 0;)
-        if (i < g_held.size() && g_held[i]->held_by == c) let_go_locked(g_held[i], nullptr);
+        if (i < g_held.size() && g_held[i]->held_by == c) let_go_locked(g_held[i], "its creator waited (or ended)");
 }
 
 NTSTATUS kthread_create(HANDLE *out_handle, DWORD *out_tid, uint32_t stack_size, uint32_t tls_size, uint32_t start_routine,
@@ -254,7 +259,7 @@ int32_t __stdcall KeSetBasePriorityThread(void *Thread, int32_t Increment)
     {
         // a thread kept back given a higher priority than its creator's: on the console it takes the CPU now
         std::lock_guard<std::mutex> lk(g_hold_mu);
-        if (t->held_by && Increment > t->held_by->base_priority) let_go_locked(t, nullptr);
+        if (t->held_by && Increment > t->held_by->base_priority) let_go_locked(t, "given a priority above its creator's");
     }
     return old;
 }

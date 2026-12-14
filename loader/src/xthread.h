@@ -45,6 +45,7 @@ struct XThread {
     // thread, which alone adds to it.
     XThread *held_by = nullptr;
     HANDLE hold_timer = nullptr;
+    LARGE_INTEGER held_since = {}; // when it was kept back (the log's "let go after ... ms")
     volatile long held = 0;
     uint32_t start_routine = 0, start_context = 0, system_routine = 0;
     char name[32] = {};
