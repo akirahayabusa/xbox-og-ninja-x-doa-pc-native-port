@@ -511,13 +511,26 @@ bool redirect(const std::string &rest, std::wstring &host)
 {
     if (!g_on) return false;
     std::lock_guard<std::mutex> lk(g_mu);
+    static std::vector<std::string> told; // each file's first open logged
+    const bool first = std::find(told.begin(), told.end(), rest) == told.end();
     if (rest == "\\tdata\\fffe0000\\music\\st.db") {
         host = g_db;
-        return !host.empty();
+        if (host.empty()) return false;
+        if (std::find(told.begin(), told.end(), narrow(host)) == told.end()) {
+            told.push_back(narrow(host));
+            size_t n = 0;
+            for (const stdb::Soundtrack &t : g_tracks) n += t.songs.size();
+            logf("[soundtrack] the game reads the soundtracks: %d with %d songs (%s)", (int)g_tracks.size(), (int)n, narrow(host).c_str());
+        }
+        return true;
     }
     auto it = g_songs.find(rest);
     if (it == g_songs.end()) return false;
     host = it->second;
+    if (first) {
+        told.push_back(rest);
+        logf("[soundtrack] song %s: %s", rest.c_str() + 22, narrow(host).c_str());
+    }
     return true;
 }
 
