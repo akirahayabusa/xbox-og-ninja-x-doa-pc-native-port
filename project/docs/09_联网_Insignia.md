@@ -312,8 +312,24 @@ InsigniaDNS.exe」。原先只写了「关掉 TUN」。提示「DNS 被代理的
   （nvnet_model_on）。对照：`--offline-net-stub`（原来的桩）。
 - 钩子对照（run/hooks_1214，52 个程序，改前 work/tenchu3/bin_pre1214 对改后，去掉替换函数名后比）：30 个程序的差别只有
   XNetStartup（26 个）/ WSAStartup（24 个）两行由"替换"变为"照游戏原样"，以及随之少 1～2 的替换计数；其余 22 个相同，0 个失败。
-- 未证实：真机不插网线时天诛账号选择的表现（推断：XNet / XOnline 启动，登录时失败）；各游戏离线时线上菜单的实际表现
-  （待用户试玩）。
+- 各程序离线进联网菜单（改后构建 work/tenchu3/bin_1214e，窗口、离线、空硬盘副本；截图在 run/net_*）：
+  - 天诛3 美版（run/net_t3_new）：XBOX LIVE →"There is no account available. Do you want to create a new account?"→ B →
+    空账号列表（B Cancel）→ B 回标题，之后照常播片头。原来卡住的地方（用户报告）不再卡。
+  - 忍龙黑 x2.1（run/net_ngb_new4）：主菜单「排行榜」→ RANKING「创建新的玩家代号」→ B 回主菜单。
+  - DOA2U（run/net_doa2_new，default.xbe 转到 doa2.xbe）：建档 → MODE SELECT「DOA ONLINE」→"No accounts found. Do you wish to
+    launch the Xbox Dashboard and create a new account?"→ B → 回 MODE SELECT。
+  - 忍龙 2004 美版（run/net_ng04_new）：MASTER NINJA TOURNAMENT → 先要选国家（进 OPTIONS，设好后 B 返回）→ Gamertag「Create
+    New Gamertag」→ B 回主菜单。
+  - Xbox Live 仪表盘 xonlinedash 5971（run/net_xod_new，硬盘副本只放 Partition2 的 xodash / fonts）："A network connection could
+    not be created."→ OK → NO CONNECTION（说明"A cable is not connected"等）→ B → CONNECT STATUS 第一项"Check cables."
+    打叉，其余三项未测：和真机拔网线时一样。挂着跑了 4.5 小时没出错。
+  - 以上都没有 UNIMPLEMENTED / UNHANDLED；日志都有"the network cable is out"。天诛的
+    `ObReferenceObjectByHandle(…): object type not supported yet` 一行改前的天诛日志里就有（run/t3_jp9 等），不是这次带来的。
+  - 没走到的：DOA1U 的 DOA ONLINE（与 DOA2U 同一套联网代码，未单测）；2004 的下载程序 / 更新程序、DoaUpdater 单独启动
+    改前改后都在 2 秒内同样崩（钩子对照里已有，原有问题，须由游戏带参数启动），离线时它们的联网画面未测。
+- `--offline-net-stub`：除了这个开关自己，代码里没有别的用户（d3d_ngb.cpp 的 XNetStartup 桩、nvnet.cpp 只给无构建配置的程序
+  装网卡模型，都只在它打开时走）。保留作对照；默认路线已改为网卡模型。
+- 未证实：真机不插网线时天诛账号选择的表现（推断：XNet / XOnline 启动，登录时失败）；上面的截图与真机逐像素对照。
 
 ## 未完成 / 已知问题
 
