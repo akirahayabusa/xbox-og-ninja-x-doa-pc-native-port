@@ -5,8 +5,8 @@
 // ST.DB they open is made here: the saves' own soundtracks, the folder's own ST.DB's (copied from a console, as it is),
 // and the folder's music files (MP3, AAC, FLAC, WAV, WMA...) as more soundtracks, one a folder. A WMA the console's decoder
 // plays is used as it is; the rest are converted to one by Windows' Media Foundation on a thread of its own, away from
-// the game's CPU, into the saves' music_cache folder (once: kept for the next runs), and each soundtrack shows once its
-// songs are all ready.
+// the game's CPU and below its priority, into the port's cache\music folder (once: kept for the next runs; a file whose
+// music left the folder deleted). A folder's soundtrack shows from its first song ready and grows as the others are.
 #pragma once
 
 #include <string>

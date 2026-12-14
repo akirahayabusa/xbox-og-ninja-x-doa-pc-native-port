@@ -63,11 +63,12 @@ template <class T> struct Com {
 
 std::mutex g_mu;
 bool g_on;                                   // a music folder: ST.DB and the songs below come from here
-std::wstring g_cache;                        // <hdd>\music_cache
+std::wstring g_cache;                        // <the port's folder>\cache\music
 std::wstring g_db;                           // the ST.DB the games read now
 std::map<std::string, std::wstring> g_songs; // "\tdata\fffe0000\music\%04x\%08x.wma" -> the host file
 std::vector<stdb::Soundtrack> g_tracks;      // what g_db holds
 int g_db_version;
+bool g_can_convert;                          // a WMA encoder (the worker's first look)
 
 std::wstring lower(std::wstring s)
 {
@@ -127,8 +128,12 @@ void publish()
 {
     const std::vector<uint8_t> db = stdb::build(g_tracks);
     const std::wstring path = g_cache + L"\\ST_" + std::to_wstring(g_db_version++) + L".DB";
-    if (write_file(path, db.data(), db.size())) g_db = path;
-    else logf("[soundtrack] cannot write %s (error %lu)", narrow(path).c_str(), GetLastError());
+    if (!write_file(path, db.data(), db.size())) {
+        logf("[soundtrack] cannot write %s (error %lu)", narrow(path).c_str(), GetLastError());
+        return;
+    }
+    if (!g_db.empty()) DeleteFileW(g_db.c_str()); // fails while a game still reads it: then at the next start
+    g_db = path;
 }
 
 // ---- A music file made ready: the console's WMA as it is, anything else converted --------------------------------
@@ -268,11 +273,12 @@ bool convert(const std::wstring &in, const std::wstring &out)
     return SUCCEEDED(w->Finalize());
 }
 
-bool make_ready(const std::wstring &file, Ready &r)
+bool make_ready(const std::wstring &file, Ready &r, std::vector<std::wstring> &used)
 {
     WIN32_FILE_ATTRIBUTE_DATA a;
     if (!GetFileAttributesExW(file.c_str(), GetFileExInfoStandard, &a)) return false;
-    const std::wstring base = g_cache + L"\\" + cache_key(file, a), note = base + L".txt", wma = base + L".wma";
+    const std::wstring key = cache_key(file, a), base = g_cache + L"\\" + key, note = base + L".txt", wma = base + L".wma";
+    used.push_back(key);
     bool direct = false;
     if (read_note(note, direct, r) && (direct || exists(wma))) {
         r.host = direct ? file : wma;
@@ -282,6 +288,7 @@ bool make_ready(const std::wstring &file, Ready &r)
         logf("[soundtrack] %s: not a music file Windows can read", narrow(file).c_str());
         return false;
     }
+    if (!direct && !g_can_convert) return false;
     if (!direct) {
         const DWORD t0 = GetTickCount();
         const std::wstring part = wma + L".part";
@@ -344,6 +351,23 @@ void scan(const std::wstring &dir, const std::wstring &name, bool skip_hex, std:
     for (const std::wstring &s : subdirs) scan(dir + L"\\" + s, s, false, out);
 }
 
+// The music files' cache files not used this run (their sources gone or changed): deleted at the end
+void prune(const std::vector<std::wstring> &used)
+{
+    WIN32_FIND_DATAW fd;
+    HANDLE h = FindFirstFileW((g_cache + L"\\*.*").c_str(), &fd);
+    if (h == INVALID_HANDLE_VALUE) return;
+    int n = 0;
+    do {
+        const std::wstring name = fd.cFileName;
+        const size_t dot = name.find(L'.');
+        if (dot != 16 || (fd.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY)) continue; // only cache_key's names
+        if (std::find(used.begin(), used.end(), name.substr(0, 16)) == used.end() && DeleteFileW((g_cache + L"\\" + name).c_str())) n++;
+    } while (FindNextFileW(h, &fd));
+    FindClose(h);
+    if (n) logf("[soundtrack] %d cache files of music no longer in the folder deleted", n);
+}
+
 DWORD WINAPI worker(void *)
 {
     { // host code: off the game's CPU, below the game
@@ -353,38 +377,61 @@ DWORD WINAPI worker(void *)
         SetThreadPriority(GetCurrentThread(), THREAD_PRIORITY_BELOW_NORMAL);
     }
     CoInitializeEx(nullptr, COINIT_MULTITHREADED);
+    {
+        Com<IMFMediaType> t;
+        g_can_convert = wma_type(&t);
+    }
+    if (!g_can_convert)
+        logf("[soundtrack] Windows has no WMA encoder (Media Foundation without it: some Wine / Proton set-ups): the music "
+             "folder's WMA files that need no conversion are used, the other music files are left out");
     const std::wstring root = g_cfg.music_dir;
+    const DWORD at = GetFileAttributesW(root.c_str());
+    if (at == INVALID_FILE_ATTRIBUTES || !(at & FILE_ATTRIBUTE_DIRECTORY)) { // a drive not there: its cache kept
+        logf("[soundtrack] the music folder %s is not there: only the saves' own soundtracks", narrow(root).c_str());
+        CoUninitialize();
+        return 0;
+    }
     std::vector<Folder> folders;
     scan(root, leaf(root), exists(root + L"\\ST.DB"), folders);
-    int songs = 0, tracks = 0;
+    int songs = 0, tracks = 0, left_out = 0;
+    std::vector<std::wstring> used;
+    DWORD published = GetTickCount();
     for (const Folder &f : folders) {
-        std::vector<Ready> ready;
+        // one soundtrack a folder (a second and more past the console's 504 songs), shown from its first song ready and
+        // growing as the others are (the games read ST.DB again each time they list the soundtracks)
+        int track = -1, part = 0;
         for (const std::wstring &file : f.files) {
             Ready r;
-            if (make_ready(file, r)) ready.push_back(r);
-        }
-        // one soundtrack a folder (a second and more past the console's 504 songs)
-        for (size_t first = 0; first < ready.size(); first += stdb::kMaxSongs) {
-            std::lock_guard<std::mutex> lk(g_mu);
-            if (g_tracks.size() >= stdb::kMaxSoundtracks) break;
-            stdb::Soundtrack t;
-            t.id = free_id();
-            t.name = stdb::fit_name(u16(f.name));
-            if (first) t.name = stdb::fit_name(t.name.substr(0, 27)) + u" " + u16(std::to_wstring(first / stdb::kMaxSongs + 1));
-            for (size_t i = first; i < ready.size() && i < first + stdb::kMaxSongs; i++) {
-                stdb::Song s;
-                s.id = t.id << 16 | (uint32_t)(i - first);
-                s.ms = ready[i].ms;
-                s.name = stdb::fit_name(ready[i].title);
-                g_songs[song_path(s.id)] = ready[i].host;
-                t.songs.push_back(s);
+            if (!make_ready(file, r, used)) {
+                left_out++;
+                continue;
             }
-            songs += (int)t.songs.size(), tracks++;
-            g_tracks.push_back(std::move(t));
-            publish();
+            std::lock_guard<std::mutex> lk(g_mu);
+            if (track >= 0 && g_tracks[track].songs.size() >= (size_t)stdb::kMaxSongs) track = -1;
+            if (track < 0) {
+                if (g_tracks.size() >= stdb::kMaxSoundtracks) break;
+                stdb::Soundtrack t;
+                t.id = free_id();
+                t.name = stdb::fit_name(u16(f.name));
+                if (part++) t.name = stdb::fit_name(t.name.substr(0, 27)) + u" " + u16(std::to_wstring(part));
+                g_tracks.push_back(std::move(t));
+                track = (int)g_tracks.size() - 1, tracks++;
+            }
+            stdb::Soundtrack &t = g_tracks[track];
+            stdb::Song s;
+            s.id = t.id << 16 | (uint32_t)t.songs.size();
+            s.ms = r.ms;
+            s.name = stdb::fit_name(r.title);
+            g_songs[song_path(s.id)] = r.host;
+            t.songs.push_back(s);
+            songs++;
+            if (GetTickCount() - published >= 5000) publish(), published = GetTickCount();
         }
+        std::lock_guard<std::mutex> lk(g_mu);
+        publish(), published = GetTickCount();
     }
-    logf("[soundtrack] the music folder: %d songs in %d soundtracks ready", songs, tracks);
+    logf("[soundtrack] the music folder: %d songs in %d soundtracks ready, %d files left out", songs, tracks, left_out);
+    prune(used);
     CoUninitialize();
     return 0;
 }
@@ -395,7 +442,9 @@ void start(const std::wstring &hdd)
 {
     if (g_cfg.music_dir.empty()) return;
     std::lock_guard<std::mutex> lk(g_mu);
-    g_cache = hdd + L"\\music_cache";
+    // beside the shader cache, not among the saves (their backups would carry it)
+    CreateDirectoryW((g_cfg.port_dir + L"\\cache").c_str(), nullptr);
+    g_cache = g_cfg.port_dir + L"\\cache\\music";
     CreateDirectoryW(g_cache.c_str(), nullptr);
     { // the databases and parts of a run before
         WIN32_FIND_DATAW fd;
