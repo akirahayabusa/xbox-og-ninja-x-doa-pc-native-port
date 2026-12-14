@@ -188,6 +188,7 @@ const Setting kSettings[] = {
     BOOL_SETTING("audio_ac3", audio_ac3),
     BOOL_SETTING("audio_dts", audio_dts),
     BOOL_SETTING("online", online), // Insignia (project/docs/09); the paths only once given
+    PATH_SETTING("music_dir", music_dir), // audio/soundtrack.h
     PATH_SETTING("online_eeprom", online_eeprom),
     PATH_SETTING("online_hdd", online_hdd),
     PATH_SETTING("online_dns", online_dns),

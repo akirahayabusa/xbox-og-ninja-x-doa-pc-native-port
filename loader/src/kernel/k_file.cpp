@@ -6,6 +6,7 @@
 //   \Device\Harddisk0\PartitionN   -> <hdd>\PartitionN   (1 = E: with TDATA/UDATA, 2 = C:, 3-5 = X/Y/Z caches)
 // File handles are real Windows handles opened through ntdll, so read/write/APC/event semantics carry over.
 #include "kernel/kexports.h"
+#include "audio/soundtrack.h"
 #include "game_features.h"
 #include "games/games.h"
 #include "image.h"
@@ -152,6 +153,11 @@ NTSTATUS resolve(HANDLE root, const XANSI_STRING *name, Resolved &r)
             if (told.insert(rest).second) logf("files: %s is %ls (the game's own rule)", rest.c_str(), other.c_str());
             break;
         }
+    }
+    // the player's music as the console's soundtracks (audio/soundtrack.h): the soundtrack database and its songs
+    if (best->partition == 1 && !rest.empty()) {
+        std::wstring alt;
+        if (soundtrack::redirect(lower(rest), alt)) r.host_nt = L"\\??\\" + alt;
     }
     // --game-override, then the port's rebuilt menus: a file of the same relative path there replaces the game's
     if (best->partition == -1 && !rest.empty())
@@ -405,6 +411,7 @@ bool kfile_init()
     }
     ensure_dir(hdd + L"\\Partition1\\TDATA");
     ensure_dir(hdd + L"\\Partition1\\UDATA");
+    soundtrack::start(hdd);
     logf("files: \\Device\\CdRom0 = %s (read-only), \\Device\\Harddisk0\\Partition1-5 = %s\\PartitionN", narrow(game).c_str(),
          narrow(hdd).c_str());
     return true;

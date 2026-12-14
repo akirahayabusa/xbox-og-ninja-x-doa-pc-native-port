@@ -133,6 +133,8 @@ struct Config {
     bool offline_net_stub = false; // --offline-net-stub (comparison): online play off, XNetStartup and WSAStartup report
                                    // no network (before 2026-12-14) instead of the controller with its cable out
                                    // (the NIC reports no link and drops what it is given: net/nvnet.cpp)
+    std::wstring music_dir;    // --music-dir / hayabusa.ini music_dir: the player's music as the console's soundtracks
+                               // (audio/soundtrack.h); empty: the saves' own MUSIC folder only, as before
     std::wstring online_eeprom, online_hdd, online_dns; // online_dns: Insignia's DNS server (default 46.101.64.175)
     // hayabusa.ini online_dns_mode: insignia (default) relays every DNS query to online_dns; console sends them where the
     // console's network settings say (manual DNS such as a PC running InsigniaDNS), as the Xbox / xemu would

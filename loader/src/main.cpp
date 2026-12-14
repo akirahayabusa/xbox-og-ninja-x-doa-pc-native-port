@@ -129,6 +129,8 @@ void usage()
            "                    into the two channels), ac3 or dts (Dolby Digital / DTS: 5.1 out) (hayabusa.ini audio_mode...)\n"
            "  --no-movie-skip   movies skip only as in the original (default: A / START skip every movie)\n"
            "  --no-sdl-pads     XInput controllers only (default: also DualShock, DualSense, Switch and DirectInput pads)\n"
+           "  --music-dir D     the music in folder D (MP3, AAC, FLAC, WAV, WMA; a console's MUSIC folder with its\n"
+           "                    ST.DB too) as soundtracks the games can play, besides the saves' own\n"
            "  --online-eeprom F --online-hdd F  online play through Insignia with this registered EEPROM and xemu disk\n"
            "                    image (both only read; hayabusa.ini online = 1, online_eeprom, online_hdd); --offline: off\n"
            "  --online-check F  check the online files (hayabusa.ini or the flags above), write what was found to F, exit\n"
@@ -204,6 +206,7 @@ const CliSetting kCliSettings[] = {
     {L"--gamma", "gamma", nullptr},
     {L"--gain", "gain", nullptr},
     {L"--scale", "scale", nullptr},
+    {L"--music-dir", "music_dir", nullptr}, // the player's music as the console's soundtracks (audio/soundtrack.h)
     {L"--online-eeprom", "online_eeprom", nullptr}, // Insignia (project/docs/09): these three turn online play on too
     {L"--online-hdd", "online_hdd", nullptr},
     {L"--online-dns", "online_dns", nullptr},

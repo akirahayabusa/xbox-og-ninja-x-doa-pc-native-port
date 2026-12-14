@@ -91,6 +91,8 @@ add_library(hayabusa SHARED
   src/audio/gp_effects.cpp
   src/audio/hrtf.cpp
   src/audio/reverb.cpp
+  src/audio/soundtrack.cpp
+  src/audio/st_db.cpp
   src/settings.cpp
   src/game_features.cpp
   src/game_options.cpp
@@ -160,7 +162,7 @@ target_include_directories(hayabusa PRIVATE src ../shared) # shared/: what the l
 target_compile_definitions(hayabusa PRIVATE WIN32_LEAN_AND_MEAN NOMINMAX _CRT_SECURE_NO_WARNINGS UNICODE _UNICODE
   BLACK_VERSION="${NGB_VERSION_STRING}")
 target_compile_options(hayabusa PRIVATE /W3 /utf-8 /EHsc)
-target_link_libraries(hayabusa PRIVATE ntdll bcrypt d3d9 d3dcompiler windowscodecs ole32 user32 gdi32 winmm dbghelp advapi32 shell32 pdh dxgi psapi ws2_32 iphlpapi)
+target_link_libraries(hayabusa PRIVATE mfuuid ntdll bcrypt d3d9 d3dcompiler windowscodecs ole32 user32 gdi32 winmm dbghelp advapi32 shell32 pdh dxgi psapi ws2_32 iphlpapi)
 
 # SDL3 (zlib licence), linked statically, only its gamepad side: the controllers XInput does not see (DualShock 3/4,
 # DualSense, Switch Pro and Joy-Con, DirectInput pads and adapters; input/sdlpad.cpp). NGB_SDL3_DIR: an unpacked
@@ -283,6 +285,12 @@ target_include_directories(ports_test PRIVATE src)
 target_compile_options(ports_test PRIVATE /W3 /utf-8 /EHsc)
 add_custom_command(TARGET ports_test POST_BUILD COMMAND ports_test COMMENT "ports test")
 add_dependencies(hayabusa ports_test)
+# The console's soundtrack database (audio/st_db.cpp), alone (tests/soundtrack_test.cpp)
+add_executable(soundtrack_test ../tests/soundtrack_test.cpp src/audio/st_db.cpp)
+target_include_directories(soundtrack_test PRIVATE src)
+target_compile_options(soundtrack_test PRIVATE /W3 /utf-8 /EHsc)
+add_custom_command(TARGET soundtrack_test POST_BUILD COMMAND soundtrack_test COMMENT "soundtrack test")
+add_dependencies(hayabusa soundtrack_test)
 # The first-call gate of the HLE thunks (d3d/thunk.cpp: dispatch.h HleImpl::static_only) against the plain thunk
 add_executable(thunk_test ../tests/thunk_test.cpp src/d3d/thunk.cpp)
 target_include_directories(thunk_test PRIVATE src)
