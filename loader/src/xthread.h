@@ -40,6 +40,12 @@ struct XThread {
     bool holds_dispatch_lock = false;
     bool cdecl_entry = false; // start_routine is the XBE entry point (cdecl, no arguments)
     int base_priority = 0; // Xbox priority increment
+    // A new thread kept suspended behind its creator until the creator waits (kernel/k_thread.cpp creator_first): the
+    // creator (held_by) and its count of such threads (held), under k_thread.cpp's lock; held is read unlocked by its own
+    // thread, which alone adds to it.
+    XThread *held_by = nullptr;
+    HANDLE hold_timer = nullptr;
+    volatile long held = 0;
     uint32_t start_routine = 0, start_context = 0, system_routine = 0;
     char name[32] = {};
 };

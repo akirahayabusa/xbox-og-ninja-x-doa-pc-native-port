@@ -176,6 +176,10 @@ struct Config {
                                // (kernel/k_thread.cpp callback_tls_size)
     bool thread_resume_first = false; // --thread-resume-first (comparison): a new game thread resumed before its log line
                                       // (kernel/k_thread.cpp PsCreateSystemThreadEx)
+    bool creator_first = true; // --no-creator-first (comparison): a new game thread is let go at once, not kept suspended
+                               // until its creator waits (kernel/k_thread.cpp hold_for_creator)
+    bool thread_yield_test = false; // --thread-yield-after-create (tests): the creator gives up the rest of its time right
+                                    // after it lets a new thread go, as when Windows ends its time there (k_thread.cpp)
     bool copy_check = false;   // --copy-check (diagnosis): scaled host texture copies made both ways and compared
     bool device_hold = true;   // --no-device-hold (comparison): what is bound not counted in Common as the library counts it,
                                // and textures put at +0xF98 as before (d3d/resources.cpp device_hold)

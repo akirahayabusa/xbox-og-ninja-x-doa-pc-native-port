@@ -423,6 +423,7 @@ NTSTATUS __stdcall NtCreateFile(HANDLE *FileHandle, ACCESS_MASK DesiredAccess, X
                                 XIO_STATUS_BLOCK *IoStatusBlock, LARGE_INTEGER *AllocationSize, uint32_t FileAttributes,
                                 uint32_t ShareAccess, uint32_t CreateDisposition, uint32_t CreateOptions)
 {
+    kthread_creator_waits(); // the console's file calls wait for the disk
     return open_common("NtCreateFile", FileHandle, DesiredAccess, ObjectAttributes, IoStatusBlock, AllocationSize, FileAttributes,
                        ShareAccess, CreateDisposition, CreateOptions);
 }
@@ -430,6 +431,7 @@ NTSTATUS __stdcall NtCreateFile(HANDLE *FileHandle, ACCESS_MASK DesiredAccess, X
 NTSTATUS __stdcall NtOpenFile(HANDLE *FileHandle, ACCESS_MASK DesiredAccess, XOBJECT_ATTRIBUTES *ObjectAttributes,
                               XIO_STATUS_BLOCK *IoStatusBlock, uint32_t ShareAccess, uint32_t OpenOptions)
 {
+    kthread_creator_waits();
     return open_common("NtOpenFile", FileHandle, DesiredAccess, ObjectAttributes, IoStatusBlock, nullptr, 0, ShareAccess, FILE_OPEN_,
                        OpenOptions);
 }
@@ -466,6 +468,7 @@ NTSTATUS __stdcall NtDuplicateObject(HANDLE SourceHandle, HANDLE *TargetHandle, 
 NTSTATUS __stdcall NtReadFile(HANDLE FileHandle, HANDLE Event, void *ApcRoutine, void *ApcContext, XIO_STATUS_BLOCK *IoStatusBlock,
                               void *Buffer, uint32_t Length, LARGE_INTEGER *ByteOffset)
 {
+    kthread_creator_waits();
     HandleInfo hi;
     if (handle_info(FileHandle, hi) && hi.raw_volume && hi.mount->partition >= 0) {
         // Raw disk: unwritten sectors read as zeros, the full length is always returned.
@@ -504,6 +507,7 @@ NTSTATUS __stdcall NtReadFile(HANDLE FileHandle, HANDLE Event, void *ApcRoutine,
 NTSTATUS __stdcall NtWriteFile(HANDLE FileHandle, HANDLE Event, void *ApcRoutine, void *ApcContext, XIO_STATUS_BLOCK *IoStatusBlock,
                                void *Buffer, uint32_t Length, LARGE_INTEGER *ByteOffset)
 {
+    kthread_creator_waits();
     HandleInfo hi; // online play: the registered disk's config sectors stay in memory (net/online.cpp)
     if (ByteOffset && handle_info(FileHandle, hi) && hi.raw_volume && hi.mount->partition == 0 &&
         online_partition0_write(ByteOffset->QuadPart, (const uint8_t *)Buffer, Length)) {

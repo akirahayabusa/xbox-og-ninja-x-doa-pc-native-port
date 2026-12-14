@@ -14,6 +14,60 @@ namespace {
 
 constexpr uint32_t MIN_HOST_STACK = 1u << 20; // Xbox stacks are small; host code called from them needs more
 
+// ---- A new thread starts once its creator waits --------------------------------------------------------------------
+// On the console a new thread of the same priority never takes the CPU from its creator: the kernel's KiReadyThread
+// (5838 kernel 0x8001BF58, PsCreateSystemThreadEx's call 0x8001925C) preempts only for a strictly higher priority and
+// otherwise puts the thread at the back of its priority's ready list, so the creator goes on until it waits (or its time
+// is up). Games count on it: Tenchu 3's base class 0x2FF220 starts its thread (0x2FF300, which calls the object's
+// [vtable + 4] at once) before the derived constructor has set its vtable (a player's 1.1.0 log: _purecall, int3 at
+// 0x306926; project/docs/03). On Windows the creator can lose the CPU right there (its longer foreground time slice
+// ending, another thread's boost), and the new thread then ran first; nor does a lower priority keep it back (tried:
+// one at THREAD_PRIORITY_IDLE on the same CPU still ran while its creator was ready, run/t3_cf_diag).
+// So a new game thread stays suspended until its creator next waits in a kernel call (kthread_creator_waits), or ends;
+// if the creator has not waited after kHoldFallbackMs (one that spins until the thread runs: on the console its time
+// would be up) it is let go anyway. --no-creator-first: let go at once, as before.
+constexpr DWORD kHoldFallbackMs = 20;
+std::mutex g_hold_mu;
+std::vector<XThread *> g_held; // the threads kept back, under g_hold_mu
+
+void let_go_locked(XThread *t, const char *why)
+{
+    if (t->held_by) InterlockedDecrement(&t->held_by->held);
+    t->held_by = nullptr;
+    g_held.erase(std::remove(g_held.begin(), g_held.end(), t), g_held.end());
+    ResumeThread(t->host_handle);
+    if (why) logf("[k] thread '%s' let go: %s", t->name, why);
+}
+
+void CALLBACK hold_fallback(void *param, BOOLEAN)
+{
+    XThread *t = (XThread *)param;
+    HANDLE timer;
+    {
+        std::lock_guard<std::mutex> lk(g_hold_mu);
+        if (t->held_by) let_go_locked(t, "its creator had not waited after 20 ms");
+        timer = t->hold_timer;
+        t->hold_timer = nullptr;
+    }
+    if (timer) DeleteTimerQueueTimer(nullptr, timer, nullptr); // from its own callback: does not wait for it
+}
+
+// The new thread t (created suspended) is kept back for its creator, the current thread; false: not kept (let it go)
+bool hold_for_creator(XThread *t)
+{
+    XThread *c = xthread_current_or_null();
+    if (!g_cfg.creator_first || !t || !c) return false;
+    std::lock_guard<std::mutex> lk(g_hold_mu);
+    if (!CreateTimerQueueTimer(&t->hold_timer, nullptr, hold_fallback, t, kHoldFallbackMs, 0, WT_EXECUTEONLYONCE)) {
+        t->hold_timer = nullptr;
+        return false;
+    }
+    t->held_by = c;
+    InterlockedIncrement(&c->held);
+    g_held.push_back(t);
+    return true;
+}
+
 DWORD WINAPI xbox_thread_main(void *param)
 {
     XThread *t = (XThread *)param;
@@ -28,6 +82,7 @@ DWORD WINAPI xbox_thread_main(void *param)
     else
         ((XPKSTART_ROUTINE)(uintptr_t)t->start_routine)((void *)(uintptr_t)t->start_context);
     logf("thread '%s' returned", t->name);
+    kthread_creator_waits();
     xthread_mark_terminated(t, 0);
     return 0;
 }
@@ -70,6 +125,16 @@ void fill_callback_tls(XThread *t)
 }
 
 } // namespace
+
+void kthread_creator_waits()
+{
+    XThread *c = xthread_current_or_null();
+    if (!c || !c->held) return;
+    std::lock_guard<std::mutex> lk(g_hold_mu);
+    // (from the end: let_go_locked takes the thread out of g_held)
+    for (size_t i = g_held.size(); i-- > 0;)
+        if (i < g_held.size() && g_held[i]->held_by == c) let_go_locked(g_held[i], nullptr);
+}
 
 NTSTATUS kthread_create(HANDLE *out_handle, DWORD *out_tid, uint32_t stack_size, uint32_t tls_size, uint32_t start_routine,
                         uint32_t start_context, uint32_t system_routine, bool suspended, const char *name, bool cdecl_entry)
@@ -122,6 +187,8 @@ NTSTATUS __stdcall PsCreateSystemThreadEx(HANDLE *ThreadHandle, uint32_t ThreadE
     // CPU) ran first and hit the base class's pure virtual function (_purecall 0x312CBC, int3 at 0x306926; 1 start in
     // about 86, run altenter_fs/old1). --thread-resume-first: resumed before the log line, as before (and on any CPU until
     // it sets the game's itself, kthread_create).
+    // That was not enough (a player's 1.1.0 log, the same crash): the thread is now also kept suspended until its creator
+    // waits (hold_for_creator above).
     const bool resume_first = g_cfg.thread_resume_first;
     DWORD tid = 0;
     NTSTATUS s = kthread_create(ThreadHandle, &tid, KernelStackSize, TlsDataSize, (uint32_t)(uintptr_t)StartRoutine,
@@ -133,10 +200,11 @@ NTSTATUS __stdcall PsCreateSystemThreadEx(HANDLE *ThreadHandle, uint32_t ThreadE
          ThreadExtensionSize, KernelStackSize, TlsDataSize, sym_name((uint32_t)(uintptr_t)StartRoutine).c_str(), StartContext,
          CreateSuspended, sym_name((uint32_t)(uintptr_t)SystemRoutine).c_str(), s, tid, ThreadHandle ? *ThreadHandle : nullptr);
     if (NT_OK(s) && !CreateSuspended && !resume_first) {
-        HANDLE h = OpenThread(THREAD_SUSPEND_RESUME, FALSE, tid);
+        HANDLE h = OpenThread(THREAD_SUSPEND_RESUME | THREAD_QUERY_LIMITED_INFORMATION, FALSE, tid);
         if (h) {
-            ResumeThread(h);
+            if (!hold_for_creator(xthread_from_handle(h))) ResumeThread(h);
             CloseHandle(h);
+            if (g_cfg.thread_yield_test) Sleep(0); // tests: the creator's time ends here, which creator_first must survive
         } else {
             logf("[k] PsCreateSystemThreadEx: cannot open thread %lu to start it (error %lu)", tid, GetLastError());
         }
@@ -149,6 +217,7 @@ void __stdcall PsTerminateSystemThread(NTSTATUS ExitStatus)
     XThread *t = xthread_current();
     logf("[k] PsTerminateSystemThread(0x%08x) thread '%s'", ExitStatus, t->name);
     if (t->holds_dispatch_lock) xthread_lower_irql(0);
+    kthread_creator_waits();
     xthread_mark_terminated(t, ExitStatus);
     ExitThread((DWORD)ExitStatus);
 }
@@ -182,12 +251,18 @@ int32_t __stdcall KeSetBasePriorityThread(void *Thread, int32_t Increment)
     }
     t->base_priority = Increment;
     if (t->host_handle) SetThreadPriority(t->host_handle, host_priority(Increment));
+    {
+        // a thread kept back given a higher priority than its creator's: on the console it takes the CPU now
+        std::lock_guard<std::mutex> lk(g_hold_mu);
+        if (t->held_by && Increment > t->held_by->base_priority) let_go_locked(t, nullptr);
+    }
     return old;
 }
 
 NTSTATUS __stdcall KeDelayExecutionThread(uint8_t WaitMode, BOOLEAN Alertable, LARGE_INTEGER *Interval)
 {
     KTRACE("%u, %u, %lld", WaitMode, Alertable, Interval ? Interval->QuadPart : 0LL);
+    kthread_creator_waits();
     return host::NtDelayExecution(Alertable, Interval);
 }
 
@@ -263,6 +338,7 @@ NTSTATUS __stdcall NtSuspendThread(HANDLE ThreadHandle, uint32_t *PreviousSuspen
 NTSTATUS __stdcall NtYieldExecution()
 {
     KTRACE("");
+    kthread_creator_waits(); // its threads were behind it in the ready list
     return host::NtYieldExecution();
 }
 

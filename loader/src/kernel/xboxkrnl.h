@@ -187,6 +187,9 @@ void ksync_handle_closed(HANDLE handle);
 NTSTATUS kthread_create(HANDLE *out_handle, DWORD *out_tid, uint32_t stack_size, uint32_t tls_size, uint32_t start_routine,
                         uint32_t start_context, uint32_t system_routine, bool suspended, const char *name,
                         bool cdecl_entry = false);
+// The current thread is about to wait (or end): the threads it created that wait for that are let go (k_thread.cpp
+// creator_first). Called at every wait of the kernel's; cheap when it created none.
+void kthread_creator_waits();
 
 // Image sections (image.cpp)
 NTSTATUS image_load_section(struct XbeSectionHeader *section);
