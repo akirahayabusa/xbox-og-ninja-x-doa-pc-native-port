@@ -108,6 +108,7 @@ struct App {
     int dup_pick = -1;                 // the row whose removal is being confirmed (kAskRemoveDup)
     std::vector<saves::Backup> backups;
     bool saves_read = false;
+    bool snap_bottom = false; // --snap-bottom (tests, with --snap): the page drawn scrolled to its end
     int ctl_tab = 0;      // the Controls page's tab: the keyboards (1, or 2 with ports), then the pads (1, or 4); ctl_*()
     std::vector<pads::Pad> pads; // the controllers connected, read while a pad's tab is open (kTimerPads)
     int virtual_pads = 0;        // --virtual-pads (tests: pads SDL makes up)

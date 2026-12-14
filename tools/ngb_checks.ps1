@@ -109,6 +109,9 @@ try {
     # every drop-down list on the pages that hold them, the pad tab): what a change to the launcher's clicks must keep
     $shots = [System.Collections.Generic.List[object]]::new()
     foreach ($p in 0..8) { $shots.Add(@("p$p", @("$p"))) }
+    # and each page scrolled to its end (--snap-bottom): what lies below the window's first screen, as the Install page's
+    # games list with its seventh game, which drew outside its card in 1.1.0
+    foreach ($p in 0..8) { $shots.Add(@("p$p-end", @(--snap-bottom, "$p"))) }
     if ($LauncherFull) {
         foreach ($h in @('image', 'installed', 'register', 'dlc') + (0..27 | ForEach-Object { "$_" })) { $shots.Add(@("help-$h", @('--show-help', $h, '0'))) }
         foreach ($a in 1..14) { $shots.Add(@("ask-$a", @('--show-ask', "$a", '0'))) }
@@ -135,7 +138,7 @@ try {
             }
         }
     }
-    "launcher: $n pictures drawn ($($shots.Count) per game and language$(if ($LauncherFull) { ': pages, panels, confirmations, lists' } else { ': the 9 pages' }))"
+    "launcher: $n pictures drawn ($($shots.Count) per game and language$(if ($LauncherFull) { ': pages, panels, confirmations, lists' } else { ': the 9 pages, at the top and at the end' }))"
     if ($SaveLauncher) {
         New-Item -ItemType Directory -Force $SaveLauncher | Out-Null
         Copy-Item "$l\*.png" $SaveLauncher -Force

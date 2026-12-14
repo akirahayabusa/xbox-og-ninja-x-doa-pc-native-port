@@ -3,6 +3,7 @@
 // DirectWrite in the colours and art of the project's website (launcher/art/SOURCES.md).
 //
 // --snap OUT.png [PAGE]: draw the window at 1180x700 into OUT.png and exit (screenshots for review).
+// --snap-bottom (with --snap): the page scrolled to its end, for what lies below the first screen.
 // --extract IMAGE DEST: install from IMAGE into DEST without the window (tests); the result on the console.
 #include "painter.h"
 
@@ -248,6 +249,10 @@ int snap(const wchar_t *out, int page)
     rt->BeginDraw();
     Painter pt{rt, hero, texture, pay};
     pt.draw();
+    if (g.snap_bottom && g.page_max > 0) { // the first drawing measured the page: again, scrolled to its end
+        g.page_scroll = g.scroll_target = g.page_max;
+        pt.draw();
+    }
     if (!g_hits_out.empty()) write_hits();
     HRESULT hr = rt->EndDraw();
     IWICStream *st = nullptr;
@@ -390,6 +395,7 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int show)
         if (!wcscmp(argv[i], L"--iso") && i + 1 < argc) snap_iso = argv[i + 1]; // with --snap: this image chosen (set_image below)
         if (!wcscmp(argv[i], L"--dlc-iso") && i + 1 < argc) snap_dlc_iso = argv[i + 1]; // with --snap: the packs card's image
         if (!wcscmp(argv[i], L"--show-ask") && i + 1 < argc) g.ask = _wtoi(argv[i + 1]); // with --snap: a confirmation (4 reset)
+        if (!wcscmp(argv[i], L"--snap-bottom")) g.snap_bottom = true; // with --snap: the page scrolled to its end
         if (!wcscmp(argv[i], L"--tab") && i + 1 < argc) g.ctl_tab = _wtoi(argv[i + 1]); // with --snap: the Controls page's tab
         if (!wcscmp(argv[i], L"--hits") && i + 1 < argc) g_hits_out = argv[i + 1]; // with --snap: the click areas (write_hits)
         if (!wcscmp(argv[i], L"--page") && i + 1 < argc) // tests: the window opens on page N (tools/launcher_clicks.ps1)

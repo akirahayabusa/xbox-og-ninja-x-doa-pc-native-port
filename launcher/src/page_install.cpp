@@ -203,10 +203,12 @@ float Painter::update_card(float x, float w, float top, bool busy)
     return cu.bottom + 16;
 }
 
-// The seven games at a glance (Dead or Alive's launcher had its four): installed or not; a click shows that game
+// The games at a glance (Dead or Alive's launcher had its four): installed or not; a click shows that game. Two columns,
+// as many rows as the games need (the card was three rows high for six, and the seventh drew below it)
 float Painter::library_card(float x, float w, float top)
 {
-    D2D1_RECT_F c = {x, top, x + w, top + 50 + 3 * 34 + 8};
+    const int rows = (kGameCount + 1) / 2;
+    D2D1_RECT_F c = {x, top, x + w, top + 50 + rows * 34 + 8};
     float y = card(c, S(Str::AllGames), help_id(Str::AllGames));
     for (int i = 0; i < kGameCount; i++) {
         const bool in = exists(game_path(i)), on = i == g.module, hov = g.hover == kHitLibrary + i;
