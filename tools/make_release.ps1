@@ -11,11 +11,12 @@
 #   - README.md / README.en.md (what both series share: the launcher, installing, the shared settings, online, saves),
 #     README-Ninja-Gaiden(.en).md and README-DOA(.en).md (each series' own), the Chinese and English smoothness guides
 #     and LICENSE.txt. The file list is checked below (2.2.37.4-2.2.37.8 shipped without the READMEs).
-# The launcher's background art is inside its .exe; the programs carry their series' icon (launcher/art, launcher_doa/art:
+# The launcher's background art is inside its .exe; the programs carry their series' icon (launcher/art, launcher_doa/art,
+# launcher_tenchu/art:
 # the exceptions to "no game assets", README, Legal). What the programs write stays in the folder (savedata\,
 # hayabusa.ini, cache\). hayabusa.pdb, hayabusa.map and the launcher's .pdb go into a separate -symbols zip, kept to read
 # crash reports.
-# Build first (PORT_ICON / DOA_ICON / LAUNCHER_ICON default to the series' and the launcher's icons):
+# Build first (PORT_ICON / DOA_ICON / TENCHU_ICON / LAUNCHER_ICON default to the series' and the launcher's icons):
 #   cmake -S loader -B ..\build\release -A Win32
 #   cmake --build ..\build\release --config RelWithDebInfo
 # then: tools\make_release.ps1 -Bin ..\build\release\RelWithDebInfo -GameFolder <folder of x21\ and ng04\>
@@ -74,7 +75,8 @@ foreach ($f in $programs) {
     if ($pv -ne $version) { throw "$f is version $pv, not ${version}: build again" }
 }
 
-# The programs' icon (icon group 1): a build made with PORT_ICON / DOA_ICON / LAUNCHER_ICON empty would ship without one
+# The programs' icon (icon group 1): a build made with PORT_ICON / DOA_ICON / TENCHU_ICON / LAUNCHER_ICON empty would ship
+# without one
 Add-Type @"
 using System; using System.Runtime.InteropServices;
 public static class ReleaseRes {

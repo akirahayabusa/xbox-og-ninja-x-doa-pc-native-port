@@ -200,10 +200,13 @@ target_link_options(hayabusa PRIVATE /SAFESEH:NO /MAP) # hayabusa.map: port addr
 # Dead or Alive's plate: launcher/art/icon.ico, drawn by tools/make_icons.py.
 # DOA_ICON, Dead or Alive's: "DOA" on a plate, drawn by tools/make_doa_icon.ps1 (no game art), as in the DOA port
 # (the user, 2026-12-11: its own icon).
+# TENCHU_ICON, Tenchu 3's: 天诛 (天 alone up to 24 px) on Dead or Alive's plate with an indigo bar, drawn by
+# tools/make_doa_icon.ps1 (no game art; the user chose the indigo one, 2026-12-14).
 # LAUNCHER_ICON, the launcher's: the character Hayabusa over a steel and a red bar crossed, drawn by tools/make_icons.py
 # (no game art; the user, 2026-12-12).
 set(PORT_ICON "${CMAKE_CURRENT_SOURCE_DIR}/../launcher/art/icon.ico" CACHE FILEPATH "Ninja Gaiden's .ico; empty: no icon")
 set(DOA_ICON "${CMAKE_CURRENT_SOURCE_DIR}/../launcher_doa/art/icon.ico" CACHE FILEPATH "Dead or Alive's .ico; empty: no icon")
+set(TENCHU_ICON "${CMAKE_CURRENT_SOURCE_DIR}/../launcher_tenchu/art/icon.ico" CACHE FILEPATH "Tenchu 3's .ico; empty: no icon")
 set(LAUNCHER_ICON "${CMAKE_CURRENT_SOURCE_DIR}/../launcher/art/launcher.ico" CACHE FILEPATH "The launcher's .ico; empty: no icon")
 # target: its icon from the .ico at path (none when path is empty or missing)
 function(ngb_icon target path)
@@ -247,7 +250,7 @@ add_custom_target(doa DEPENDS doa1 doa2 doa3 doax)
 # Tenchu 3 (games/tenchu/): its image ends at 0x01BE6000 (.data's virtual size 0x17A4D1C, project/docs/40), past the
 # default reserve's 0x01090000. RESERVE 0x1C00000 ends it at 0x01C10000: 168 KB past the image's end in all four
 # builds, more than tools/check_xdk.py's 64 KB margin. No icon yet (the user sees it first: project/docs/40).
-ngb_game_program(tenchu3 8 "Tenchu Return from Darkness" "Tenchu: Return from Darkness" "" RESERVE 0x1C00000)
+ngb_game_program(tenchu3 8 "Tenchu Return from Darkness" "Tenchu: Return from Darkness" "${TENCHU_ICON}" RESERVE 0x1C00000)
 
 # The launcher (project/docs/08): installs and starts the game, display / graphics card / controls / saves.
 add_executable(launcher WIN32 ../launcher/src/main.cpp ../launcher/src/ui.cpp ../launcher/src/prefs.cpp ../launcher/src/game.cpp

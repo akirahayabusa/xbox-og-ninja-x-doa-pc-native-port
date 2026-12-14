@@ -228,7 +228,7 @@ xemu 主机设定里填的 DNS 不用，也不再显示：移植版会把游戏�
 - **画面**：游戏只有 4:3，没有宽屏，启动器的画面比例只有 4:3；一个手柄口；没有语音。
 - **联网**：美版作者测过，在标题菜单「XBOX LIVE」登录 Insignia、看排行榜都正常。日版、欧版没测过。
 - **还没测过**：手柄的实际操作和存档写入没在完整游玩里核对过；没有和 xemu 的截图、录音对照；还没有预先做好的着色器
-  （`seed\`），第一次进每个场景会卡一下；还没有自己的图标和启动器主视觉图。遇到问题请附上 `logs\tenchu3.log`。
+  （`seed\`），第一次进每个场景会卡一下；启动器里还没有它的主视觉图（用系列名和斜纹代替）。遇到问题请附上 `logs\tenchu3.log`。
 
 细节与证据见 `project/docs/39_天诛3静态分析.md`、`project/docs/40_天诛3移植计划.md`。
 
@@ -309,9 +309,9 @@ cmake --build build --config RelWithDebInfo
 **SDL3**：配置时 CMake 会下载 SDL3 3.4.18 的源码包（校验 SHA256）并与程序一起编译；已有解压好的源码时用
 `-DNGB_SDL3_DIR=<路径>`，不再下载。
 
-**图标**：忍者龙剑传的两个程序默认带 `launcher/art/icon.ico`（龙剑），死或生的四个带 `launcher_doa/art/icon.ico`，天诛 参暂时没有图标，启动器带 `launcher/art/launcher.ico`（见"法律声明"；
+**图标**：忍者龙剑传的两个程序默认带 `launcher/art/icon.ico`（龙剑），死或生的四个带 `launcher_doa/art/icon.ico`，天诛 参带 `launcher_tenchu/art/icon.ico`，启动器带 `launcher/art/launcher.ico`（见"法律声明"；
 前一个和启动器的由 `tools/make_icons.py` 画）。要换别的图标或不要图标，配置时用
-`-DPORT_ICON=<.ico 路径>` / `-DDOA_ICON=<.ico 路径>` / `-DLAUNCHER_ICON=<.ico 路径>`，或设为空。
+`-DPORT_ICON=<.ico 路径>` / `-DDOA_ICON=<.ico 路径>` / `-DTENCHU_ICON=<.ico 路径>` / `-DLAUNCHER_ICON=<.ico 路径>`，或设为空。
 
 **发布包**：运行 `tools\make_release.ps1 -Bin <构建目录>\RelWithDebInfo -GameFolder <忍者龙剑传的游戏> -DoaGameFolder <死或生的游戏>`，得到
 `dist\xbox-og-ninja-x-doa-pc-launcher-<版本>-win32.zip`（启动器、七个游戏程序、`hayabusa.dll`、`seed\`、三组中英文 README、LICENSE）与符号包。
@@ -382,7 +382,8 @@ Koei Tecmo 的商标，Tenchu（天诛）是 FromSoftware 的商标，Xbox 是 M
 - 启动器的背景图：忍者龙剑传的取自作者自己的网站，其中隼龙的主视觉版权属于 Koei Tecmo；死或生的是在本移植里运行游戏时截的图，
   版权属于 Koei Tecmo。
 - 程序图标：忍者龙剑传的是游戏里龙剑的贴图，放在作者画的底板上（`tools/make_icons.py`）；死或生的是作者画的「DOA」字样
-  （`tools/make_doa_icon.ps1`）；启动器的是作者画的「隼」字和交叉的两条斜条（`tools/make_icons.py`）。后两个不含游戏美术。
+  （`tools/make_doa_icon.ps1`）；天诛 参的是同一块底板、靛蓝斜条上作者画的「天诛」字样（同一脚本）；启动器的是作者画的「隼」字和
+  交叉的两条斜条（`tools/make_icons.py`）。后三个不含游戏美术。
 - 作者本人的两张收款码。
 
 它们都只用于这个非商业粉丝移植的界面和说明，出处见 `launcher/art/SOURCES.md`。各系列说明里的截图出处见

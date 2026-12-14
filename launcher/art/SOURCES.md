@@ -42,6 +42,15 @@ Drawn by `tools/make_icons.py`, no game art (the author's choice, 2026-12-12: "�
 Gaiden) and a red one (Dead or Alive) crossed as an X under a bone-white 隼 (Microsoft YaHei Bold) with a dark outline, on
 the same plate. SHA-256 `12dba5ba13c0b73e8429`. Carried through LAUNCHER_ICON (loader/CMakeLists.txt).
 
+## `launcher_tenchu/art/icon.ico`: Tenchu 3's program icon
+
+Drawn by `tools/make_doa_icon.ps1`, no game art: Dead or Alive's plate (dark rounded square, gold edge) with an indigo bar
+instead of its red one, and 天诛 in bone white (Microsoft YaHei Bold) with a dark outline; at 16 and 24 pixels 天 alone,
+since 诛 cannot be read there. The author chose this one over the same plate with the red bar on 2026-12-14 (the red one
+is hard to tell from Dead or Alive's in the taskbar). Command: `-Out launcher_tenchu/art/icon.ico -Text "\u5929\u8bdb"
+-SmallText "\u5929" -Font "Microsoft YaHei" -Style Bold -Stretch 1 -Height 150 -Bar indigo`. SHA-256
+`ecad5b258de89479c4be`. Carried through TENCHU_ICON (loader/CMakeLists.txt).
+
 ## `pay_wechat.jpg`, `pay_alipay.jpg`: the author's payment codes
 
 The author's own WeChat Pay and Alipay receiving codes, given on 2026-10-23 for the launcher's "支持作者" (Support) page
