@@ -111,7 +111,7 @@ try {
     foreach ($p in 0..8) { $shots.Add(@("p$p", @("$p"))) }
     # and each page scrolled to its end (--snap-bottom): what lies below the window's first screen, as the Install page's
     # games list with its seventh game, which drew outside its card in 1.1.0
-    foreach ($p in 0..8) { $shots.Add(@("p$p-end", @(--snap-bottom, "$p"))) }
+    foreach ($p in 0..8) { $shots.Add(@("p$p-end", @('--snap-bottom', "$p"))) }
     if ($LauncherFull) {
         foreach ($h in @('image', 'installed', 'register', 'dlc') + (0..27 | ForEach-Object { "$_" })) { $shots.Add(@("help-$h", @('--show-help', $h, '0'))) }
         foreach ($a in 1..14) { $shots.Add(@("ask-$a", @('--show-ask', "$a", '0'))) }
