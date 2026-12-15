@@ -73,4 +73,21 @@ Result prepare(const std::wstring &cache, const std::wstring &file, Mode mode, S
 // The music cache files whose key is not in used (their music gone from the folder, or changed) deleted; how many
 int prune(const std::wstring &cache, const std::vector<std::wstring> &used);
 
+// Held by whoever converts into a cache folder (the game program's worker, the launcher's conversion), a mutex named after
+// the folder: two programs never write the same song at once (one's failure could then be noted over the other's song),
+// and the game's start clears half-written songs only while no one converts. Released when it goes; a holder that died
+// leaves it to the next (an abandoned mutex is taken).
+class CacheLock {
+public:
+    explicit CacheLock(const std::wstring &cache);
+    ~CacheLock();
+    CacheLock(const CacheLock &) = delete;
+    CacheLock &operator=(const CacheLock &) = delete;
+    bool try_take(); // without waiting; true: held
+    void take();     // waiting for the other holder
+private:
+    void *h_ = nullptr;
+    bool held_ = false;
+};
+
 } // namespace music

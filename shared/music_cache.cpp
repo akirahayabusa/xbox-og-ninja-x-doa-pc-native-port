@@ -82,13 +82,22 @@ bool exists(const std::wstring &p)
 }
 bool hex4(const std::wstring &n) { return n.size() == 4 && std::all_of(n.begin(), n.end(), iswxdigit); }
 
+// The file's full path as Windows spells it: the launcher (its folder dialog) and the game program (--music-dir, an ini
+// edited by hand: "E:/Music", ".\music") name the same file alike, so they find each other's conversions
+std::wstring full_path(const std::wstring &file)
+{
+    wchar_t b[1024];
+    const DWORD n = GetFullPathNameW(file.c_str(), 1024, b, nullptr);
+    return n && n < 1024 ? std::wstring(b, n) : file;
+}
+
 std::wstring cache_key(const std::wstring &file, const WIN32_FILE_ATTRIBUTE_DATA &a)
 {
     uint64_t h = 1469598103934665603ull;
     auto add = [&](const void *p, size_t n) {
         for (size_t i = 0; i < n; i++) h = (h ^ ((const uint8_t *)p)[i]) * 1099511628211ull;
     };
-    const std::wstring l = lower(file);
+    const std::wstring l = lower(full_path(file));
     add(l.data(), l.size() * 2);
     add(&a.nFileSizeLow, 4), add(&a.nFileSizeHigh, 4), add(&a.ftLastWriteTime, 8), add(&kConverter, 4);
     wchar_t b[24];
@@ -360,6 +369,36 @@ Result prepare(const std::wstring &cache, const std::wstring &file, Mode mode, S
     write_note(note, direct ? "direct" : "wma", std::to_string(r.ms), r.title);
     r.host = direct ? file : wma;
     return res;
+}
+
+CacheLock::CacheLock(const std::wstring &cache)
+{
+    const std::wstring path = lower(full_path(cache));
+    uint64_t h = 1469598103934665603ull;
+    for (wchar_t c : path) h = (h ^ (uint16_t)c) * 1099511628211ull;
+    wchar_t name[64];
+    swprintf(name, 64, L"Local\\HayabusaMusicCache-%016llx", (unsigned long long)h);
+    h_ = CreateMutexW(nullptr, FALSE, name);
+}
+CacheLock::~CacheLock()
+{
+    if (held_) ReleaseMutex(h_);
+    if (h_) CloseHandle(h_);
+}
+bool CacheLock::try_take()
+{
+    if (!h_) return held_ = true; // no mutex (out of handles): as before there was one
+    const DWORD w = WaitForSingleObject(h_, 0);
+    return held_ = w == WAIT_OBJECT_0 || w == WAIT_ABANDONED;
+}
+void CacheLock::take()
+{
+    if (!h_) {
+        held_ = true;
+        return;
+    }
+    const DWORD w = WaitForSingleObject(h_, INFINITE);
+    held_ = w == WAIT_OBJECT_0 || w == WAIT_ABANDONED;
 }
 
 int prune(const std::wstring &cache, const std::vector<std::wstring> &used)

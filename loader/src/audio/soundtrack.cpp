@@ -168,6 +168,12 @@ DWORD WINAPI worker(void *)
     }
     wait_for_game();
     CoInitializeEx(nullptr, COINIT_MULTITHREADED);
+    music::CacheLock lock(g_cache); // held to the end: the launcher converting into the same cache is waited for
+    if (!lock.try_take()) {
+        logf("[soundtrack] the launcher is converting music into the cache: waiting for it");
+        lock.take();
+        logf("[soundtrack] the launcher's conversion ended");
+    }
     if (!music::can_encode()) // asked first: it opens every WMA encoder
         logf("[soundtrack] Windows has no WMA encoder (Media Foundation without it: some Wine / Proton set-ups): the music "
              "folder's WMA files that need no conversion are used, the other music files are left out");
@@ -210,9 +216,12 @@ void start(const std::wstring &hdd)
     CreateDirectoryW((g_cfg.port_dir + L"\\cache").c_str(), nullptr);
     g_cache = g_cfg.port_dir + L"\\cache\\music";
     CreateDirectoryW(g_cache.c_str(), nullptr);
-    { // the databases and parts of a run before
+    { // the databases and parts of a run before; the parts only while no one converts (the launcher may be: music.cpp)
+        music::CacheLock lock(g_cache);
+        const bool parts = lock.try_take();
         WIN32_FIND_DATAW fd;
         for (const wchar_t *pat : {L"\\ST_*.DB", L"\\*.part.wma"}) {
+            if (!parts && !wcscmp(pat, L"\\*.part.wma")) continue;
             HANDLE h = FindFirstFileW((g_cache + pat).c_str(), &fd);
             if (h == INVALID_HANDLE_VALUE) continue;
             do DeleteFileW((g_cache + L"\\" + fd.cFileName).c_str());
@@ -233,10 +242,7 @@ void start(const std::wstring &hdd)
     for (stdb::Soundtrack t : copied) {
         if (g_tracks.size() >= stdb::kMaxSoundtracks) break;
         // the same soundtrack as one of the saves' (the console's MUSIC folder copied to both): once
-        if (std::any_of(own.begin(), own.end(), [&](const stdb::Soundtrack &o) {
-                return o.id == t.id && o.name == t.name && o.songs.size() == t.songs.size();
-            }))
-            continue;
+        if (std::any_of(own.begin(), own.end(), [&](const stdb::Soundtrack &o) { return stdb::same(o, t); })) continue;
         const uint32_t id = free_id(t.id); // its own when free
         std::vector<stdb::Song> songs;
         for (stdb::Song s : t.songs) {

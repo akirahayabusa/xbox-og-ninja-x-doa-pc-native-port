@@ -43,5 +43,8 @@ std::vector<uint8_t> build(const std::vector<Soundtrack> &tracks);
 // A name cut to fit with its zero after it (kNameUnits - 1 units, not in the middle of a surrogate pair); build cuts only
 // names longer than kNameUnits (a console's database may have names of all 32 units)
 std::u16string fit_name(const std::u16string &s);
+// The same soundtrack in two databases (a console's MUSIC folder copied both into the saves and into the music folder):
+// its id, name and song count the same
+inline bool same(const Soundtrack &a, const Soundtrack &b) { return a.id == b.id && a.name == b.name && a.songs.size() == b.songs.size(); }
 
 } // namespace stdb
