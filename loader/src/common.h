@@ -194,6 +194,8 @@ struct Config {
     bool ms_copy = true;       // press-file "cfg:mscopy:0": CopyRects counts a multisampled back buffer in Xbox pixels, not its
                                // samples (d3d/device.cpp bb_samples; Tenchu 3's cutscenes then fill half the screen)
     bool draw_copy = true;     // press-file "cfg:drawcopy:0": scaled copies between host textures by StretchRect, not a draw
+    bool rt_unbind_epoch = true; // press-file "cfg:rtunbind:0": a render target left for another does not count as changed, as
+                                 // before 1.2.2: a copy made of it while it was bound stays in use (d3d/device.cpp bind_render_target)
     bool vs_divide_fix = true; // press-file "cfg:vsdivide:0": refraction coordinates divided per vertex, as the game does
     bool vs_tex_w = true;      // press-file "cfg:progw:0": a vertex program's texture coordinates not divided by their w when the
                                // pixels are the fixed pipeline's (d3d/vshader.cpp vs_tex_w_stages)

@@ -75,7 +75,7 @@ struct HostRT {
     uint32_t w = 0, h = 0;   // host size (Xbox size x render scale)
     uint32_t xw = 0, xh = 0; // Xbox size
     float sx = 0, sy = 0;    // the scale it was made with (1 for the small post-processing buffers)
-    uint32_t epoch = 0;      // times bound for drawing (its contents may have changed since)
+    uint32_t epoch = 0;      // its version: counted when bound for drawing and when left (bind_render_target), and by copies into it
     IDirect3DTexture9 *smooth = nullptr; // box-filtered copy for the game's blur taps (scaled small buffers)
     uint32_t smooth_epoch = ~0u, smooth_serial = ~0u;
     IDirect3DTexture9 *reduced = nullptr; // at its Xbox size, box-filtered: what a small buffer is drawn from (reduced_rt)
@@ -1310,6 +1310,15 @@ void bind_render_target(Surface *rt, Surface *z)
         }
     }
     g_owner[mem_key(rt->Data, rw, rh)] = Owner::Color;
+    // The target being left was drawn into while bound, after any copy made of it then: smoothed_rt makes one when a draw
+    // samples the target it draws into, also from a stage that has it set but does not use it. Leaving it is a new version,
+    // so its copies are made again where it is next read. DOAX's item tiles: each item is drawn into the 256x128 icon target
+    // (cleared, background, the item), then onto the screen from it; the clear's first draw still had the target on its
+    // unused stage 1, and the tile was drawn from that copy of the cleared target: black (shadow map scale above 1x only).
+    if (g_cfg.rt_unbind_epoch) {
+        auto left = g_rts.find(g_cur_key);
+        if (left != g_rts.end() && left->second.tex == g_cur_rt) left->second.epoch++;
+    }
     h.epoch++;
     if (msc) {
         d->SetRenderTarget(0, msc);
