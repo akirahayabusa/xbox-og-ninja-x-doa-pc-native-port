@@ -110,7 +110,7 @@ music::Result make_ready(const std::wstring &file, music::Song &r, std::vector<s
 // ---- The music folder ---------------------------------------------------------------------------------------------
 
 // A folder's songs made ready, in its order; false (cached_only) when one is not in the cache yet. The files left out (noted
-// in the cache: unreadable, not converted, no encoder) are left out at the start too: before 2026-12-16 one such file kept
+// in the cache: unreadable, not converted, no encoder) are left out at the start too: before 2026-12-15 one such file kept
 // its folder out of every start.
 bool folder_ready(const music::Folder &f, bool cached_only, std::vector<music::Song> &ready, std::vector<std::wstring> &names,
                   std::vector<std::wstring> &used, int &left_out)

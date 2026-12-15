@@ -65,7 +65,7 @@ inline bool left_out(Result r) { return r == Result::Unreadable || r == Result::
 // A music file made ready in the cache folder `cache` (which must exist). key: its cache name (set unless the file is
 // gone), for prune. cancel: read between the conversion's samples; convert_ms: how long a conversion took.
 // A file left out is noted in the cache too (unreadable, failed, no encoder): CacheOnly gives that result, so a game's
-// start lists its folder without it (before 2026-12-16 one such file kept its whole folder out of every start); Look and
+// start lists its folder without it (before 2026-12-15 one such file kept its whole folder out of every start); Look and
 // Convert try it again (a file read wrongly once, a Media Feature Pack installed since).
 Result prepare(const std::wstring &cache, const std::wstring &file, Mode mode, Song &song, std::wstring &key,
                const std::atomic<bool> *cancel = nullptr, uint32_t *convert_ms = nullptr);

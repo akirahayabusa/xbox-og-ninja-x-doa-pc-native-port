@@ -17,7 +17,7 @@ const char *const kGlobal[] = {
     "online_insigniadns", "online_lan",    "online_lan_ip",   "online_upnp",        // and this PC's network
     "voice_microphone", "voice_speaker",                                            // the voice devices
     "multicore",      "timer_vblank",                                               // the CPU cores, the fixed clock
-    "music_dir",                                       // the player's music as the console's soundtracks (2026-12-16)
+    "music_dir",                                       // the player's music as the console's soundtracks (2026-12-15)
 };
 
 // Each game's section and the settings it does not have (known_games.inc)
