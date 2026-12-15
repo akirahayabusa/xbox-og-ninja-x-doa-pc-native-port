@@ -92,7 +92,8 @@ add_library(hayabusa SHARED
   src/audio/hrtf.cpp
   src/audio/reverb.cpp
   src/audio/soundtrack.cpp
-  src/audio/st_db.cpp
+  ../shared/st_db.cpp
+  ../shared/music_cache.cpp
   src/settings.cpp
   src/game_features.cpp
   src/game_options.cpp
@@ -285,9 +286,9 @@ target_include_directories(ports_test PRIVATE src)
 target_compile_options(ports_test PRIVATE /W3 /utf-8 /EHsc)
 add_custom_command(TARGET ports_test POST_BUILD COMMAND ports_test COMMENT "ports test")
 add_dependencies(hayabusa ports_test)
-# The console's soundtrack database (audio/st_db.cpp), alone (tests/soundtrack_test.cpp)
-add_executable(soundtrack_test ../tests/soundtrack_test.cpp src/audio/st_db.cpp)
-target_include_directories(soundtrack_test PRIVATE src)
+# The console's soundtrack database (shared/st_db.cpp), alone (tests/soundtrack_test.cpp)
+add_executable(soundtrack_test ../tests/soundtrack_test.cpp ../shared/st_db.cpp)
+target_include_directories(soundtrack_test PRIVATE ../shared)
 target_compile_options(soundtrack_test PRIVATE /W3 /utf-8 /EHsc)
 add_custom_command(TARGET soundtrack_test POST_BUILD COMMAND soundtrack_test COMMENT "soundtrack test")
 add_dependencies(hayabusa soundtrack_test)

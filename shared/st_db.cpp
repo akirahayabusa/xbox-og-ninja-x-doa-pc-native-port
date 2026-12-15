@@ -1,5 +1,5 @@
 // The soundtrack database (st_db.h): read and written by the layout XAPI reads.
-#include "audio/st_db.h"
+#include "st_db.h"
 
 #include <algorithm>
 #include <cstring>

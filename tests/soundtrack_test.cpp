@@ -1,6 +1,6 @@
-// The soundtrack database (loader/src/audio/st_db.cpp) alone: built, then read back by the offsets XAPI reads (st_db.h),
+// The soundtrack database (shared/st_db.cpp) alone: built, then read back by the offsets XAPI reads (st_db.h),
 // and by parse. Run by every build (loader CMakeLists.txt soundtrack_test; a failure fails it).
-#include "audio/st_db.h"
+#include "st_db.h"
 
 #include <cstdio>
 
