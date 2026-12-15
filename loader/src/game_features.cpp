@@ -22,6 +22,8 @@ bool running_unknown() { return !g_cfg.profile; }
 //  saved volumes                 x                            x
 //  Live boxes cancel (2)         Ngb(3)                       Ng04(3)     Ng04(3)
 //
+// and Dead or Alive Xtreme the player's music as its soundtracks (the only one of the seven whose code lists them)
+//
 // (1) where the build's address of it is known (BuildProfile::aspect_const, ::wide2d)
 // (2) only when the port's own Xbox Live dashboard cannot run (main.cpp)
 // (3) where the build has their addresses (BuildProfile::patch_sites, games/patch_sites.h)
@@ -48,10 +50,12 @@ Patches patches_for(const BuildProfile *p)
     case Game::NinjaGaiden2004:
         if (main) r.saved_volumes = true; // found by its bytes in any build
         break;
+    case Game::DeadOrAliveXtreme:
+        r.soundtracks = true; // docs/42 §3
+        [[fallthrough]];
     case Game::DeadOrAlive1:
     case Game::DeadOrAlive2:
     case Game::DeadOrAlive3:
-    case Game::DeadOrAliveXtreme:
         r.doa = true;
         break;
     case Game::Black:

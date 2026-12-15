@@ -8,6 +8,7 @@
 #include <algorithm>
 #include <vector>
 
+#include "audio/soundtrack.h"
 #include "build_profile.h"
 #include "game_features.h"
 #include "d3d/dispatch.h"
@@ -864,6 +865,9 @@ int run(void *reserve, unsigned reserve_size)
     if (pt.black) install_black(); // BLACK's own patches and hooks (games/black/black.cpp)
     if (pt.doa) install_doa();     // Dead or Alive's own (games/doa/doa.cpp)
     if (pt.doa_save_xnaddr_call) install_doa_save_address(pt.doa_save_xnaddr_call);
+    // the player's music: only for a game that lists soundtracks (music_dir is every game's setting, chosen in one)
+    if (pt.soundtracks) soundtrack::start(host_full_path(g_cfg.hdd_dir));
+    else if (!g_cfg.music_dir.empty()) logf("[soundtrack] a music folder is set; this game does not list soundtracks: not used");
     // A widescreen shape other than 16:9 where the build's 16/9 constant is known; the others keep 16:9
     if (pt.aspect) install_ngb_aspect();
     else g_cfg.aspect_w = 16, g_cfg.aspect_h = 9;

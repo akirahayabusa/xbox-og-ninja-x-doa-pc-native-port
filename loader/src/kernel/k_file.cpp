@@ -425,7 +425,6 @@ bool kfile_init()
     }
     ensure_dir(hdd + L"\\Partition1\\TDATA");
     ensure_dir(hdd + L"\\Partition1\\UDATA");
-    soundtrack::start(hdd);
     logf("files: \\Device\\CdRom0 = %s (read-only), \\Device\\Harddisk0\\Partition1-5 = %s\\PartitionN", narrow(game).c_str(),
          narrow(hdd).c_str());
     return true;

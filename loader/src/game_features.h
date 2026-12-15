@@ -27,6 +27,9 @@ struct Patches {
     bool music51 = false;        // the music player's six channels at -96 dB (Ninja Gaiden Black's 5.1 music)
     bool cpu_textures = false;   // the ripple textures the game makes on the CPU, kept
     bool saved_volumes = false;  // the saved sound volumes at a cold start
+    // the player's music as its soundtracks (audio/soundtrack.h; music_dir): only a game whose own code lists them
+    // (docs/42 §3: of the seven, Dead or Alive Xtreme's radio); the others do none of its work (scan, convert, prune)
+    bool soundtracks = false;
     // Ⓐ on the Live boxes' dashboard choices when the port's dashboard cannot run: cancel as Ⓑ (ngb_livedash.cpp)
     const PatchSites *live_boxes = nullptr;
 };
