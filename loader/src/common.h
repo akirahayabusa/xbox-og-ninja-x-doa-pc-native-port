@@ -135,6 +135,8 @@ struct Config {
                                    // (the NIC reports no link and drops what it is given: net/nvnet.cpp)
     std::wstring music_dir;    // --music-dir / hayabusa.ini music_dir: the player's music as the console's soundtracks
                                // (audio/soundtrack.h); empty: the saves' own MUSIC folder only, as before
+    int music_convert_at = 10; // --music-convert-at S (comparison): the music folder's first conversion waits until S seconds
+                               // after the game's first frame; 0: at once (before 2026-12-15: it slowed DOAX's start)
     std::wstring online_eeprom, online_hdd, online_dns; // online_dns: Insignia's DNS server (default 46.101.64.175)
     // hayabusa.ini online_dns_mode: insignia (default) relays every DNS query to online_dns; console sends them where the
     // console's network settings say (manual DNS such as a PC running InsigniaDNS), as the Xbox / xemu would

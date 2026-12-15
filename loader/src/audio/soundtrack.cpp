@@ -282,6 +282,23 @@ bool convert(const std::wstring &in, const std::wstring &out)
     return SUCCEEDED(w->Finalize());
 }
 
+// The first file not in the cache (Media Foundation reads it, then converts it) waits until the game has shown frames for
+// music_convert_at seconds: converting beside the start slowed it (DOAX on the integrated GPU, 200 songs not converted:
+// first frame 0.76 -> 0.86 s, run/st_boot), and a game that reads the list once at its start shows the songs converted in
+// this run only from its next start anyway.
+void wait_for_game()
+{
+    static bool waited;
+    if (waited) return;
+    waited = true;
+    if (g_cfg.music_convert_at <= 0) return;
+    const ULONGLONG t0 = GetTickCount64();
+    while (g_frame_count.load() == 0 && GetTickCount64() - t0 < 60000) Sleep(100);
+    Sleep((DWORD)g_cfg.music_convert_at * 1000);
+    logf("[soundtrack] files not in the cache are read and converted from now on (%d s after the game's first frame)",
+         g_cfg.music_convert_at);
+}
+
 // cached_only: from the cache's note alone (no Media Foundation; at the start, before the game runs)
 bool make_ready(const std::wstring &file, Ready &r, std::vector<std::wstring> &used, bool cached_only = false)
 {
@@ -295,6 +312,7 @@ bool make_ready(const std::wstring &file, Ready &r, std::vector<std::wstring> &u
         return true;
     }
     if (cached_only) return false;
+    wait_for_game();
     if (!probe(file, r.ms, r.title, direct)) {
         logf("[soundtrack] %s: not a music file Windows can read", narrow(file).c_str());
         return false;

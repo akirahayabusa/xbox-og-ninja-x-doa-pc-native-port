@@ -132,6 +132,7 @@ void usage()
            "  --no-sdl-pads     XInput controllers only (default: also DualShock, DualSense, Switch and DirectInput pads)\n"
            "  --music-dir D     the music in folder D (MP3, AAC, FLAC, WAV, WMA; a console's MUSIC folder with its\n"
            "                    ST.DB too) as soundtracks the games can play, besides the saves' own\n"
+           "  --music-convert-at S (comparison) its files convert from S seconds after the first frame (default 10; 0: at once)\n"
            "  --online-eeprom F --online-hdd F  online play through Insignia with this registered EEPROM and xemu disk\n"
            "                    image (both only read; hayabusa.ini online = 1, online_eeprom, online_hdd); --offline: off\n"
            "  --online-check F  check the online files (hayabusa.ini or the flags above), write what was found to F, exit\n"
@@ -341,6 +342,11 @@ bool parse_args()
         else if (a == L"--no-creator-first") g_cfg.creator_first = false;
         else if (a == L"--thread-yield-after-create") g_cfg.thread_yield_test = true;
         else if (a == L"--no-file-attr-mask") g_cfg.file_attr_mask = false;
+        else if (a == L"--music-convert-at") {
+            std::wstring v;
+            if (!next(v)) return false;
+            g_cfg.music_convert_at = _wtoi(v.c_str());
+        }
         else if (a == L"--copy-check") g_cfg.copy_check = true;
         else if (a == L"--no-device-hold") g_cfg.device_hold = false;
         else if (a == L"--offline-net-stub") g_cfg.offline_net_stub = true;
