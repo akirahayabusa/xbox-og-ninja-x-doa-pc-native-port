@@ -1457,6 +1457,8 @@ IDirect3DTexture9 *smoothed_rt(HostRT &h, uint32_t draw_serial)
     if (!h.smooth) return h.tex;
     IDirect3DSurface9 *s = nullptr;
     h.smooth->GetSurfaceLevel(0, &s);
+    perf::Scope perf_scope(perf::kRtCopy); // counted with the snapshots (perf report rtcopy_ms, rt_copies)
+    perf::add_rt_copy();
     float c[4] = {0.25f / h.xw, 0.25f / h.xh, 0, 0};
     host3d::end_scene();
     fullscreen_pass(g_box_ps, h.tex, s, nullptr, h.w, h.h, false, c, true);
@@ -1485,6 +1487,8 @@ IDirect3DTexture9 *reduced_rt(HostRT &h)
     if (!h.reduced) return h.tex;
     IDirect3DSurface9 *s = nullptr;
     h.reduced->GetSurfaceLevel(0, &s);
+    perf::Scope perf_scope(perf::kRtCopy); // counted with the snapshots (perf report rtcopy_ms, rt_copies)
+    perf::add_rt_copy();
     float c[4] = {0.25f / h.xw, 0.25f / h.xh, 0, 0};
     host3d::end_scene();
     fullscreen_pass(g_box_ps, h.tex, s, nullptr, h.xw, h.xh, false, c, true);
@@ -1522,6 +1526,8 @@ IDirect3DTexture9 *softened_rt(HostRT &h)
     IDirect3DSurface9 *tmp = nullptr, *out = nullptr;
     h.soft_tmp->GetSurfaceLevel(0, &tmp);
     h.soft->GetSurfaceLevel(0, &out);
+    perf::Scope perf_scope(perf::kRtCopy); // counted with the snapshots (perf report rtcopy_ms, rt_copies)
+    perf::add_rt_copy();
     host3d::end_scene();
     float across[4] = {1.0f / h.w, 0, 0, 0}, down[4] = {0, 1.0f / h.h, 0, 0};
     fullscreen_pass(g_soft_ps, h.tex, tmp, nullptr, h.w, h.h, false, across, false);
