@@ -403,20 +403,48 @@ LONG WINAPI unhandled_filter(EXCEPTION_POINTERS *ep)
 
 } // namespace
 
+// Every thread's place, at a timeout (a game that stood still). Nothing that takes a lock while a thread is suspended: the
+// one suspended may hold it (the heap's, the log's), and the dump then waited forever and the rest went unlogged (a DOAX
+// run that stood still logged 4 of its 10 threads, missing the two that mattered, run/perf_pkg120/doa/doax_old_r2). So
+// each thread is suspended only to take its registers and copy its stack into memory got before, then let go; the log
+// is written once all run again.
 void dump_threads()
 {
+    constexpr int kWords = 0x1000; // 16 KB of stack, as log_stack_trace_ex walks
+    struct Shot {
+        XThread *t;
+        CONTEXT c;
+        int words;
+        std::vector<uint32_t> stack;
+    };
     std::vector<XThread *> threads = xthread_all();
-    for (XThread *t : threads) {
-        if (!t->host_handle || t->host_tid == GetCurrentThreadId()) continue;
-        if (SuspendThread(t->host_handle) == (DWORD)-1) continue;
-        CONTEXT c = {};
-        c.ContextFlags = CONTEXT_FULL;
-        if (GetThreadContext(t->host_handle, &c)) {
-            logf("thread '%s' (tid %lu): eip %08lx %s, esp %08lx", t->name, t->host_tid, c.Eip, where(c.Eip).c_str(), c.Esp);
-            log_stack_trace_ex((const uint32_t *)(uintptr_t)c.Esp, (const uint32_t *)(uintptr_t)(c.Esp + 0x4000));
-        }
-        ResumeThread(t->host_handle);
+    std::vector<Shot> shots(threads.size());
+    for (size_t i = 0; i < threads.size(); i++) {
+        shots[i].t = threads[i];
+        shots[i].words = -1;
+        shots[i].stack.resize(kWords);
     }
+    for (Shot &s : shots) {
+        if (!s.t->host_handle || s.t->host_tid == GetCurrentThreadId()) continue;
+        if (SuspendThread(s.t->host_handle) == (DWORD)-1) continue;
+        s.c = {};
+        s.c.ContextFlags = CONTEXT_FULL;
+        if (GetThreadContext(s.t->host_handle, &s.c)) {
+            const uint32_t *esp = (const uint32_t *)(uintptr_t)s.c.Esp;
+            int n = 0;
+            while (n < kWords && safe_read(esp + n, &s.stack[n])) n++; // to the first unmapped page
+            s.words = n;
+        }
+        ResumeThread(s.t->host_handle);
+    }
+    for (Shot &s : shots) {
+        if (s.words < 0) continue;
+        logf("thread '%s' (tid %lu): eip %08lx %s, esp %08lx", s.t->name, s.t->host_tid, s.c.Eip, where(s.c.Eip).c_str(), s.c.Esp);
+        log_stack_trace_ex(s.stack.data(), s.stack.data() + s.words); // offsets from esp as before
+    }
+    // the threads no dump reached (no handle, or Windows refused): named, so a missing one is not mistaken for none
+    for (Shot &s : shots)
+        if (s.words < 0 && s.t->host_tid != GetCurrentThreadId()) logf("thread '%s' (tid %lu): not dumped", s.t->name, s.t->host_tid);
 }
 
 void install_coverage()
