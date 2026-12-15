@@ -537,6 +537,13 @@ void from_keys(XGamepad &g, const padkeys::Pad &p)
     g.sThumbLX = p.lx, g.sThumbLY = p.ly, g.sThumbRX = p.rx, g.sThumbRY = p.ry;
 }
 
+// Whether the keyboard and the mouse reach the game: the window is in front. A --scripted-input test window never is,
+// so it reads no keys and no mouse (its scripted mouse moves still reach BLACK: games/black/black.cpp mouse_look)
+bool keyboard_front()
+{
+    return !g_cfg.scripted_input && GetForegroundWindow() == host3d::window();
+}
+
 // Esc lets go of the mouse (a click in the window takes it back; input/mouse.h), and the mouse is not these programs'
 // input: its counts are dropped (they only added up before). Once a frame.
 void release_mouse(bool front)
@@ -594,9 +601,8 @@ void read_own_port(uint32_t port, XGamepad &g)
         else if (sdlpad::read_slot(s - ports::kXInput, st)) add_sdl(g, st);
     }
     apply_presses(g, port);
-    if (g_cfg.scripted_input) return note_input(port, g); // no keys either
     padkeys::Pad p = to_keys(g);
-    const bool front = GetForegroundWindow() == host3d::window();
+    const bool front = keyboard_front();
     padkeys::apply_player((int)port, p, front);
     if (port == 0) release_mouse(front);
     from_keys(g, p);
@@ -616,11 +622,10 @@ void read_pad(uint32_t port, XGamepad &g)
     sdlpad::State s;
     if (!g_cfg.scripted_input && sdlpad::read(s)) add_sdl(g, s);
     apply_presses(g, 0);
-    if (g_cfg.scripted_input) return note_input(0, g); // no keys or mouse either
     // The keyboard and mouse: the game's own way where it has one (BLACK's mouse look, key bindings and movie skip:
     // games/black/black.cpp); otherwise keys pressed into the pad and the PC pad's buttons remapped (input/padkeys.cpp)
     padkeys::Pad p = to_keys(g);
-    const bool front = GetForegroundWindow() == host3d::window();
+    const bool front = keyboard_front();
     if (g_game_hooks.pc_input) {
         g_game_hooks.pc_input(p, front, g_script_mx, g_script_my);
     } else {
@@ -777,7 +782,9 @@ uint32_t __stdcall XInputSetState(Device *h, uint8_t *pFeedback)
     PcVibration v = {*(uint16_t *)(pFeedback + 66), *(uint16_t *)(pFeedback + 68)};
     // The game sets the motors every frame; the host call costs ~0.4 ms per pad slot (11% of the frame time in
     // chapter 1, r119 perf), so a change only wakes xinput_thread, which sends it to the attached pads.
-    if (own_ports()) { // to the pads on this port
+    if (g_cfg.scripted_input) {
+        // a --scripted-input test window: the PC's pads belong to whoever is playing, not to the test
+    } else if (own_ports()) { // to the pads on this port
         const uint64_t m = (uint32_t)v.wLeftMotorSpeed << 16 | v.wRightMotorSpeed;
         bool wake = false;
         for (int s = 0; s < ports::kSources; s++) {

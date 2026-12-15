@@ -41,7 +41,8 @@ int buttons_down_now()
 
 void hold(bool on, const char *why)
 {
-    if (on && (g_handed_over || GetForegroundWindow() != g_hwnd || IsIconic(g_hwnd))) return; // only a window in front
+    // only a window in front; a --scripted-input test window never takes the PC's mouse
+    if (on && (g_cfg.scripted_input || g_handed_over || GetForegroundWindow() != g_hwnd || IsIconic(g_hwnd))) return;
     if (on == g_held) return;
     g_held = on;
     g_dx = g_dy = g_buttons = 0;
@@ -107,6 +108,7 @@ void raw_input(HRAWINPUT h)
 void attach(HWND hwnd)
 {
     g_hwnd = hwnd;
+    if (g_cfg.scripted_input) return; // a test window: no raw mouse input (input/xinput.cpp keyboard_front)
     RAWINPUTDEVICE d = {0x01, 0x02, 0, hwnd}; // generic desktop / mouse, while the window is in front
     if (!RegisterRawInputDevices(&d, 1, sizeof d)) logf("[mouse] raw mouse input not available (%lu)", GetLastError());
 }
