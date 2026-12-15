@@ -48,6 +48,16 @@ Taken while running in this port, in [docs/screenshots/doa/](docs/screenshots/do
 - 16:9 and 4:3; DOA1U is the original 4:3.
 - Only the picture settings that work in Dead or Alive are shown: Ninja Gaiden's move flashes, ultrawide shapes and the like are not.
 
+**Your music (DOAX's radio)**
+
+- On the console, songs ripped from CDs play on the RADIO STATION of DOAX's island map. The port does the same: the soundtracks in the saves
+  play as they are, and Your music on the Display page takes a folder whose subfolders are albums, in MP3, M4A/AAC, FLAC, WAV or WMA;
+  a MUSIC folder copied from a console (with its ST.DB) can be chosen too.
+- The game plays only WMA, so other formats are converted once (with Windows' Media Foundation, in the background, two or three seconds a song).
+  Once a folder is chosen the launcher says how many songs need it, about how long and how much space, and starts when you agree;
+  the progress and the song list are on that row.
+- DOAX reads its song list once, when the game starts, and keeps 64 songs: start the game once the conversion is done and the radio has them.
+
 ## Online play notes
 
 - In the game: DOA ONLINE is in MODE SELECT in DOA2U and in the title menu in DOA1U; then sign in with your gamertag.
