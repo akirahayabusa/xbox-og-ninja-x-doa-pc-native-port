@@ -164,16 +164,15 @@ void Painter::music_row(float lx, float cx, float y, float right)
 }
 
 // The song list (the music row's switch): every album in the radio's order, the folder's first (musiclib place), each
-// song's place on the radio (the first kRadioSongs), its length and its state; what the radio will not list dimmed, why
-// on the right (waiting for its conversion, past the radio's 64, a file that cannot be used and the reason)
+// song's place among the player's songs on the radio, its length and its state; what the radio will not list dimmed, why
+// on the right (waiting for its conversion, past the game's list's limits, a file that cannot be used and the reason)
 void Painter::music_list(const musiclib::State &st, float lx, float y, float right)
 {
     const float h = music_height(st, true) - kMusicList;
     fill({lx, y, right, y + h - 6}, kInk, 0.5f, 4);
     stroke({lx, y, right, y + h - 6}, kInk3, 0.9f, 4);
     wchar_t b[512];
-    swprintf(b, 512, S(Str::MusicListNote), musiclib::kRadioSongs);
-    text(b, {lx + 14, y + 8, right - 14, y + 46}, 12, kAsh, 0.85f);
+    text(S(Str::MusicListNote), {lx + 14, y + 8, right - 14, y + 46}, 12, kAsh, 0.85f);
     float yy = y + 50;
     const float top = g.page_scroll - 40, bottom = g.page_scroll + kH + 10; // what shows: only that is drawn
     const float nx = lx + 14, tx = lx + 52, sx = right - 300, dx = sx - 70; // number, title, length, state
@@ -212,7 +211,7 @@ void Painter::music_list(const musiclib::State &st, float lx, float y, float rig
                 uint32_t c = kAsh;
                 switch (r.state) {
                 case musiclib::SongState::Ready:
-                    if (!listed && a.in_game) swprintf(b, 512, S(Str::MusicStPast), musiclib::kRadioSongs), what = b;
+                    if (!listed && a.in_game) what = S(Str::MusicStPast);
                     else what = S(Str::MusicStReady);
                     break;
                 case musiclib::SongState::ToConvert: what = S(Str::MusicStToConvert), c = kGold; break;

@@ -260,7 +260,7 @@ void start(const std::wstring &hdd)
     }
     // the folders whose songs are all in the cache (converted in a run before): in now, before the game reads the list
     // (Dead or Alive Xtreme reads it once, at its start). Their ids after the console's (those keep theirs), their place
-    // first: the game lists no more than 64 songs (0x1C4314), and the music put on the PC is what the player chose here.
+    // first: the music put on the PC is what the player chose here (the radio lists the list's order).
     const DWORD t0 = GetTickCount();
     const size_t console_tracks = g_tracks.size();
     int cached_songs = 0;
@@ -282,9 +282,8 @@ void start(const std::wstring &hdd)
     for (const stdb::Soundtrack &t : g_tracks) all += t.songs.size();
     publish();
     g_on = true;
-    logf("[soundtrack] %d songs of the music folder from the cache (%d folders) in %lu ms; %d songs in all%s",
-         cached_songs, (int)g_started.size(), GetTickCount() - t0, (int)all,
-         all > 64 ? " (Dead or Alive Xtreme's radio lists the first 64: the PC's folders, then the console's)" : "");
+    logf("[soundtrack] %d songs of the music folder from the cache (%d folders) in %lu ms; %d songs in all",
+         cached_songs, (int)g_started.size(), GetTickCount() - t0, (int)all);
     const bool mf = music::load_mf();
     logf("[soundtrack] music folder %s: the saves' %d soundtracks, its ST.DB's %d (%d songs); its music files %s (cache %s)",
          narrow(root).c_str(), (int)own.size(), (int)copied.size(), copied_songs,

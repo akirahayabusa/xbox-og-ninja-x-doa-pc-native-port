@@ -984,8 +984,8 @@ X(MusicListShow, L"歌曲列表 ▾",
   L"Song list ▾")
 X(MusicListHide, L"收起列表 ▴",
   L"Hide list ▴")
-X(MusicListNote, L"电台最多列出 %d 首你的歌，顺序同下：先文件夹里的歌，再主机音乐。编号是电台里的位置，灰色的不会出现在电台里。",
-  L"The radio lists up to %d of your songs, in the order below: the folder's songs first, then the console's. The number is the place on the radio; greyed songs won't be there at the next start.")
+X(MusicListNote, L"电台在游戏自带的歌后面列出下面的歌，顺序同下：先文件夹里的歌，再主机音乐。编号是它们在电台里的次序，灰色的不会出现在电台里。",
+  L"The radio lists these after the game's own songs, in the order below: the folder's songs first, then the console's. The number is their order on the radio; greyed songs won't be there at the next start.")
 X(MusicTagFolder, L"文件夹 · %d 首",
   L"Folder · songs: %d")
 X(MusicTagSaves, L"主机音轨 · 存档里的",
@@ -1004,8 +1004,8 @@ X(MusicStFailed, L"转换失败：点「转换」再试",
   L"Conversion failed: Convert tries again")
 X(MusicStNoEncoder, L"Windows 不能转换这个格式",
   L"Windows can't convert this format")
-X(MusicStPast, L"超出 %d 首，电台不列",
-  L"Past %d: not on the radio")
+X(MusicStPast, L"超出游戏歌单上限，电台不列",
+  L"Past the game's list limit: not on the radio")
 X(MusicSeconds, L"%u 秒",
   L"%u s")
 X(MusicMinutes, L"%u 分钟",
@@ -1052,8 +1052,9 @@ X(HelpMusic, L"让游戏里能选自定义音乐的地方（目前是死或生 �
     L"没在启动器里转换也行：开始游戏后，游戏会在后台转换（不占游戏用的 CPU 核心，不影响帧率、不拖慢开机）。"
     L"但游戏只在开始时读一次歌单，这样转好的歌要到下一次开始游戏才会出现。增删歌也是下次开始游戏时生效。\n\n"
     L"「歌曲列表」按电台里的顺序列出每张专辑和每首歌：编号是它在电台里的位置，旁边是长度和状态。"
-    L"电台（岛上地图的 RADIO STATION）最多列出你的 64 首歌（游戏本身的限制）：先列文件夹里的歌（按文件夹名、文件名），"
-    L"再列主机音乐，超出的在列表里变灰、注明「电台不列」。读不出或转换失败的歌也在列表里写明原因，其余的歌照常可用。"
+    L"电台（岛上地图的 RADIO STATION）在游戏自带的歌后面列出你的全部歌曲：先列文件夹里的歌（按文件夹名、文件名），"
+    L"再列主机音乐。游戏的歌单最多 100 张专辑（存档里的主机音轨先占，每个子文件夹算一张，超过 504 首的拆成几张），"
+    L"超出的在列表里变灰、注明「电台不列」。读不出或转换失败的歌也在列表里写明原因，其余的歌照常可用。"
     L"一张专辑里还有歌没转换时，整张要等转换完才会出现。\n\n"
     L"占用空间：转好的放在程序目录的 cache\\music 里，每分钟音乐约 1.4 MB（100 首约 500 MB）。从文件夹里删掉的歌，"
     L"下次开始游戏时自动删掉它的缓存；点「清除」停用这一项并删掉全部缓存，你的音乐文件不会被动。\n\n"
@@ -1076,9 +1077,10 @@ X(HelpMusic, L"让游戏里能选自定义音乐的地方（目前是死或生 �
     L"uses: the frame rate is not touched and the game starts as fast as before). But the game reads its list once, when "
     L"it starts, so those songs show only from the next start. Songs added or removed also show from the next start.\n\n"
     L"The Song list shows every album and song in the radio's order: the number is the song's place on the radio, then "
-    L"its length and state. The radio (RADIO STATION on the island map) lists at most 64 of your songs, a limit of the "
-    L"game's own: the folder's songs first (by folder and file name), then the console's; the rest are greyed in the list "
-    L"and marked as not on the radio. A song that cannot be read or converted is listed with the reason; the others work "
+    L"its length and state. The radio (RADIO STATION on the island map) lists all your songs after the game's own: the "
+    L"folder's songs first (by folder and file name), then the console's. The game's list holds up to 100 albums (the "
+    L"console soundtracks in the saves first, then one per folder, a folder of more than 504 songs as several); the rest "
+    L"are greyed in the list and marked as not on the radio. A song that cannot be read or converted is listed with the reason; the others work "
     L"as usual. An album with songs still to convert shows once all of it is converted.\n\n"
     L"Space: the converted songs are kept in cache\\music in the program's folder, about 1.4 MB a minute of music (some "
     L"500 MB for 100 songs). A song taken out of the folder has its copy deleted the next time the game starts; Clear "

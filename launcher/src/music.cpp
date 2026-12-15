@@ -61,21 +61,38 @@ SongState song_state(music::Result r, bool no_mf)
 
 // Which songs the game lists from its next start, and the counts, as the game program makes its list (loader
 // audio/soundtrack.cpp start): the music folder's folders whose songs are all ready or left out, in order, then the
-// saves' soundtracks, then the folder's ST.DB's; the radio the first kRadioSongs of them. (Not modelled: the game's
-// limits far past the radio's, 100 soundtracks and 504 songs a folder, which split or drop folders only past them.)
+// saves' soundtracks, then the folder's ST.DB's. The database holds stdb::kMaxSoundtracks soundtracks: the console's
+// are put in first, then the folders, one of more than stdb::kMaxSongs songs as several, while there is room; the
+// radio's menu the first kRadioSongs of them all.
 void place(State &s)
 {
     s.ready = s.to_convert = s.left_out = s.radio = 0;
     s.convert_ms = 0;
+    int tracks = 0; // the database's soundtracks taken: the console's first
+    for (const Album &a : s.albums)
+        if (a.source != Source::Folder) tracks++;
+    tracks = std::min(tracks, stdb::kMaxSoundtracks);
+    int console = 0; // the console's soundtracks met
     for (Album &a : s.albums) {
         bool waits = false, any = false;
+        int ready = 0;
         for (const SongRow &r : a.songs) {
             waits |= r.state == SongState::ToConvert;
             any |= r.state == SongState::Ready;
+            ready += r.state == SongState::Ready;
         }
         a.in_game = any && !waits;
+        int room = 0; // of its ready songs, how many the database takes
+        if (a.source != Source::Folder) {
+            room = console++ < stdb::kMaxSoundtracks ? ready : 0;
+        } else if (a.in_game) {
+            const int parts = std::min((ready + stdb::kMaxSongs - 1) / stdb::kMaxSongs, stdb::kMaxSoundtracks - tracks);
+            tracks += parts;
+            room = parts * stdb::kMaxSongs;
+        }
         for (SongRow &r : a.songs) {
-            r.radio = a.in_game && r.state == SongState::Ready && s.radio < kRadioSongs ? ++s.radio : 0;
+            const bool in = a.in_game && r.state == SongState::Ready && room-- > 0;
+            r.radio = in && s.radio < kRadioSongs ? ++s.radio : 0;
             if (a.source != Source::Folder) continue;
             if (r.state == SongState::Ready) s.ready++;
             else if (r.state == SongState::ToConvert) s.to_convert++, s.convert_ms += r.ms;

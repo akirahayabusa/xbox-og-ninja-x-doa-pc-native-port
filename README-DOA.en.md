@@ -56,7 +56,7 @@ Taken while running in this port, in [docs/screenshots/doa/](docs/screenshots/do
 - The game plays only WMA, so other formats are converted once (with Windows' Media Foundation, in the background, two or three seconds a song).
   Once a folder is chosen the launcher says how many songs need it, about how long and how much space, and starts when you agree;
   the progress and the song list are on that row.
-- DOAX reads its song list once, when the game starts, and keeps 64 songs: start the game once the conversion is done and the radio has them.
+- DOAX reads its song list once, when the game starts: start the game once the conversion is done and the radio has them. The radio lists every song, up to the game list's 100 albums.
 
 ## Online play notes
 

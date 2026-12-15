@@ -8,9 +8,11 @@
 
 namespace musiclib {
 
-// Dead or Alive Xtreme's radio lists no more than 64 of the player's songs (its 0x1C4314; docs/42 §5), the music folder's
-// first, then the console's (loader audio/soundtrack.cpp start)
-constexpr int kRadioSongs = 64;
+// Dead or Alive Xtreme's radio lists every song of the soundtrack database after its own 23, the music folder's first,
+// then the console's (loader audio/soundtrack.cpp start; docs/42 §5). Its 64 (0x1C4314) is only a cache of the songs'
+// names (0x1C4FD0 reads the others from the database). Its menu holds 10000 entries (0x3AF220 +0x648, set at 0xE3C51,
+// refused past it at 0xB8880): 9977 of the player's songs. The database's own limits: shared/st_db.h.
+constexpr int kRadioSongs = 10000 - 23;
 
 enum class SongState {
     Ready,      // the game plays it (converted, or a WMA used as it is; a console soundtrack's song)
@@ -24,7 +26,7 @@ struct SongRow {
     std::wstring file;  // the music file (empty: a console soundtrack's song)
     uint32_t ms = 0;    // 0: not known (a file Windows cannot read)
     SongState state = SongState::Ready;
-    int radio = 0; // its place in the radio's list from the game's next start (1..kRadioSongs); 0: not listed
+    int radio = 0; // its place among the player's songs on the radio from the game's next start; 0: not listed
 };
 enum class Source { Folder, Saves, ConsoleCopy }; // a folder of music files; a soundtrack in the saves; one in the folder's ST.DB
 struct Album {
@@ -45,7 +47,7 @@ struct State {
     std::vector<Album> albums; // in the game's order: the folder's, then the saves' soundtracks, then its ST.DB's
     // of the folder's songs: ready, waiting for a conversion, left out (unreadable, failed, no encoder)
     int ready = 0, to_convert = 0, left_out = 0;
-    int radio = 0;            // songs the radio lists (at most kRadioSongs)
+    int radio = 0;            // songs the radio lists
     uint64_t convert_ms = 0;  // the length of the songs waiting for a conversion
     // seconds of music converted in a second: measured while converting; 60 before that (the game's own conversions on
     // an i7-1165G7 laptop, run/doax_st: MP3 86, M4A 53)
