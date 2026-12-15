@@ -282,10 +282,11 @@ bool convert(const std::wstring &in, const std::wstring &out)
     return SUCCEEDED(w->Finalize());
 }
 
-// The first file not in the cache (Media Foundation reads it, then converts it) waits until the game has shown frames for
-// music_convert_at seconds: converting beside the start slowed it (DOAX on the integrated GPU, 200 songs not converted:
-// first frame 0.76 -> 0.86 s, run/st_boot), and a game that reads the list once at its start shows the songs converted in
-// this run only from its next start anyway.
+// The worker's Media Foundation work (the encoder check, reading and converting files not in the cache) waits until the
+// game has shown frames for music_convert_at seconds: beside the start it slowed it (DOAX on the integrated GPU, 200 songs
+// not converted: first frame 0.73 -> 0.82 s with only the conversions waiting, 0.76 -> 0.86 s with nothing waiting;
+// run/st_boot*). The songs in the cache are in the list from start() already, and a game that reads the list once at its
+// start shows the songs converted in this run only from its next start anyway.
 void wait_for_game()
 {
     static bool waited;
@@ -295,7 +296,7 @@ void wait_for_game()
     const ULONGLONG t0 = GetTickCount64();
     while (g_frame_count.load() == 0 && GetTickCount64() - t0 < 60000) Sleep(100);
     Sleep((DWORD)g_cfg.music_convert_at * 1000);
-    logf("[soundtrack] files not in the cache are read and converted from now on (%d s after the game's first frame)",
+    logf("[soundtrack] the music folder's files are looked at from now on (%d s after the game's first frame)",
          g_cfg.music_convert_at);
 }
 
@@ -312,7 +313,6 @@ bool make_ready(const std::wstring &file, Ready &r, std::vector<std::wstring> &u
         return true;
     }
     if (cached_only) return false;
-    wait_for_game();
     if (!probe(file, r.ms, r.title, direct)) {
         logf("[soundtrack] %s: not a music file Windows can read", narrow(file).c_str());
         return false;
@@ -451,6 +451,7 @@ DWORD WINAPI worker(void *)
         if (g_game_cpu && (proc & ~g_game_cpu)) SetThreadAffinityMask(GetCurrentThread(), proc & ~g_game_cpu);
         SetThreadPriority(GetCurrentThread(), THREAD_PRIORITY_BELOW_NORMAL);
     }
+    wait_for_game();
     CoInitializeEx(nullptr, COINIT_MULTITHREADED);
     {
         Com<IMFMediaType> t;

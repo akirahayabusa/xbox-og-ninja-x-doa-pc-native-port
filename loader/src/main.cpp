@@ -132,7 +132,7 @@ void usage()
            "  --no-sdl-pads     XInput controllers only (default: also DualShock, DualSense, Switch and DirectInput pads)\n"
            "  --music-dir D     the music in folder D (MP3, AAC, FLAC, WAV, WMA; a console's MUSIC folder with its\n"
            "                    ST.DB too) as soundtracks the games can play, besides the saves' own\n"
-           "  --music-convert-at S (comparison) its files convert from S seconds after the first frame (default 10; 0: at once)\n"
+           "  --music-convert-at S (comparison) its files not in the cache: from S s after the first frame (default 10; 0: at once)\n"
            "  --online-eeprom F --online-hdd F  online play through Insignia with this registered EEPROM and xemu disk\n"
            "                    image (both only read; hayabusa.ini online = 1, online_eeprom, online_hdd); --offline: off\n"
            "  --online-check F  check the online files (hayabusa.ini or the flags above), write what was found to F, exit\n"
