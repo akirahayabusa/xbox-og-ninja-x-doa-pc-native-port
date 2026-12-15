@@ -85,19 +85,23 @@ void __cdecl cri_unlock(void *)
     xk::KeSetBasePriorityThread(xthread_kthread(xthread_current()), priority);
 }
 
-// The count wrappers (at most two a build): the lock on every entry, the game's count kept as it was
+// The count wrappers (at most two a build): the lock on every entry, the game's count kept as it was and returned as
+// the stream joints' wrapper returns it (no caller found reads it). The game's own enter locks through the library's
+// callback slot (0x193A20 calls [0x3B7F70]), which the server's set-up and end leave empty (0x193E60): then it takes no
+// lock at all; these always take the port's.
 volatile int *g_count[2];
 
-template <int I> void __cdecl counted_enter()
+template <int I> int __cdecl counted_enter()
 {
     cri_lock(nullptr);
-    ++*g_count[I];
+    return ++*g_count[I];
 }
 
-template <int I> void __cdecl counted_leave()
+template <int I> int __cdecl counted_leave()
 {
-    --*g_count[I];
+    const int left = --*g_count[I];
     cri_unlock(nullptr);
+    return left;
 }
 
 void jump_to(uint32_t at, void *to)
