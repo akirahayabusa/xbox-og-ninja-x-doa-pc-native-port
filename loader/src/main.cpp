@@ -105,6 +105,7 @@ void usage()
            "  --no-reverb       do not mix the room reverb\n"
            "  --reverb-gain K   room reverb level (default 1.0)\n"
            "  --background      (tests) start minimised without focus, audio muted\n"
+           "  --scripted-input  (tests) the game reads only scripted presses, not the PC's controllers\n"
            "  --no-callback-tls (comparison) the loader's threads that call the game's code get no TLS block\n"
            "  --copy-check      (diagnosis) the first scaled copies between host textures made both ways and compared\n"
            "  --no-device-hold  (comparison) bound textures, palettes, streams, index buffers and render targets are not\n"
@@ -287,6 +288,7 @@ bool parse_args()
             g_cfg.probe[g_cfg.probe_count++] = (uint32_t)wcstoul(v.c_str(), nullptr, 16);
         }
         else if (a == L"--strict") g_cfg.strict = true;
+        else if (a == L"--scripted-input") g_cfg.scripted_input = true;
         else if (a == L"--online-unplugged") g_cfg.online_unplugged = true; // with the online files: no cable
         else if (a == L"--online-config-out") { if (!next(g_cfg.online_config_out)) return false; }
         else if (a == L"--return-xbe") { if (!next(g_cfg.return_xbe)) return false; }

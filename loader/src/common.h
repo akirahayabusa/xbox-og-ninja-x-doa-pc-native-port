@@ -177,6 +177,8 @@ struct Config {
                                // loads the XDK's standard image; hayabusa.ini gpfx, press-file "cfg:gpfx:0/1"
     float reverb_gain = 1.0f;  // --reverb-gain: overall reverb level
     bool background = false;   // --background (tests): window minimised without focus, audio muted
+    bool scripted_input = false; // --scripted-input (tests): the pads read only --press / --press-file presses, not the PC's
+                                 // controllers (XInput pads are global: a player's pad also reached test windows)
     bool callback_tls = true;  // --no-callback-tls: the loader's threads that call the game's code get no TLS block
                                // (kernel/k_thread.cpp callback_tls_size)
     bool thread_resume_first = false; // --thread-resume-first (comparison): a new game thread resumed before its log line

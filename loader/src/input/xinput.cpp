@@ -151,6 +151,7 @@ void load_xinput()
         g_pc_set = (PFN_SetState)GetProcAddress(m, "XInputSetState");
     }
     logf("[input] PC XInput %s; keyboard mapping active when the game window has focus", g_pc_get ? "loaded" : "not available");
+    if (g_cfg.scripted_input) logf("[input] --scripted-input: only scripted presses reach the game; the PC's pads, keyboard and mouse are ignored");
     if (g_pc_get) {
         g_pc_present = probe_slots(0); // once here, so pads already attached work from the first poll
         g_input_wake = CreateEventW(nullptr, FALSE, FALSE, nullptr);
@@ -568,7 +569,8 @@ bool own_ports() { return g_cfg.profile && g_cfg.profile->pad_ports; }
 
 void update_ports()
 {
-    ports::update(g_pc_present.load() | sdlpad::present() << ports::kXInput, g_cfg.pad_ports, g_cfg.pad_swap);
+    const uint32_t real = g_cfg.scripted_input ? 0 : g_pc_present.load() | sdlpad::present() << ports::kXInput;
+    ports::update(real, g_cfg.pad_ports, g_cfg.pad_swap);
     static int8_t told[ports::kSources]; // player 1 .. 4; 0: none
     for (int s = 0; s < ports::kSources; s++) {
         const int8_t now = (int8_t)(ports::port_of(s) + 1);
@@ -587,10 +589,12 @@ void read_own_port(uint32_t port, XGamepad &g)
     for (int s = 0; s < ports::kSources; s++) {
         if (ports::port_of(s) != (int)port) continue;
         sdlpad::State st;
+        if (g_cfg.scripted_input) continue;
         if (s < ports::kXInput) add_slot(g, (DWORD)s);
         else if (sdlpad::read_slot(s - ports::kXInput, st)) add_sdl(g, st);
     }
     apply_presses(g, port);
+    if (g_cfg.scripted_input) return note_input(port, g); // no keys either
     padkeys::Pad p = to_keys(g);
     const bool front = GetForegroundWindow() == host3d::window();
     padkeys::apply_player((int)port, p, front);
@@ -606,12 +610,13 @@ void read_pad(uint32_t port, XGamepad &g)
     memset(&g, 0, sizeof g);
     if (own_ports()) return read_own_port(port, g);
     if (port != 0) return;
-    const uint32_t present = g_pc_present.load(); // empty slots are probed by xinput_thread, not here
+    const uint32_t present = g_cfg.scripted_input ? 0 : g_pc_present.load(); // empty slots are probed by xinput_thread
     for (DWORD i = 0; i < 4; i++)
         if (present & (1u << i)) add_slot(g, i);
     sdlpad::State s;
-    if (sdlpad::read(s)) add_sdl(g, s);
+    if (!g_cfg.scripted_input && sdlpad::read(s)) add_sdl(g, s);
     apply_presses(g, 0);
+    if (g_cfg.scripted_input) return note_input(0, g); // no keys or mouse either
     // The keyboard and mouse: the game's own way where it has one (BLACK's mouse look, key bindings and movie skip:
     // games/black/black.cpp); otherwise keys pressed into the pad and the PC pad's buttons remapped (input/padkeys.cpp)
     padkeys::Pad p = to_keys(g);
