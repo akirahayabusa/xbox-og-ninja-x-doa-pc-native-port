@@ -39,9 +39,15 @@ inline constexpr Wide2D kWide2DNgb = {0x0031DB8C, 0x0013A8E6, 0x00222730, 0x0022
 inline constexpr Wide2D kWide2DNg04Tu = {0x0030F0EC, 0x00137B26, 0x00212410, 0x002124FA};
 
 // The CRI middleware's (ADX, Sofdec) lock made of thread priorities, which the port replaces by one with an owner
-// (kernel/cri_lock.cpp): its two functions (each checked for its first instruction before it is changed)
+// (kernel/cri_lock.cpp): its two functions (each checked for its first instruction before it is changed), and the
+// library's wrappers that take it through a count of their own ("if (!count) lock(); count++" / "if (!--count)
+// unlock()"), each checked byte for byte: a count of all threads, which only the console's scheduling made safe
+struct CriCountedLock {
+    uint32_t enter, leave, count;
+};
 struct CriLockSites {
     uint32_t lock, unlock;
+    CriCountedLock counted[2]; // {0, 0, 0}: none
 };
 
 // The Xbox Communicator (voice headset, input/voice.cpp): XPP's device types of its microphone and headphone, each
