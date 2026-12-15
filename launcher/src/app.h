@@ -9,6 +9,7 @@
 #include "install.h"
 #include "keys.h"
 #include "migrate.h"
+#include "music.h"
 #include "pads.h"
 #include "port_files.h"
 #include "saves.h"
@@ -160,10 +161,14 @@ struct App {
     bool dns_edit = false;
     std::wstring dns_text, dns_note;
     bool dns_note_bad = false;
+    // the music row (musiclib): the folder just chosen (ask to convert once it is read); the song list open
+    bool music_ask = false;
+    bool music_list = false;
+    bool music_close_anyway = false; // the close asked during the music's conversion was confirmed (kAskMusicClose)
 };
 enum { kAskOverwrite = 1, kAskNonEmpty, kAskDelete, kAskReset, kAskUnsavedStart, kAskUnsavedClose, kAskRestore, kAskImport,
        kAskExport, kAskResign, kAskUninstall, kAskNewConsole, kAskRebuildConsole, kAskRemoveDup, kAskImportFolder, kAskCopy, kAskMigrate,
-       kAskCloseInstalling };
+       kAskCloseInstalling, kAskMusicConvert, kAskMusicClose, kAskMusicStart };
 
 // Hit ids: 0..kPageCount-1 the navigation, then these
 enum {
@@ -188,6 +193,7 @@ enum {
     kHitShortcut = 3040, // + GameId: its desktop shortcut (the Install page's list of the games)
     kHitMigrate = 3050, kHitMigrateKeep = 3052, // moving in from an older folder; its console choice (+ 0 here, 1 old)
     kHitMigrateMove = 3054, // its games' choice (+ 0 they stay where they are, 1 they move here)
+    kHitMusicConvert = 3060, kHitMusicList, // the music row's Convert / Resume / Stop, and its song list's switch
 };
 // The Start page's prominent toggles. One entry per card; the click handler and the card share this table,
 // so adding a second one does not duplicate the key or the geometry.
@@ -273,6 +279,7 @@ constexpr UINT_PTR kTimerInstall = 1;
 constexpr UINT_PTR kTimerSetup = 2; // the Insignia Setup Assistant running: look again at the console when it ends
 constexpr UINT_PTR kTimerScroll = 3; // the page sliding to where the wheel sent it
 constexpr UINT_PTR kTimerPads = 4;   // a pad's tab open: the controllers read again
+constexpr UINT_PTR kTimerMusic = 5;  // the music row's work going on (musiclib): drawn again, what follows it when it ends
 constexpr int kPadPlayers = 4;       // the console's controller ports (= loader input/padkeys.h)
 // What the mouse can act on, made as the window is drawn: each control's area and what a click there does, registered by
 // the control itself (button, segmented, drop_list, help_mark, the panels), so none can be drawn without its action (docs/33
@@ -421,8 +428,15 @@ void start_install();
 void install_finished();
 void delete_image();
 void clear_shader_cache();
-bool wma_encoder_present();          // Windows' Media Foundation can make WMA (the music row; loader audio/soundtrack.cpp)
 void clear_music();                  // the music row's Clear: music_dir off and cache\music deleted, asked first
+void music_refresh(bool ask);        // the music folder read again (musiclib::read); ask: offer to convert once read
+void music_convert_request();        // Convert: asked first (how many, how long, the space), or why it cannot
+void music_convert_start();          // the conversion started (agreed), the row followed by kTimerMusic
+void music_ended();                  // the music row's work ended (kTimerMusic): the ask after a folder was chosen
+bool music_space_ok(const musiclib::State &s, std::wstring *why); // room for the conversion
+uint64_t music_free();               // free space where the converted songs go
+std::wstring music_time(uint32_t seconds); // "40 s" / "3 min"
+void request_start();                // Play: asked first while the music converts, or while settings are unsaved
 void set_game_folder(const std::wstring &dir);
 void switch_module(int m, bool remember = true);
 void switch_series(int s);

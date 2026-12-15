@@ -89,6 +89,8 @@ struct Painter {
     // The console's language (hayabusa.ini language: the Xbox's XC_LANGUAGE numbers 1-9), each in its own words
     void sys_lang_list(float x, float y);
     void music_row(float lx, float cx, float y, float right);
+    float music_height(const musiclib::State &st, bool chosen);
+    void music_list(const musiclib::State &st, float lx, float y, float right);
 
     // A value slider over the loader's range (kSliderMin - kSliderMax), with a mark at 1.00 (no change) and the
     // value on the right; dragged with the mouse (wndproc: WM_LBUTTONDOWN / WM_MOUSEMOVE / WM_LBUTTONUP)

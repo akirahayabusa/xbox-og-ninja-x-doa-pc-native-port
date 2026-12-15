@@ -422,30 +422,78 @@ void clear_shader_cache()
                 MB_OK | (ok ? MB_ICONINFORMATION : MB_ICONWARNING));
 }
 
-// Whether Windows' Media Foundation can encode WMA (WMAudioV8), as the game program's music conversion needs (loader
-// audio/soundtrack.cpp wma_type): absent on Windows N / KN without the Media Feature Pack and in some Wine set-ups.
-// Asked once, loaded only here (the launcher does not need Media Foundation otherwise).
-bool wma_encoder_present()
+// The music row's library (musiclib, music.h): the folder read again, on its own thread (synchronously for --snap); ask:
+// the folder was just chosen, so once it is read the conversion is offered (music_ended)
+void music_refresh(bool ask)
 {
-    static int known = -1;
-    if (known >= 0) return known != 0;
-    known = 0;
-    HMODULE plat = LoadLibraryW(L"mfplat.dll"), mf = LoadLibraryW(L"mf.dll");
-    if (!plat || !mf) return false;
-    typedef HRESULT(WINAPI * Startup)(ULONG, DWORD);
-    typedef HRESULT(WINAPI * Types)(REFGUID, DWORD, IUnknown *, IUnknown **);
-    Startup startup = (Startup)GetProcAddress(plat, "MFStartup");
-    Types types = (Types)GetProcAddress(mf, "MFTranscodeGetAudioOutputAvailableTypes");
-    // MFAudioFormat_WMAudioV8 (mfapi.h: the WAVE_FORMAT_WMAUDIO2 subtype)
-    static const GUID kWma2 = {0x00000161, 0x0000, 0x0010, {0x80, 0x00, 0x00, 0xAA, 0x00, 0x38, 0x9B, 0x71}};
-    if (!startup || !types || FAILED(startup(0x00020070 /* MF_VERSION */, 1 /* MFSTARTUP_LITE */))) return false;
-    IUnknown *list = nullptr;
-    // MFT_ENUM_FLAG_ALL; the list is an IMFCollection: any at all is enough
-    if (SUCCEEDED(types(kWma2, 0x3F, nullptr, &list)) && list) {
-        known = 1;
-        list->Release();
+    const std::string v = game_ini("music_dir");
+    if (v.empty()) return;
+    g.music_ask = ask && !g.snapping;
+    musiclib::read(from_utf8(v), save_hdd(), g.dir + L"\\cache\\music", g.snapping);
+    if (!g.snapping) SetTimer(g.hwnd, kTimerMusic, 150, nullptr);
+}
+
+std::wstring music_time(uint32_t seconds)
+{
+    wchar_t b[32];
+    if (seconds < 90) swprintf(b, 32, S(Str::MusicSeconds), std::max(seconds, 1u));
+    else swprintf(b, 32, S(Str::MusicMinutes), (seconds + 30) / 60);
+    return b;
+}
+
+// Free space on the port's drive, where cache\music is (tests: --test-free GB)
+uint64_t music_free() { return g.test_free_gb >= 0 ? (uint64_t)(g.test_free_gb * 1073741824.0) : free_space(g.dir); }
+
+// Room on the port's drive for the waiting conversions, with 64 MB to spare (the drive also holds the saves and the
+// shader cache); why: what the row says when there is not
+bool music_space_ok(const musiclib::State &s, std::wstring *why)
+{
+    const uint64_t need = musiclib::bytes_needed(s), have = music_free();
+    if (have >= need + (64ull << 20)) return true;
+    if (why) {
+        wchar_t b[256];
+        swprintf(b, 256, S(Str::MusicNoSpace), content_size_text(need).c_str(), content_size_text(have).c_str());
+        *why = b;
     }
-    return known != 0;
+    return false;
+}
+
+// Convert: asked first, saying how many songs, how long and how much space (kAskMusicConvert); nothing when it cannot
+// start (the row says why: no space, no encoder, the game running)
+void music_convert_request()
+{
+    const musiclib::State s = musiclib::state();
+    if (musiclib::busy() || s.to_convert == 0 || s.no_mf || s.no_encoder || game_running() || !music_space_ok(s, nullptr)) {
+        MessageBeep(MB_ICONWARNING);
+        return;
+    }
+    if (s.cancelled) music_convert_start(); // Resume: the user agreed when it started, and stopped it themselves
+    else g.ask = kAskMusicConvert;
+}
+
+void music_convert_start()
+{
+    musiclib::convert();
+    SetTimer(g.hwnd, kTimerMusic, 150, nullptr); // the row redrawn while it runs, music_ended when done
+}
+
+// The music row's work ended: after a folder was chosen, the conversion offered when there is one to do and it can start
+void music_ended()
+{
+    KillTimer(g.hwnd, kTimerMusic);
+    const musiclib::State s = musiclib::state();
+    if (g.music_ask && !g.ask && s.phase == musiclib::Phase::Idle && s.to_convert > 0 && !s.no_mf && !s.no_encoder &&
+        !game_running() && music_space_ok(s, nullptr))
+        g.ask = kAskMusicConvert;
+    g.music_ask = false;
+}
+
+// Play: while the music converts, asked first (its songs would show only from the next start); then as before
+void request_start()
+{
+    if (musiclib::state().phase == musiclib::Phase::Converting) g.ask = kAskMusicStart;
+    else if (unsaved()) g.ask = kAskUnsavedStart; // the game reads the saved settings
+    else launch_game();
 }
 
 // The music row's Clear: music_dir off (a change to save, as the page's others) and the converted songs deleted now
@@ -464,6 +512,7 @@ void clear_music()
     swprintf(size, 32, L"%.0f MB", bytes / 1048576.0);
     swprintf(ask, 512, S(Str::MusicClearConfirm), size);
     if (MessageBoxW(g.hwnd, ask, S(Str::MusicRow), MB_YESNO | MB_ICONQUESTION) != IDYES) return;
+    musiclib::cancel(); // a conversion or a reading going on: its files are about to go
     game_ini_set("music_dir", "");
     if (GetFileAttributesW(dir.c_str()) == INVALID_FILE_ATTRIBUTES) return;
     std::wstring from = dir;

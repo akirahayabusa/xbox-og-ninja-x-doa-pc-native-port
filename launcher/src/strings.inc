@@ -951,39 +951,142 @@ X(MusicNoEncoder, L"Windows 缺 WMA 编码器：只能用 WMA 和主机音乐",
   L"No WMA encoder in Windows: WMA and console music only")
 X(MusicClearConfirm, L"不再使用自选音乐，并删除已转换好的缓存（%s）？\n\n你的音乐文件不会被动。之后再选这个文件夹，需要重新转换。",
   L"Stop using your music and delete the converted copies (%s)?\n\nYour music files are not touched. Choosing the folder again converts them again.")
+// the music row's library (music.h): its state under the folder, the conversion asked first, the song list
+X(MusicReading, L"正在读取歌曲… %d / %d",
+  L"Reading the songs… %d / %d")
+X(MusicAllReady, L"%d 首就绪：开始游戏就能在电台选",
+  L"Songs ready for the radio: %d")
+X(MusicSomeWait, L"%d 首就绪，%d 首要先转换（约 %s，占 %s）",
+  L"%d ready, %d to convert first (about %s, %s)")
+X(MusicLeftOutNote, L" · %d 首用不了，原因见歌曲列表",
+  L" · %d can't be used: see the song list")
+X(MusicConverting, L"正在转换 %d / %d：%s",
+  L"Converting %d of %d: %s")
+X(MusicTimeLeft, L"约剩 %s",
+  L"about %s left")
+X(MusicCancelled, L"已停止：%d 首就绪，%d 首还没转换",
+  L"Stopped: %d ready, %d not converted yet")
+X(MusicNoMf, L"Windows 没有媒体功能（Media Foundation）：只能用转换好的歌和主机音乐",
+  L"Windows has no Media Foundation: only songs converted before and console music")
+X(MusicNoSpace, L"磁盘空间不够：转换约需 %s，这个磁盘只剩 %s",
+  L"Not enough disk space: converting needs about %s, %s free on this drive")
+X(MusicEmpty, L"这个文件夹里没有音乐文件（MP3、M4A、FLAC、WAV、WMA）",
+  L"No music files in this folder (MP3, M4A, FLAC, WAV, WMA)")
+X(MusicGameRunning, L"游戏正在运行：由游戏在后台转换",
+  L"The game is running: it converts them in the background")
+X(MusicConvert, L"转换",
+  L"Convert")
+X(MusicResume, L"继续转换",
+  L"Resume")
+X(MusicStop, L"停止",
+  L"Stop")
+X(MusicListShow, L"歌曲列表 ▾",
+  L"Song list ▾")
+X(MusicListHide, L"收起列表 ▴",
+  L"Hide list ▴")
+X(MusicListNote, L"电台最多列出 %d 首你的歌，顺序同下：先文件夹里的歌，再主机音乐。编号是电台里的位置，灰色的不会出现在电台里。",
+  L"The radio lists up to %d of your songs, in the order below: the folder's songs first, then the console's. The number is the place on the radio; greyed songs won't be there at the next start.")
+X(MusicTagFolder, L"文件夹 · %d 首",
+  L"Folder · songs: %d")
+X(MusicTagSaves, L"主机音轨 · 存档里的",
+  L"Console soundtrack · in the saves")
+X(MusicTagCopy, L"主机音轨 · 文件夹里的 ST.DB",
+  L"Console soundtrack · the folder's ST.DB")
+X(MusicAlbumWaits, L"整张转换完才会出现",
+  L"Shows once all of it is converted")
+X(MusicStReady, L"就绪",
+  L"Ready")
+X(MusicStToConvert, L"待转换",
+  L"To convert")
+X(MusicStUnreadable, L"读不出：格式不支持或文件损坏",
+  L"Can't read: unsupported or damaged")
+X(MusicStFailed, L"转换失败：点「转换」再试",
+  L"Conversion failed: Convert tries again")
+X(MusicStNoEncoder, L"Windows 不能转换这个格式",
+  L"Windows can't convert this format")
+X(MusicStPast, L"超出 %d 首，电台不列",
+  L"Past %d: not on the radio")
+X(MusicSeconds, L"%u 秒",
+  L"%u s")
+X(MusicMinutes, L"%u 分钟",
+  L"%u min")
+X(AskMusicTitle, L"转换音乐？",
+  L"Convert your music?")
+X(AskMusic, L"「%s」里有 %d 首歌，其中 %d 首要先转换成游戏能播放的 WMA（主机的格式）。\n\n"
+    L"· 约需 %s，在后台进行，期间可以继续用启动器\n"
+    L"· 占用约 %s，放在程序目录的 cache\\music（这个磁盘还剩 %s）\n"
+    L"· 你的音乐文件不会被改动\n\n"
+    L"转换完再开始游戏，电台里就有这些歌。选「稍后」也行：开始游戏时会在后台转换，但这些歌要到再下一次开始游戏才会出现。",
+  L"\"%s\" holds %d songs; %d of them must first be converted to WMA, the format the game plays (the console's).\n\n"
+    L"· About %s, in the background: you can keep using the launcher\n"
+    L"· About %s of disk, in the program's cache\\music folder (%s free on this drive)\n"
+    L"· Your music files are not changed\n\n"
+    L"Start the game once it is done and the radio has them all. Later works too: the game converts them in the "
+    L"background when it starts, but they show only from the start after that.")
+X(MusicLater, L"稍后",
+  L"Later")
+X(MusicConvertNow, L"开始转换",
+  L"Convert now")
+X(AskMusicBusyTitle, L"音乐还在转换",
+  L"Your music is still converting")
+X(AskMusicClose, L"还有 %d 首没转好。现在关闭会停止转换：转好的歌都保留，剩下的下次打开启动器可以继续转（开始游戏时也会在后台转）。",
+  L"Songs not converted yet: %d. Closing now stops the conversion: the songs done are kept; the rest can be converted the next time you open the launcher (the game also converts them in the background).")
+X(MusicKeepConverting, L"继续转换",
+  L"Keep converting")
+X(MusicCloseStop, L"关闭并停止",
+  L"Close and stop")
+X(AskMusicStart, L"还有 %d 首没转好（约剩 %s）。现在开始游戏，这些歌这一局不在电台里：游戏会在后台接着转，下一次开始游戏时出现。",
+  L"Songs not converted yet: %d (about %s left). Start now and they won't be on the radio this time: the game keeps converting them in the background and they show from the next start.")
+X(MusicWait, L"等转换完",
+  L"Wait for it")
+X(MusicStartAnyway, L"仍然开始",
+  L"Start anyway")
 X(HelpMusic, L"让游戏里能选自定义音乐的地方（目前是死或生 沙滩排球的电台）播放电脑里的音乐。所有游戏共用这一项。\n\n"
     L"选一个文件夹：里面的 MP3、M4A/AAC、FLAC、WAV、WMA 都能用；每个子文件夹在游戏里算一张专辑（主机叫「音轨」），"
     L"歌名取音乐文件里的标题，没有就用文件名。也可以直接选从主机拷出来的 MUSIC 文件夹（里面有 ST.DB 和 0000 等子文件夹），"
-    L"原样使用，不用任何工具转换。存档里原有的主机音乐照样都在。\n\n"
-    L"代价：游戏只会播放主机的 WMA 格式，其他格式要先转换一次。转换用 Windows 自带的 Media Foundation，在后台、"
-    L"不占游戏用的 CPU 核心，不影响帧率、不拖慢开机；每首约 2–5 秒。游戏只在开始时读一次歌单："
-    L"这次还在转换的歌，这一局的电台里没有，下次开始游戏时就有了（之后直接用转好的，不再转换）。增删歌也是下次开始游戏时生效。\n\n"
-    L"电台（岛上地图的 RADIO STATION）最多列出你的 64 首歌（游戏本身的限制）：先列电脑里的文件夹（按文件夹名、文件名），"
-    L"再列从主机拷出的音乐，超出的不显示。\n\n"
+    L"原样使用，不用任何工具转换；电脑里的歌可以放进它的子文件夹，一起用。存档里原有的主机音乐照样都在。\n\n"
+    L"转换：游戏只会播放主机的 WMA 格式，其他格式要先转换一次（用 Windows 自带的 Media Foundation，每首约 2–5 秒）。"
+    L"选好文件夹后，启动器会先告诉你要转换几首、约多久、占多少空间，你同意才开始；转换在后台进行，这一行显示进度"
+    L"（第几首、歌名、约剩多久），可以随时「停止」，转好的保留，之后点「继续转换」接着转。磁盘空间不够时不会开始，并写明差多少。"
+    L"转换完再开始游戏，电台里就有全部的歌。\n\n"
+    L"没在启动器里转换也行：开始游戏后，游戏会在后台转换（不占游戏用的 CPU 核心，不影响帧率、不拖慢开机）。"
+    L"但游戏只在开始时读一次歌单，这样转好的歌要到下一次开始游戏才会出现。增删歌也是下次开始游戏时生效。\n\n"
+    L"「歌曲列表」按电台里的顺序列出每张专辑和每首歌：编号是它在电台里的位置，旁边是长度和状态。"
+    L"电台（岛上地图的 RADIO STATION）最多列出你的 64 首歌（游戏本身的限制）：先列文件夹里的歌（按文件夹名、文件名），"
+    L"再列主机音乐，超出的在列表里变灰、注明「电台不列」。读不出或转换失败的歌也在列表里写明原因，其余的歌照常可用。"
+    L"一张专辑里还有歌没转换时，整张要等转换完才会出现。\n\n"
     L"占用空间：转好的放在程序目录的 cache\\music 里，每分钟音乐约 1.4 MB（100 首约 500 MB）。从文件夹里删掉的歌，"
     L"下次开始游戏时自动删掉它的缓存；点「清除」停用这一项并删掉全部缓存，你的音乐文件不会被动。\n\n"
     L"建议：放常听的几十首即可；普通 WMA 文件直接使用，不转换、不占额外空间。\n\n"
     L"Windows N / KN 版没装「媒体功能包」、或部分 Wine / Proton 环境没有 WMA 编码器时，只能用 WMA 和从主机拷出的音乐，"
-    L"其他格式会跳过（这一行会写明）。不选（默认）时和原来完全一样。\n\n下次开始游戏时生效。",
+    L"其他格式会跳过（这一行和歌曲列表会写明）。不选（默认）时和原来完全一样。\n\n下次开始游戏时生效。",
   L"Lets the places in a game where you pick your own music (for now Dead or Alive Xtreme's radio) play the music on "
     L"this PC. Every game shares this setting.\n\nChoose a folder: MP3, M4A/AAC, FLAC, WAV and WMA files in it all work; "
     L"each folder becomes an album in the game (a \"soundtrack\" on the console), the songs named by their files' titles, "
     L"else by their file names. You can also choose a MUSIC folder copied from a console (with ST.DB and folders such as "
-    L"0000): it is used as it is, no tool needed. The console music already in the saves stays there too.\n\n"
-    L"Cost: the game plays only the console's WMA, so other formats are converted once first, by Windows' own Media "
-    L"Foundation, in the background and off the CPU core the game uses, so the frame rate is not touched: about 2-5 s a "
-    L"song, and the game starts as fast as before. The game reads its list once, when it starts: songs still being "
-    L"converted are not in this session's radio but are there the next time the game starts (from then on the converted "
-    L"copies are used, with no converting). Songs added or removed also show the next time the game starts.\n\n"
-    L"The radio (RADIO STATION on the island map) lists at most 64 of your songs, a limit of the game's own: the PC's "
-    L"folders first (by folder and file name), then the music copied from a console; the rest are not shown.\n\n"
+    L"0000): it is used as it is, no tool needed, and your PC's songs can go in folders inside it. The console music "
+    L"already in the saves stays there too.\n\n"
+    L"Converting: the game plays only the console's WMA, so other formats are converted once first (by Windows' own Media "
+    L"Foundation, about 2-5 s a song). Once you choose a folder the launcher says how many songs need it, about how long "
+    L"and how much space it takes, and starts only when you agree. It runs in the background and this row shows how far "
+    L"it is (which song, its name, about how long is left); Stop it at any time: what is done is kept, and Resume carries "
+    L"on. It does not start without enough disk space, and says how much is missing. Start the game once it is done and "
+    L"the radio has all your songs.\n\n"
+    L"Not converting here works too: once the game starts it converts them in the background (off the CPU core the game "
+    L"uses: the frame rate is not touched and the game starts as fast as before). But the game reads its list once, when "
+    L"it starts, so those songs show only from the next start. Songs added or removed also show from the next start.\n\n"
+    L"The Song list shows every album and song in the radio's order: the number is the song's place on the radio, then "
+    L"its length and state. The radio (RADIO STATION on the island map) lists at most 64 of your songs, a limit of the "
+    L"game's own: the folder's songs first (by folder and file name), then the console's; the rest are greyed in the list "
+    L"and marked as not on the radio. A song that cannot be read or converted is listed with the reason; the others work "
+    L"as usual. An album with songs still to convert shows once all of it is converted.\n\n"
     L"Space: the converted songs are kept in cache\\music in the program's folder, about 1.4 MB a minute of music (some "
     L"500 MB for 100 songs). A song taken out of the folder has its copy deleted the next time the game starts; Clear "
     L"turns this off and deletes all the copies. Your music files are never touched.\n\nSuggested: a few dozen songs you "
     L"like; plain WMA files are used as they are, with no converting and no extra space.\n\nOn Windows N / KN without "
     L"the Media Feature Pack, or a Wine / Proton set-up without a WMA encoder, only WMA files and music copied from a "
-    L"console can be used; other formats are skipped (this row says so). Not chosen (the default): exactly as before."
-    L"\n\nTakes effect the next time the game starts.")
+    L"console can be used; other formats are skipped (this row and the song list say so). Not chosen (the default): "
+    L"exactly as before.\n\nTakes effect the next time the game starts.")
 X(AudioDigitalNote, L"数字输出开启时以 5.1 输出，此项不起作用",
   L"Digital output on: 5.1 out, this has no effect")
 X(ShadowSoft, L"影子柔化",

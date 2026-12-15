@@ -262,6 +262,7 @@ add_executable(launcher WIN32 ../launcher/src/main.cpp ../launcher/src/ui.cpp ..
   ../launcher/src/page_saves.cpp ../launcher/src/page_online.cpp ../launcher/src/page_about.cpp
   ../launcher/src/strings.cpp ../launcher/src/install.cpp ../launcher/src/migrate.cpp
   ../launcher/src/saves.cpp ../launcher/src/keys.cpp ../shared/keynames.cpp ../shared/sha256.cpp ../shared/hayabusa_ini.cpp
+  ../launcher/src/music.cpp ../shared/music_cache.cpp ../shared/st_db.cpp # the music row: the game program's own cache and code
   ../launcher/src/launcher.rc)
 target_include_directories(launcher PRIVATE ../shared) # known_xbes.inc, padlayout.h, keynames: what the loader reads too
 # The Controls page's live pad list (launcher/src/pads.cpp) reads the pads with the game program's own reader and port
@@ -328,5 +329,5 @@ ngb_version_info(launcher VFT_APP "XBOX OG NINJA x DOA PC Launcher" "XBOX OG NIN
 target_compile_definitions(launcher PRIVATE UNICODE _UNICODE WIN32_LEAN_AND_MEAN NOMINMAX _CRT_SECURE_NO_WARNINGS _WIN32_WINNT=0x0A00 WINVER=0x0A00
   GAME_VERSION="${NGB_VERSION_STRING}") # the game program's release number, for the About page
 target_compile_options(launcher PRIVATE /W3 /utf-8 /EHsc)
-target_link_libraries(launcher PRIVATE d2d1 dwrite windowscodecs ole32 shell32 user32 advapi32 bcrypt dxgi ws2_32 iphlpapi SDL3::SDL3-static)
+target_link_libraries(launcher PRIVATE d2d1 dwrite windowscodecs ole32 shell32 user32 advapi32 bcrypt dxgi ws2_32 iphlpapi mfuuid SDL3::SDL3-static)
 ngb_icon(launcher "${LAUNCHER_ICON}")

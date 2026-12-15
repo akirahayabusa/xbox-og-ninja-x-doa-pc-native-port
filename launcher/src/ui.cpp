@@ -1,4 +1,5 @@
 #include "painter.h"
+#include "music_cache.h"
 
 namespace launcher {
 
@@ -193,6 +194,7 @@ void show_page(Page p)
     if (g.page == kSaves) g.saves_read = false; // read the disk again when the page is opened
     if (g.page == kInstall) g.dlc_read = false; // (the game may have installed its update)
     if (g.page == kOnline) g.audio_read = false; // and the microphones and speakers
+    if (g.page == kDisplay && game().soundtracks && !musiclib::busy()) music_refresh(false); // songs added or converted since
 }
 
 // A confirmation's yes: what it asked
@@ -213,7 +215,13 @@ void ask_yes(int ask)
     else if (ask == kAskCopy) copy_settings(g.page, g.copy_from, true);
     else if (ask == kAskMigrate) migrate_now();
     else if (ask == kAskCloseInstalling) g.close_anyway = true, PostMessageW(g.hwnd, WM_CLOSE, 0, 0);
-    else start_install();
+    else if (ask == kAskMusicConvert) music_convert_start();
+    else if (ask == kAskMusicClose) musiclib::cancel(), g.music_close_anyway = true, PostMessageW(g.hwnd, WM_CLOSE, 0, 0);
+    else if (ask == kAskMusicStart) { // the conversion stopped (the game carries it on), then Play as without it
+        musiclib::cancel();
+        if (unsaved()) g.ask = kAskUnsavedStart;
+        else launch_game();
+    } else start_install();
 }
 
 // The unsaved-settings confirmations' "don't save": the settings as they were, then go on
@@ -611,16 +619,33 @@ void Painter::ask_panel()
         body_text = b;
     }
     if (g.ask == kAskMigrate) body_text = migrate::describe(g.migrate);
+    if (g.ask == kAskMusicConvert || g.ask == kAskMusicClose || g.ask == kAskMusicStart) { // the music row's (musiclib)
+        const musiclib::State ms = musiclib::state();
+        const int waiting = ms.phase == musiclib::Phase::Converting ? ms.total - ms.done : ms.to_convert;
+        wchar_t b[2048];
+        if (g.ask == kAskMusicConvert) {
+            title = Str::AskMusicTitle;
+            swprintf(b, 2048, S(Str::AskMusic), music::leaf(ms.folder).c_str(), ms.ready + ms.to_convert + ms.left_out, ms.to_convert,
+                     music_time(musiclib::seconds_needed(ms)).c_str(), content_size_text(musiclib::bytes_needed(ms)).c_str(),
+                     content_size_text(music_free()).c_str());
+        } else {
+            title = Str::AskMusicBusyTitle;
+            if (g.ask == kAskMusicClose) swprintf(b, 2048, S(Str::AskMusicClose), waiting);
+            else swprintf(b, 2048, S(Str::AskMusicStart), waiting, music_time(musiclib::seconds_needed(ms)).c_str());
+        }
+        body_text = b;
+    }
     const bool choose_console = g.ask == kAskMigrate && g.migrate.consoles == migrate::Consoles::Both;
     const bool choose_move = g.ask == kAskMigrate && !g.migrate.moves.empty(); // the games stay, or move here
     const float below = (choose_console ? 84.0f : 0.0f) + (choose_move ? 84.0f : 0.0f); // the choices under the text
-    const float pw = g.ask == kAskMigrate ? 680.0f : 560.0f,
-                ph = g.ask == kAskMigrate ? 390.0f + below + (choose_move ? 23.0f * g.migrate.moves.size() : 0.0f) : 300.0f;
+    const float pw = g.ask == kAskMigrate || g.ask == kAskMusicConvert ? 680.0f : 560.0f,
+                ph = g.ask == kAskMigrate ? 390.0f + below + (choose_move ? 23.0f * g.migrate.moves.size() : 0.0f)
+                   : g.ask == kAskMusicConvert ? 400.0f : 300.0f;
     const float px = (kW - pw) / 2, py = (kH - ph) / 2;
     D2D1_RECT_F p = {px, py, px + pw, py + ph};
     fill(p, 0x16141a, 0.98f, 6);
     stroke(p, kInk3, 1.0f, 6);
-    fill({p.left, p.top + 6, p.left + 3, p.bottom - 6}, g.ask == kAskDelete || g.ask == kAskUninstall || g.ask == kAskRemoveDup || g.ask == kAskCloseInstalling ? kBlood : kGold, 0.85f);
+    fill({p.left, p.top + 6, p.left + 3, p.bottom - 6}, g.ask == kAskDelete || g.ask == kAskUninstall || g.ask == kAskRemoveDup || g.ask == kAskCloseInstalling || g.ask == kAskMusicClose ? kBlood : kGold, 0.85f);
     g_hits.push_back({kHitNone, p});
     text(S(title), {p.left + 34, p.top + 22, p.right - 30, p.top + 58}, 19, kBone, 1.0f, DWRITE_FONT_WEIGHT_BOLD);
     fill({p.left + 34, p.top + 62, p.left + 64, p.top + 64}, kBlood);
@@ -649,15 +674,21 @@ void Painter::ask_panel()
     }
     bool unsaved_ask = g.ask == kAskUnsavedStart || g.ask == kAskUnsavedClose; // save / don't save; outside cancels
     const bool closing = g.ask == kAskCloseInstalling;
-    const float yw = closing ? 180.0f : 120.0f; // its yes says what it stops
+    const bool music_ask = g.ask == kAskMusicConvert || g.ask == kAskMusicClose || g.ask == kAskMusicStart;
+    const float yw = closing ? 180.0f : music_ask ? 150.0f : 120.0f; // its yes says what it stops
+    const Str no = unsaved_ask ? Str::DontSave : closing ? (g.moving_games ? Str::KeepMoving : Str::KeepInstalling)
+                 : g.ask == kAskMusicConvert ? Str::MusicLater : g.ask == kAskMusicClose ? Str::MusicKeepConverting
+                 : g.ask == kAskMusicStart ? Str::MusicWait : Str::Cancel;
     button(unsaved_ask ? kHitAskAlt : kHitAskNo, {p.right - 34 - yw - 12 - 160, p.bottom - 56, p.right - 34 - yw - 12, p.bottom - 20},
-           S(unsaved_ask ? Str::DontSave : closing ? (g.moving_games ? Str::KeepMoving : Str::KeepInstalling) : Str::Cancel), false, [ask = g.ask, unsaved_ask] {
+           S(no), false, [ask = g.ask, unsaved_ask] {
                g.ask = 0;
                if (unsaved_ask) ask_alt(ask); // don't save, then go on
            });
     button(kHitAskYes, {p.right - 34 - yw, p.bottom - 56, p.right - 34, p.bottom - 20},
            S(closing ? (g.moving_games ? Str::CloseStopMove : Str::CloseStopInstall) : g.ask == kAskDelete ? Str::MoveToBin : g.ask == kAskReset ? Str::ResetYes : unsaved_ask ? Str::Save
-             : g.ask == kAskRemoveDup ? Str::SavesDupRemove : g.ask == kAskCopy ? Str::CopyYes : g.ask == kAskMigrate ? Str::MigrateYes : Str::Continue), true, [ask = g.ask] {
+             : g.ask == kAskRemoveDup ? Str::SavesDupRemove : g.ask == kAskCopy ? Str::CopyYes : g.ask == kAskMigrate ? Str::MigrateYes
+             : g.ask == kAskMusicConvert ? Str::MusicConvertNow : g.ask == kAskMusicClose ? Str::MusicCloseStop
+             : g.ask == kAskMusicStart ? Str::MusicStartAnyway : Str::Continue), true, [ask = g.ask] {
                g.ask = 0;
                ask_yes(ask);
            });

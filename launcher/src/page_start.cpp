@@ -59,10 +59,7 @@ void Painter::start_page()
     const bool busy = installing(), have = exists(game_exe()) && exists(g.game) && !g.game_other;
     bool ready = !busy && have;
     D2D1_RECT_F b = {x, 268, x + 236, 326};
-    g_hits.push_back({kHitStart, b, [] {
-                          if (unsaved()) g.ask = kAskUnsavedStart; // the game reads the saved settings
-                          else launch_game();
-                      }});
+    g_hits.push_back({kHitStart, b, [] { request_start(); }});
     bool hov = g.hover == kHitStart;
     if (ready) {
         gradient(b, {0, b.top}, rgb(hov ? 0xe0484f : kBlood), {0, b.bottom}, rgb(hov ? 0xb82e37 : 0xa8262f));

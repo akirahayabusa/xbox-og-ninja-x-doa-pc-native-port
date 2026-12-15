@@ -35,7 +35,8 @@ void Painter::display_page()
 
     // the console's settings the game reads at start (loader kernel/k_misc.cpp ExQueryNonVolatileSetting)
     const bool music = game().soundtracks;
-    D2D1_RECT_F c2 = {c.left, c.bottom + 14, c.right, c.bottom + 14 + 172 + (music ? 40 : 0)};
+    const float music_h = music ? music_height(musiclib::state(), !game_ini("music_dir").empty()) : 0;
+    D2D1_RECT_F c2 = {c.left, c.bottom + 14, c.right, c.bottom + 14 + 172 + music_h};
     float y2 = card(c2, S(Str::ConsoleCard), help_id(Str::ConsoleCard), true);
     setting_label(Str::SysLang, lx, y2, cx);
     sys_lang_list(cx, y2 - 2);
@@ -62,9 +63,26 @@ void Painter::display_page()
     }
 }
 
+// The music row's layout (a folder chosen): the folder's row; its state, the whole width, up to two lines, a progress bar
+// under it; the song list's switch and Convert / Stop; the list when it is open
+constexpr float kMusicState = 36, kMusicButtons = 84, kMusicList = 124;
+float Painter::music_height(const musiclib::State &st, bool chosen)
+{
+    if (!chosen) return 40;
+    float h = kMusicList;
+    const bool read = st.phase != musiclib::Phase::Reading && st.folder == from_utf8(game_ini("music_dir")); // as music_row
+    if (g.music_list && read && !st.albums.empty()) {
+        h += 50 + 10;
+        for (const musiclib::Album &a : st.albums) h += 30 + 22.0f * a.songs.size();
+    }
+    return h;
+}
+
 // The player's music as the console's soundtracks (hayabusa.ini music_dir, every game's; loader audio/soundtrack.h): the
-// folder, or what is used without one; Choose folder and Clear. Whatever keeps it from working said in the row (a
-// folder not there, no WMA encoder: only WMA and a console's music then), in the colour of a warning.
+// folder, Choose folder and Clear; under it what the folder holds (musiclib, read on its own thread when the page opens
+// and when a folder is chosen): the songs ready and those to convert first, how long and how much space that takes, the
+// conversion's progress with Stop, or what keeps it from working (no folder, no Media Foundation or WMA encoder, no
+// space, the game running), in a warning's colour; Convert (asked first), and the song list in the radio's order.
 void Painter::music_row(float lx, float cx, float y, float right)
 {
     setting_label(Str::MusicRow, lx, y, cx);
@@ -72,22 +90,142 @@ void Painter::music_row(float lx, float cx, float y, float right)
     const std::wstring dir = from_utf8(v);
     const float bw = 120;
     const float bx = right - (v.empty() ? bw : 2 * bw + 10);
-    std::wstring st = v.empty() ? S(Str::MusicNone) : dir;
-    uint32_t color = v.empty() ? kAsh : kBone;
-    float alpha = v.empty() ? 0.75f : 1.0f;
-    if (!v.empty()) {
-        const DWORD a = GetFileAttributesW(dir.c_str());
-        if (a == INVALID_FILE_ATTRIBUTES || !(a & FILE_ATTRIBUTE_DIRECTORY)) st = dir + L"\n" + S(Str::MusicMissing), color = kBlood;
-        else if (!wma_encoder_present()) st = dir + L"\n" + S(Str::MusicNoEncoder), color = kGold;
-    }
-    const bool two = st.find(L'\n') != std::wstring::npos; // the folder and what keeps it from working
-    text(st, {cx, two ? y - 2 : y, bx - 12, y + 36}, two ? 12.0f : 13.5f, color, alpha, DWRITE_FONT_WEIGHT_NORMAL, nullptr,
-         DWRITE_TEXT_ALIGNMENT_LEADING, 0.0f, !two);
+    text(v.empty() ? S(Str::MusicNone) : dir, {cx, y, bx - 12, y + 30}, 13.5f, v.empty() ? kAsh : kBone, v.empty() ? 0.75f : 1.0f,
+         DWRITE_FONT_WEIGHT_NORMAL, nullptr, DWRITE_TEXT_ALIGNMENT_LEADING, 0.0f, true);
     button(kHitMusicPick, {bx, y, bx + bw, y + 30}, S(Str::MusicChoose), false, [] {
         std::wstring f;
-        if (pick(true, &f)) game_ini_set("music_dir", to_utf8(f));
+        if (pick(true, &f)) game_ini_set("music_dir", to_utf8(f)), music_refresh(true);
     });
-    if (!v.empty()) button(kHitMusicClear, {bx + bw + 10, y, bx + 2 * bw + 10, y + 30}, S(Str::MusicClear), false, [] { clear_music(); });
+    if (v.empty()) return;
+    button(kHitMusicClear, {bx + bw + 10, y, bx + 2 * bw + 10, y + 30}, S(Str::MusicClear), false, [] { clear_music(); });
+
+    const musiclib::State st = musiclib::state();
+    if (st.folder != dir && st.phase == musiclib::Phase::Idle && !g.snapping) music_refresh(false); // another folder (Clear, another game's)
+    const float sy = y + kMusicState, ay = y + kMusicButtons;
+    const bool reading = st.phase == musiclib::Phase::Reading || st.folder != dir, converting = st.phase == musiclib::Phase::Converting;
+    const bool folder_songs = st.ready + st.to_convert + st.left_out > 0;
+    std::wstring why; // what keeps the conversion from starting
+    const bool space = music_space_ok(st, &why), running = game_running();
+    std::wstring line;
+    uint32_t color = kBone;
+    wchar_t b[512];
+    float frac = -1; // a progress bar under the line
+    if (reading) {
+        swprintf(b, 512, S(Str::MusicReading), st.done, st.total);
+        line = b, color = kAsh, frac = st.total ? (float)st.done / st.total : 0;
+    } else if (st.missing) {
+        line = S(Str::MusicMissing), color = kBlood;
+    } else if (converting) {
+        swprintf(b, 512, S(Str::MusicConverting), std::min(st.done + 1, st.total), st.total, st.current.c_str());
+        line = b, frac = st.total ? (float)st.done / st.total : 0;
+    } else if (!folder_songs && st.albums.empty()) {
+        line = S(Str::MusicEmpty), color = kGold;
+    } else if (st.no_mf && st.left_out > 0) { // its songs to convert are left out (musiclib song_state): why, first
+        line = S(Str::MusicNoMf), color = kGold;
+    } else if (st.no_encoder && st.left_out > 0) {
+        line = S(Str::MusicNoEncoder), color = kGold;
+    } else if (st.to_convert > 0 && (running || st.elsewhere)) {
+        line = S(Str::MusicGameRunning), color = kGold;
+    } else if (st.to_convert > 0 && !space) {
+        line = why, color = kBlood;
+    } else {
+        if (st.to_convert == 0) swprintf(b, 512, S(Str::MusicAllReady), st.ready);
+        else if (st.cancelled) swprintf(b, 512, S(Str::MusicCancelled), st.ready, st.to_convert), color = kGold;
+        else swprintf(b, 512, S(Str::MusicSomeWait), st.ready, st.to_convert, music_time(musiclib::seconds_needed(st)).c_str(),
+                      content_size_text(musiclib::bytes_needed(st)).c_str());
+        line = b;
+        if (st.left_out > 0) {
+            swprintf(b, 512, S(Str::MusicLeftOutNote), st.left_out);
+            line += b;
+        }
+    }
+    // the song list's switch under the line's start, Convert / Resume / Stop at the right (where the row's buttons are)
+    if (converting)
+        button(kHitMusicConvert, {right - bw, ay, right, ay + 30}, S(Str::MusicStop), false, [] { musiclib::cancel(); });
+    else if (!reading && !st.missing && st.to_convert > 0)
+        button(kHitMusicConvert, {right - bw, ay, right, ay + 30}, S(st.cancelled ? Str::MusicResume : Str::MusicConvert), true,
+               [] { music_convert_request(); }, !st.no_mf && !st.no_encoder && space && !running);
+    if (!st.albums.empty() && !reading)
+        button(kHitMusicList, {cx, ay, cx + bw, ay + 30}, S(g.music_list ? Str::MusicListHide : Str::MusicListShow), false,
+               [] { g.music_list = !g.music_list; });
+    std::wstring left_time; // while converting: at the right of the line
+    if (converting) {
+        swprintf(b, 512, S(Str::MusicTimeLeft), music_time(musiclib::seconds_needed(st)).c_str());
+        left_time = b;
+    }
+    const float tw = left_time.empty() ? 0 : measure(left_time, 12.0f, DWRITE_FONT_WEIGHT_NORMAL) + 12;
+    text(line, {cx, sy, right - tw, sy + 38}, 12.5f, color, 0.95f); // two lines at most (a long title is cut: st.current)
+    if (!left_time.empty()) text(left_time, {right - tw, sy + 1, right, sy + 20}, 12.0f, kAsh, 0.9f, DWRITE_FONT_WEIGHT_NORMAL, nullptr, DWRITE_TEXT_ALIGNMENT_TRAILING);
+    if (frac >= 0) {
+        fill({cx, sy + 40, right, sy + 43}, kInk3, 0.9f, 1.5f);
+        if (frac > 0) fill({cx, sy + 40, cx + (right - cx) * std::min(frac, 1.0f), sy + 43}, converting ? kGold : kAsh, 0.9f, 1.5f);
+    }
+    if (g.music_list && !st.albums.empty() && !reading) music_list(st, lx, y + kMusicList, right);
+}
+
+// The song list (the music row's switch): every album in the radio's order, the folder's first (musiclib place), each
+// song's place on the radio (the first kRadioSongs), its length and its state; what the radio will not list dimmed, why
+// on the right (waiting for its conversion, past the radio's 64, a file that cannot be used and the reason)
+void Painter::music_list(const musiclib::State &st, float lx, float y, float right)
+{
+    const float h = music_height(st, true) - kMusicList;
+    fill({lx, y, right, y + h - 6}, kInk, 0.5f, 4);
+    stroke({lx, y, right, y + h - 6}, kInk3, 0.9f, 4);
+    wchar_t b[512];
+    swprintf(b, 512, S(Str::MusicListNote), musiclib::kRadioSongs);
+    text(b, {lx + 14, y + 8, right - 14, y + 46}, 12, kAsh, 0.85f);
+    float yy = y + 50;
+    const float top = g.page_scroll - 40, bottom = g.page_scroll + kH + 10; // what shows: only that is drawn
+    const float nx = lx + 14, tx = lx + 52, sx = right - 300, dx = sx - 70; // number, title, length, state
+    for (const musiclib::Album &a : st.albums) {
+        if (yy + 30 > top && yy < bottom) {
+            bool waits = false;
+            for (const musiclib::SongRow &r : a.songs) waits |= r.state == musiclib::SongState::ToConvert;
+            std::wstring tag;
+            if (a.source == musiclib::Source::Folder) {
+                swprintf(b, 512, S(Str::MusicTagFolder), (int)a.songs.size());
+                tag = b;
+                if (waits) tag += std::wstring(L" · ") + S(Str::MusicAlbumWaits);
+            } else {
+                tag = S(a.source == musiclib::Source::Saves ? Str::MusicTagSaves : Str::MusicTagCopy);
+            }
+            fill({lx + 8, yy + 27, right - 8, yy + 28}, kInk3, 0.8f);
+            text(a.name, {nx, yy + 5, sx - 12, yy + 27}, 13.5f, kBone, a.in_game ? 1.0f : 0.6f, DWRITE_FONT_WEIGHT_SEMI_BOLD, nullptr,
+                 DWRITE_TEXT_ALIGNMENT_LEADING, 0.0f, true);
+            text(tag, {sx, yy + 7, right - 14, yy + 27}, 12, waits ? kGold : kAsh, 0.85f, DWRITE_FONT_WEIGHT_NORMAL, nullptr,
+                 DWRITE_TEXT_ALIGNMENT_TRAILING, 0.0f, true);
+        }
+        yy += 30;
+        for (const musiclib::SongRow &r : a.songs) {
+            if (yy + 22 > top && yy < bottom) {
+                const bool listed = r.radio > 0;
+                const float al = listed ? 0.95f : 0.5f;
+                text(listed ? std::to_wstring(r.radio) : std::wstring(L"\u2013"), {nx, yy + 2, tx - 8, yy + 22}, 12, kAsh, al,
+                     DWRITE_FONT_WEIGHT_NORMAL, L"Segoe UI", DWRITE_TEXT_ALIGNMENT_TRAILING);
+                text(r.title, {tx, yy + 2, dx - 12, yy + 22}, 12.5f, kBone, al, DWRITE_FONT_WEIGHT_NORMAL, nullptr,
+                     DWRITE_TEXT_ALIGNMENT_LEADING, 0.0f, true);
+                if (r.ms) {
+                    swprintf(b, 512, L"%u:%02u", r.ms / 60000, r.ms / 1000 % 60);
+                    text(b, {dx, yy + 2, sx - 12, yy + 22}, 12, kAsh, al, DWRITE_FONT_WEIGHT_NORMAL, L"Segoe UI", DWRITE_TEXT_ALIGNMENT_TRAILING);
+                }
+                std::wstring what;
+                uint32_t c = kAsh;
+                switch (r.state) {
+                case musiclib::SongState::Ready:
+                    if (!listed && a.in_game) swprintf(b, 512, S(Str::MusicStPast), musiclib::kRadioSongs), what = b;
+                    else what = S(Str::MusicStReady);
+                    break;
+                case musiclib::SongState::ToConvert: what = S(Str::MusicStToConvert), c = kGold; break;
+                case musiclib::SongState::Unreadable: what = S(Str::MusicStUnreadable), c = kBlood; break;
+                case musiclib::SongState::Failed: what = S(Str::MusicStFailed), c = kBlood; break;
+                case musiclib::SongState::NoEncoder: what = S(Str::MusicStNoEncoder), c = kBlood; break;
+                }
+                text(what, {sx, yy + 2, right - 14, yy + 22}, 12, c, c == kAsh ? al : 0.95f, DWRITE_FONT_WEIGHT_NORMAL, nullptr,
+                     DWRITE_TEXT_ALIGNMENT_TRAILING, 0.0f, true);
+            }
+            yy += 22;
+        }
+    }
 }
 
 // The console's language (hayabusa.ini language: the Xbox's XC_LANGUAGE numbers 1-9), each in its own words

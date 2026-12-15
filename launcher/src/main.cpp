@@ -14,6 +14,9 @@ namespace launcher {
 // --hits FILE (tests, with --snap): every click area the drawing registered, in order (the topmost last), one per line:
 // "id left top right bottom" in the window's own coordinates (tools/launcher_clicks.ps1 clicks each; docs/33 stage 4)
 std::wstring g_hits_out;
+// --music-sim PHASE:DONE:TOTAL[:SONG] (tests, with --snap on the Display page): the music row's work shown at that point,
+// after the folder is read (reading, converting; stopped: a conversion stopped)
+std::wstring g_music_sim;
 
 LRESULT CALLBACK wndproc(HWND h, UINT msg, WPARAM wp, LPARAM lp)
 {
@@ -177,6 +180,7 @@ LRESULT CALLBACK wndproc(HWND h, UINT msg, WPARAM wp, LPARAM lp)
             return 0;
         }
         if (wp == kTimerInstall && !installing()) install_finished();
+        if (wp == kTimerMusic && !musiclib::busy()) music_ended();
         if (wp == kTimerScroll) { // a third of the way each tick: quick at first, then settling
             float d = g.scroll_target - g.page_scroll, e = g.help_target - g.help_scroll;
             g.page_scroll = std::fabs(d) < 0.5f ? g.scroll_target : g.page_scroll + d * 0.33f;
@@ -203,6 +207,12 @@ LRESULT CALLBACK wndproc(HWND h, UINT msg, WPARAM wp, LPARAM lp)
         }
         if (installing() && !g.close_anyway) { // ask first: closing stops the install (minutes of a large game's copy)
             g.ask = kAskCloseInstalling;
+            InvalidateRect(h, nullptr, FALSE);
+            return 0;
+        }
+        // ask first: closing stops the music's conversion (what it made stays; the rest is converted another time)
+        if (musiclib::state().phase == musiclib::Phase::Converting && !g.music_close_anyway) {
+            g.ask = kAskMusicClose;
             InvalidateRect(h, nullptr, FALSE);
             return 0;
         }
@@ -236,6 +246,18 @@ int snap(const wchar_t *out, int page)
         pads::start(g.virtual_pads);
         if (g.virtual_pads > 1) pads::hold_virtual(1, 0x1000);
         for (int i = 0; i < 30; i++) Sleep(50), read_pads();
+    }
+    if (g.page == kDisplay && game().soundtracks) { // the music row's folder read first (synchronously when snapping)
+        music_refresh(false);
+        if (!g_music_sim.empty()) {
+            wchar_t phase[16] = L"", song[200] = L"";
+            int done = 0, total = 0;
+            swscanf_s(g_music_sim.c_str(), L"%15[a-z]:%d:%d:%199[^\n]", phase, 16, &done, &total, song, 200);
+            const bool stopped = !wcscmp(phase, L"stopped");
+            musiclib::simulate(!wcscmp(phase, L"reading") ? musiclib::Phase::Reading : !wcscmp(phase, L"converting") ? musiclib::Phase::Converting
+                                                                                                                        : musiclib::Phase::Idle,
+                               done, total, song, stopped);
+        }
     }
     IWICBitmap *bmp = nullptr;
     ID2D1RenderTarget *rt = nullptr;
@@ -396,6 +418,8 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int show)
         if (!wcscmp(argv[i], L"--dlc-iso") && i + 1 < argc) snap_dlc_iso = argv[i + 1]; // with --snap: the packs card's image
         if (!wcscmp(argv[i], L"--show-ask") && i + 1 < argc) g.ask = _wtoi(argv[i + 1]); // with --snap: a confirmation (4 reset)
         if (!wcscmp(argv[i], L"--snap-bottom")) g.snap_bottom = true; // with --snap: the page scrolled to its end
+        if (!wcscmp(argv[i], L"--music-list")) g.music_list = true; // with --snap: the music row's song list open
+        if (!wcscmp(argv[i], L"--music-sim") && i + 1 < argc) g_music_sim = argv[i + 1]; // with --snap: g_music_sim
         if (!wcscmp(argv[i], L"--tab") && i + 1 < argc) g.ctl_tab = _wtoi(argv[i + 1]); // with --snap: the Controls page's tab
         if (!wcscmp(argv[i], L"--hits") && i + 1 < argc) g_hits_out = argv[i + 1]; // with --snap: the click areas (write_hits)
         if (!wcscmp(argv[i], L"--page") && i + 1 < argc) // tests: the window opens on page N (tools/launcher_clicks.ps1)
@@ -429,7 +453,7 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int show)
         if (!wcscmp(argv[i], L"--module") && i + 1 < argc) { // with --snap; the saved choice stays as it was
             switch_module(game_by_key(argv[i + 1]), false);
         }
-        if (!wcscmp(argv[i], L"--test-free") && i + 1 < argc) g.test_free_gb = _wtof(argv[i + 1]); // tests: before --migrate-ask
+        if (!wcscmp(argv[i], L"--test-free") && i + 1 < argc) g.test_free_gb = _wtof(argv[i + 1]); // tests: before --migrate-ask; the music row's space
         if ((!wcscmp(argv[i], L"--migrate") || !wcscmp(argv[i], L"--migrate-ask")) && i + 1 < argc) {
             std::wstring why;
             if (!migrate::scan(argv[i + 1], &g.migrate, &why)) {
@@ -519,5 +543,6 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int show)
         TranslateMessage(&m);
         DispatchMessageW(&m);
     }
+    musiclib::cancel(); // the music row's work stopped (a song being converted dropped) before the program ends
     return 0;
 }
