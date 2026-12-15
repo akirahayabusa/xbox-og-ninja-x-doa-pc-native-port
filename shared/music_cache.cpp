@@ -96,17 +96,42 @@ std::wstring cache_key(const std::wstring &file, const WIN32_FILE_ATTRIBUTE_DATA
     return b;
 }
 
-// The cache's note of a song: "direct" (the file as it is) or "wma", its length in ms, its title (UTF-8 lines)
-bool read_note(const std::wstring &path, bool &direct, Song &r)
+// The cache's note of a file, three UTF-8 lines: "direct" (the file as it is) or "wma", its length in ms, its title; or,
+// for a file left out, "bad", why (kBad), its title. Returns Ready (direct: which), a left-out result, or NotInCache.
+const char *const kBad[] = {"unreadable", "failed", "noencoder"};
+const Result kBadResult[] = {Result::Unreadable, Result::ConvertFailed, Result::NoEncoder};
+Result read_note(const std::wstring &path, bool &direct, Song &r)
 {
     const std::vector<uint8_t> d = read_file(path);
     const std::string s(d.begin(), d.end());
     const size_t a = s.find('\n'), b = a == std::string::npos ? a : s.find('\n', a + 1);
-    if (b == std::string::npos) return false;
+    if (b == std::string::npos) return Result::NotInCache;
+    r.title = u16(from_utf8(s.substr(b + 1)));
+    if (s.compare(0, a, "bad") == 0) {
+        const std::string why = s.substr(a + 1, b - a - 1);
+        for (int i = 0; i < 3; i++)
+            if (why == kBad[i]) return kBadResult[i];
+        return Result::NotInCache;
+    }
     direct = s.compare(0, a, "direct") == 0;
     r.ms = (uint32_t)strtoul(s.c_str() + a + 1, nullptr, 10);
-    r.title = u16(from_utf8(s.substr(b + 1)));
-    return r.ms > 0;
+    return r.ms > 0 ? Result::Ready : Result::NotInCache;
+}
+void write_note(const std::wstring &path, const std::string &first, const std::string &second, const std::u16string &title)
+{
+    const std::string n = first + "\n" + second + "\n" + utf8(std::wstring(title.begin(), title.end()));
+    write_file(path, n.data(), n.size());
+}
+// A file left out, noted (its title: the file's name, for a file Windows cannot read)
+Result note_bad(const std::wstring &path, Result why, const std::wstring &file, Song &r)
+{
+    if (r.title.empty()) {
+        const std::wstring n = leaf(file);
+        r.title = u16(n.substr(0, n.find_last_of(L'.')));
+    }
+    for (int i = 0; i < 3; i++)
+        if (kBadResult[i] == why) write_note(path, "bad", kBad[i], r.title);
+    return why;
 }
 
 // The source's length, title and whether the console's decoder plays it as it is (WMA 1 or 2, at most stereo, 48 kHz)
@@ -225,9 +250,13 @@ bool load_mf()
 
 bool can_encode()
 {
-    if (!load_mf()) return false;
-    Com<IMFMediaType> t;
-    return wma_type(&t);
+    static std::once_flag once;
+    static bool ok;
+    std::call_once(once, [] {
+        Com<IMFMediaType> t;
+        ok = load_mf() && wma_type(&t);
+    });
+    return ok;
 }
 
 bool is_music_file(const std::wstring &name)
@@ -306,13 +335,16 @@ Result prepare(const std::wstring &cache, const std::wstring &file, Mode mode, S
     key = cache_key(file, a);
     const std::wstring base = cache + L"\\" + key, note = base + L".txt", wma = base + L".wma";
     bool direct = false;
-    if (read_note(note, direct, r) && (direct || exists(wma))) {
+    const Result noted = read_note(note, direct, r);
+    if (noted == Result::Ready && (direct || exists(wma))) {
         r.host = direct ? file : wma;
         return Result::Ready;
     }
-    if (mode == Mode::CacheOnly) return Result::NotInCache;
-    if (!probe(file, r.ms, r.title, direct)) return Result::Unreadable;
+    if (mode == Mode::CacheOnly) return left_out(noted) ? noted : Result::NotInCache;
+    r = Song{};
+    if (!probe(file, r.ms, r.title, direct)) return note_bad(note, Result::Unreadable, file, r);
     if (!direct && mode == Mode::Look) return Result::NotInCache;
+    if (!direct && !can_encode()) return note_bad(note, Result::NoEncoder, file, r);
     Result res = Result::Ready;
     if (!direct) {
         const DWORD t0 = GetTickCount();
@@ -321,13 +353,11 @@ Result prepare(const std::wstring &cache, const std::wstring &file, Mode mode, S
         if (res == Result::Converted && !MoveFileExW(part.c_str(), wma.c_str(), MOVEFILE_REPLACE_EXISTING)) res = Result::ConvertFailed;
         if (res != Result::Converted) {
             DeleteFileW(part.c_str());
-            return res;
+            return res == Result::Cancelled ? res : note_bad(note, res, file, r);
         }
         if (convert_ms) *convert_ms = GetTickCount() - t0;
     }
-    const std::string n = std::string(direct ? "direct" : "wma") + "\n" + std::to_string(r.ms) + "\n" +
-                          utf8(std::wstring(r.title.begin(), r.title.end()));
-    write_file(note, n.data(), n.size());
+    write_note(note, direct ? "direct" : "wma", std::to_string(r.ms), r.title);
     r.host = direct ? file : wma;
     return res;
 }

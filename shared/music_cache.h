@@ -47,7 +47,7 @@ struct Song {
 enum class Mode {
     CacheOnly, // the cache's note alone: no Media Foundation
     Look,      // else the file read for its length and title; a WMA the console plays as it is made Ready (its note written)
-    Convert,   // and the rest converted (needs can_encode)
+    Convert,   // and the rest converted; without a WMA encoder (can_encode) none is: they are noted as NoEncoder
 };
 enum class Result {
     Ready,         // from the cache, or a WMA used as it is
@@ -55,12 +55,18 @@ enum class Result {
     NotInCache,    // CacheOnly: no note; Look: needs converting (its length and title read)
     Unreadable,    // not a music file Windows can read (or the file is gone)
     ConvertFailed, // read, but the conversion failed
+    NoEncoder,     // needs converting, and Windows has no WMA encoder
     Cancelled,     // *cancel set during the conversion: nothing kept
 };
 inline bool usable(Result r) { return r == Result::Ready || r == Result::Converted; }
+// A file that will not be in the game (and is no longer waiting for a conversion): its folder goes without it
+inline bool left_out(Result r) { return r == Result::Unreadable || r == Result::ConvertFailed || r == Result::NoEncoder; }
 
 // A music file made ready in the cache folder `cache` (which must exist). key: its cache name (set unless the file is
 // gone), for prune. cancel: read between the conversion's samples; convert_ms: how long a conversion took.
+// A file left out is noted in the cache too (unreadable, failed, no encoder): CacheOnly gives that result, so a game's
+// start lists its folder without it (before 2026-12-16 one such file kept its whole folder out of every start); Look and
+// Convert try it again (a file read wrongly once, a Media Feature Pack installed since).
 Result prepare(const std::wstring &cache, const std::wstring &file, Mode mode, Song &song, std::wstring &key,
                const std::atomic<bool> *cancel = nullptr, uint32_t *convert_ms = nullptr);
 

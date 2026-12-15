@@ -24,7 +24,6 @@ std::wstring g_db;                           // the ST.DB the games read now
 std::map<std::string, std::wstring> g_songs; // "\tdata\fffe0000\music\%04x\%08x.wma" -> the host file
 std::vector<stdb::Soundtrack> g_tracks;      // what g_db holds
 int g_db_version;
-bool g_can_convert;                          // a WMA encoder (the worker's first look)
 
 std::wstring lower(std::wstring s)
 {
@@ -92,32 +91,35 @@ void wait_for_game()
 }
 
 // A music file made ready (music_cache.h prepare), logged. cached_only: from the cache's note alone (no Media Foundation;
-// at the start, before the game runs); without a WMA encoder only the files that need no conversion.
-bool make_ready(const std::wstring &file, music::Song &r, std::vector<std::wstring> &used, bool cached_only = false)
+// at the start, before the game runs); without a WMA encoder only the files that need no conversion (the rest noted).
+music::Result make_ready(const std::wstring &file, music::Song &r, std::vector<std::wstring> &used, bool cached_only = false)
 {
     std::wstring key;
     uint32_t took = 0;
-    const music::Mode mode = cached_only ? music::Mode::CacheOnly : g_can_convert ? music::Mode::Convert : music::Mode::Look;
-    const music::Result res = music::prepare(g_cache, file, mode, r, key, nullptr, &took);
-    if (key.empty()) return false; // the file gone
+    const music::Result res = music::prepare(g_cache, file, cached_only ? music::Mode::CacheOnly : music::Mode::Convert, r, key, nullptr, &took);
+    if (key.empty()) return res; // the file gone
     used.push_back(key);
+    if (cached_only) return res;
     if (res == music::Result::Unreadable) logf("[soundtrack] %s: not a music file Windows can read", narrow(file).c_str());
     if (res == music::Result::ConvertFailed) logf("[soundtrack] %s: could not be converted", narrow(file).c_str());
     if (res == music::Result::Converted)
         logf("[soundtrack] %s: %.0f s converted in %lu ms", narrow(file).c_str(), r.ms / 1000.0, (unsigned long)took);
-    return music::usable(res);
+    return res;
 }
 
 // ---- The music folder ---------------------------------------------------------------------------------------------
 
-// A folder's songs made ready, in its order; false (cached_only) when one is not in the cache yet
+// A folder's songs made ready, in its order; false (cached_only) when one is not in the cache yet. The files left out (noted
+// in the cache: unreadable, not converted, no encoder) are left out at the start too: before 2026-12-16 one such file kept
+// its folder out of every start.
 bool folder_ready(const music::Folder &f, bool cached_only, std::vector<music::Song> &ready, std::vector<std::wstring> &names,
                   std::vector<std::wstring> &used, int &left_out)
 {
     for (const std::wstring &file : f.files) {
         music::Song r;
-        if (make_ready(file, r, used, cached_only)) ready.push_back(r), names.push_back(music::leaf(file));
-        else if (cached_only) return false;
+        const music::Result res = make_ready(file, r, used, cached_only);
+        if (music::usable(res)) ready.push_back(r), names.push_back(music::leaf(file));
+        else if (res == music::Result::NotInCache) return false; // (cached_only)
         else left_out++;
     }
     return true;
@@ -166,8 +168,7 @@ DWORD WINAPI worker(void *)
     }
     wait_for_game();
     CoInitializeEx(nullptr, COINIT_MULTITHREADED);
-    g_can_convert = music::can_encode();
-    if (!g_can_convert)
+    if (!music::can_encode()) // asked first: it opens every WMA encoder
         logf("[soundtrack] Windows has no WMA encoder (Media Foundation without it: some Wine / Proton set-ups): the music "
              "folder's WMA files that need no conversion are used, the other music files are left out");
     const std::wstring root = g_cfg.music_dir;
