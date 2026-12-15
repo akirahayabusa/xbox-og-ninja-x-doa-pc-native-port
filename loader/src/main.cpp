@@ -905,9 +905,21 @@ int run(void *reserve, unsigned reserve_size)
     DWORD wait = g_cfg.timeout_s ? g_cfg.timeout_s * 1000 : INFINITE;
     if (WaitForSingleObject(g_exit_event, wait) == WAIT_TIMEOUT) {
         // the threads first: once the exit is asked for, the exit watchdog ends the process 3 s later, and a dump after it
-        // was cut short (a DOAX run that stood still: 4 of its 10 threads logged)
-        logf("timeout: the game's threads, as they stand");
-        dump_threads();
+        // was cut short (a DOAX run that stood still: 4 of its 10 threads logged). On a thread of its own, waited for
+        // 10 s at most: a dump that stands still itself (the log's lock held by a thread that stood still) ends the
+        // process here, with the timeout's code, as nothing more can be logged.
+        auto dump_all = [](void *) -> DWORD {
+            logf("timeout: the game's threads, as they stand");
+            dump_threads();
+            return 0;
+        };
+        if (HANDLE dump = CreateThread(nullptr, 0, dump_all, nullptr, 0, nullptr)) {
+            const bool dumped = WaitForSingleObject(dump, 10000) == WAIT_OBJECT_0;
+            CloseHandle(dump);
+            if (!dumped) TerminateProcess(GetCurrentProcess(), 5);
+        } else {
+            dump_all(nullptr);
+        }
         request_exit(5, "timeout");
     }
     upnp_close(1500); // the router's forwarding of this run taken away (net/upnp.cpp); the watchdog ends us at 3 s
