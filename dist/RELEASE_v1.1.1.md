@@ -30,7 +30,7 @@
 
 ### 测试
 
-- **打包检查全部通过**：忍者龙剑传每个版本、两个联网更新、附带小游戏、两个下载器都开机跑过，45 项都没有错误；死或生八项（含 DOA3 四个区域）都没有错误；启动器七作中英文 252 张截图（每页的顶部和底部，底部是这次新加的检查，就是它能抓到安装页列表那种画到框外的问题）、每个点击区域都有动作；Windows Defender 扫描 9 个程序都没有威胁。
+- **打包检查全部通过**：忍者龙剑传每个版本、两个联网更新、附带小游戏、两个下载器都开机跑过，44 项都没有错误；死或生八项（含 DOA3 四个区域）都没有错误；启动器七作中英文 252 张截图（每页的顶部和底部，底部是这次新加的检查，就是它能抓到安装页列表那种画到框外的问题）、每个点击区域都有动作；Windows Defender 扫描 9 个程序都没有威胁。
 - **和 1.1.0 的发布包比**：同样 39 个文件，没有多也没有少；改了的只有 8 个程序、运行库 `hayabusa.dll`、`README.md` 和 `LICENSE.txt`（后者内容不变，只是换行符和源码仓库一致）。
 - **画面和声音**：七个游戏新旧做法逐像素对比，五作完全相同；死或生 2 和沙滩排球的差别在同一做法两次运行之间的正常浮动以内。声音完全相同。
 - **三种线程顺序**（默认、`--no-creator-first`、`--thread-resume-first`）都测过；天诛日、美、欧版开机进游戏正常。
@@ -102,7 +102,7 @@ If a change causes trouble on your PC, switch it back and please send the logs:
 
 ### Tests
 
-- **All package checks passed**: every Ninja Gaiden build, both online updates, the bundled mini-games and both downloaders boot, 45 runs with no faults; Dead or Alive's eight (Dead or Alive 3 in four regions) with no faults; the launcher's 252 pictures of the seven games in both languages (each page at its top and, new, at its end: the check that catches a list drawn outside its card, as the Install page's was), every click area with an action; Windows Defender finds the 9 programs clean.
+- **All package checks passed**: every Ninja Gaiden build, both online updates, the bundled mini-games and both downloaders boot, 44 runs with no faults; Dead or Alive's eight (Dead or Alive 3 in four regions) with no faults; the launcher's 252 pictures of the seven games in both languages (each page at its top and, new, at its end: the check that catches a list drawn outside its card, as the Install page's was), every click area with an action; Windows Defender finds the 9 programs clean.
 - **Compared with the 1.1.0 package**: the same 39 files, none added or missing; changed are only the 8 programs, the runtime `hayabusa.dll`, `README.md` and `LICENSE.txt` (its text unchanged: line endings as in the source repository).
 - **Pictures and sound**: the seven games compared pixel by pixel, old way against new: five identical; Dead or Alive 2 and Xtreme Beach Volleyball within the difference between two runs of the same build. Sound identical.
 - **All three thread orders** (default, `--no-creator-first`, `--thread-resume-first`) tested; Tenchu's Japanese, US and
