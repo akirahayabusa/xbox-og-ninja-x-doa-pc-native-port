@@ -3,7 +3,7 @@
 
 #include "build_profile.h"
 #include "common.h"
-#include "sha256.h"
+#include "xbe_identity.h"
 
 #include <windows.h>
 
@@ -12,7 +12,7 @@
 TitleUpdate title_update_for(const Xbe &disc, const std::wstring &disc_file)
 {
     TitleUpdate t;
-    const BuildProfile *as = build_profile_for(sha256_hex(disc.data).c_str());
+    const BuildProfile *as = build_profile_for(xbe_sha256(disc.data).c_str());
     if (!as) return t; // not a program the port knows: none of its updates either
     wchar_t title[16];
     swprintf(title, 16, L"%08x", disc.title_id);
@@ -25,7 +25,7 @@ TitleUpdate title_update_for(const Xbe &disc, const std::wstring &disc_file)
         t.why = "not an XBE (" + err + ")";
         return t;
     }
-    t.sha256 = sha256_hex(t.xbe.data);
+    t.sha256 = xbe_sha256(t.xbe.data);
     const BuildProfile *up = build_profile_for(t.sha256.c_str());
     char v[64];
     if (!known_title_update(t.sha256.c_str()))

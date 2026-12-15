@@ -5,7 +5,7 @@
 // xemu (hayabusa.ini online_eeprom / online_hdd, only read): the first time whole, later the accounts the port lacks. What
 // the game or the dashboard writes to the config area (an account made in the port's Xbox Live dashboard) goes to
 // online_accounts.bin. Nothing of these files is logged.
-#include "sha256.h"
+#include "xbe_identity.h"
 #include "net/online.h"
 #include "game_features.h"
 
@@ -348,7 +348,7 @@ bool acct_consts(AcctConsts &k)
         fclose(f);
     }
     if (x.size() < 0x1000) return false;
-    if (build_profile_for(sha256_hex(x).c_str()) != &kProfileXod) return false; // the dashboard build the port knows (shared/known_xbes.inc)
+    if (build_profile_for(xbe_sha256(x).c_str()) != &kProfileXod) return false; // the dashboard build the port knows (shared/known_xbes.inc)
     uint32_t base, nsec, secp;
     memcpy(&base, &x[0x104], 4);
     memcpy(&nsec, &x[0x11C], 4);

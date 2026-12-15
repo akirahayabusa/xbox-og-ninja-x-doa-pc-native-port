@@ -1,4 +1,4 @@
-#include "sha256.h"
+#include "xbe_identity.h"
 #include "install.h"
 
 #include <windows.h>
@@ -250,7 +250,7 @@ GameCheck check_game(const std::wstring &dir)
         std::wstring p = dir + L"\\" + name;
         DWORD a = GetFileAttributesW(p.c_str());
         if (a == INVALID_FILE_ATTRIBUTES || (a & FILE_ATTRIBUTE_DIRECTORY)) return false;
-        *hash = sha256_file(p);
+        *hash = xbe_sha256_file(p);
         return true;
     });
 }
@@ -275,7 +275,7 @@ DlcStatus dlc_status(const std::wstring &hdd)
     DlcStatus st;
     std::wstring t = ng04_tdata(hdd);
     st.update = is_file(t + L"\\$u\\default.xbe");
-    if (st.update) st.update_for = update_edition(sha256_file(t + L"\\$u\\default.xbe"));
+    if (st.update) st.update_for = update_edition(xbe_sha256_file(t + L"\\$u\\default.xbe"));
     auto pack = [&](const wchar_t *id) {
         std::wstring d = t + L"\\$c\\" + id;
         return is_file(d + L"\\ContentMeta.xbx") && is_file(d + L"\\live00.afs");
@@ -471,15 +471,15 @@ static bool copy_out(const DlcSource &s, const Entry &e, const std::wstring &dst
     return ok;
 }
 
-static std::string source_sha256(const DlcSource &s, const Entry &e)
+static std::string source_xbe_sha256(const DlcSource &s, const Entry &e)
 {
-    if (!s.folder.empty()) return sha256_file(s.folder + L"\\" + e.path);
+    if (!s.folder.empty()) return xbe_sha256_file(s.folder + L"\\" + e.path);
     HANDLE h = CreateFileW(s.image.c_str(), GENERIC_READ, FILE_SHARE_READ, nullptr, OPEN_EXISTING, 0, nullptr);
     if (h == INVALID_HANDLE_VALUE) return "";
     std::vector<uint8_t> b(e.size);
     bool ok = read_at(h, e.offset, b.data(), e.size);
     CloseHandle(h);
-    return ok ? sha256_hex(b) : "";
+    return ok ? xbe_sha256(b) : "";
 }
 
 static std::wstring lower(std::wstring s)
@@ -504,7 +504,7 @@ static std::vector<UpdateDir> update_dirs(const DlcSource &s)
         std::wstring dir = p.substr(0, p.size() - 11), name = dir.substr(0, dir.size() - 1);
         name = name.substr(name.find_last_of(L'\\') + 1);
         if (name != L"$u" && name != L"untsc" && name != L"upal") continue;
-        std::string hash = source_sha256(s, e);
+        std::string hash = source_xbe_sha256(s, e);
         if (is_ng04_update(hash)) out.push_back({e.path.substr(0, dir.size()), dir.substr(0, dir.size() - name.size() - 1), hash});
     }
     return out;
@@ -521,7 +521,7 @@ ImageInfo identify_image(const std::wstring &iso)
     info.check = check_files([&](const std::wstring &name, std::string *hash) {
         for (const Entry &e : s.files)
             if (!_wcsicmp(e.path.c_str(), name.c_str())) {
-                *hash = source_sha256(s, e);
+                *hash = source_xbe_sha256(s, e);
                 return !hash->empty();
             }
         return false;
@@ -688,7 +688,7 @@ static bool known_update(const std::wstring &u)
     for (const auto &k : kKnown) {
         if (k.need != TitleUpdate || !(k.editions & E_DOAU)) continue;
         n++;
-        if (!is_file(u + L"\\" + k.file) || sha256_file(u + L"\\" + k.file) != k.sha256) return false;
+        if (!is_file(u + L"\\" + k.file) || xbe_sha256_file(u + L"\\" + k.file) != k.sha256) return false;
     }
     return n > 0;
 }

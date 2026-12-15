@@ -81,6 +81,7 @@ add_library(hayabusa SHARED
   ../shared/hayabusa_ini.cpp
   ../shared/keynames.cpp
   ../shared/sha256.cpp
+  ../shared/xbe_identity.cpp
   src/input/padkeys.cpp
   src/input/ports.cpp
   src/input/memunit.cpp
@@ -261,7 +262,7 @@ add_executable(launcher WIN32 ../launcher/src/main.cpp ../launcher/src/ui.cpp ..
   ../launcher/src/page_display.cpp ../launcher/src/page_graphics.cpp ../launcher/src/page_controls.cpp
   ../launcher/src/page_saves.cpp ../launcher/src/page_online.cpp ../launcher/src/page_about.cpp
   ../launcher/src/strings.cpp ../launcher/src/install.cpp ../launcher/src/migrate.cpp
-  ../launcher/src/saves.cpp ../launcher/src/keys.cpp ../shared/keynames.cpp ../shared/sha256.cpp ../shared/hayabusa_ini.cpp
+  ../launcher/src/saves.cpp ../launcher/src/keys.cpp ../shared/keynames.cpp ../shared/sha256.cpp ../shared/xbe_identity.cpp ../shared/hayabusa_ini.cpp
   ../launcher/src/music.cpp ../shared/music_cache.cpp ../shared/st_db.cpp # the music row: the game program's own cache and code
   ../launcher/src/launcher.rc)
 target_include_directories(launcher PRIVATE ../shared) # known_xbes.inc, padlayout.h, keynames: what the loader reads too
@@ -275,7 +276,8 @@ target_link_libraries(launcher_pads PRIVATE SDL3::SDL3-static)
 target_link_libraries(launcher PRIVATE launcher_pads)
 # Tests of the code the loader and the launcher share, run by every build (a failure fails it; docs/34): the key names
 # and the layout (tests/shared_tests.cpp). Not packed.
-add_executable(shared_tests ../tests/shared_tests.cpp ../shared/keynames.cpp ../shared/sha256.cpp ../shared/hayabusa_ini.cpp)
+add_executable(shared_tests ../tests/shared_tests.cpp ../shared/keynames.cpp ../shared/sha256.cpp ../shared/xbe_identity.cpp
+  ../shared/hayabusa_ini.cpp)
 target_link_libraries(shared_tests PRIVATE bcrypt)
 target_include_directories(shared_tests PRIVATE ../shared)
 target_compile_options(shared_tests PRIVATE /W3 /utf-8 /EHsc)

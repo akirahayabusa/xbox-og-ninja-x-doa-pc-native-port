@@ -1,6 +1,6 @@
 // hayabusa.dll entry: BlackMain is called by the game programs (the address-space stub) and never returns.
 #include "title_update.h"
-#include "sha256.h"
+#include "xbe_identity.h"
 #include "common.h"
 #include "fiber.h"
 #include "kernel/cri_lock.h"
@@ -794,7 +794,8 @@ int run(void *reserve, unsigned reserve_size)
     std::string title = narrow(g_xbe.title);
     logf("xbe: '%s' title id %08X, base 0x%08x size 0x%x entry 0x%08x, %zu sections, %zu kernel imports", title.c_str(),
          g_xbe.title_id, g_xbe.base, g_xbe.size_of_image, g_xbe.entry, g_xbe.sections.size(), g_xbe.kernel_imports().size());
-    std::string hash = sha256_hex(g_xbe.data);
+    size_t xiso_bytes = 0;
+    std::string hash = xbe_sha256(g_xbe.data, &xiso_bytes); // the build, extract-xiso's changed byte or not (xbe_identity.h)
     // A title update on the hard disk runs instead of the disc's program, as on the console (title_update.h). Ninja Gaiden
     // 2004: the US disc 1.02.04's default.xbe and downloader.xbe by update 1.06.04's, the European disc 1.10.05's by its
     // update 1.14.05's. The update comes from Xbox Live or the Hurricane Packs' installer; without it the disc's own
@@ -809,6 +810,7 @@ int run(void *reserve, unsigned reserve_size)
             g_xbe = std::move(tu.xbe);
             g_cfg.xbe_path = tu.path;
             hash = tu.sha256;
+            xiso_bytes = 0; // the hard disk's program, not the image's
         } else if (!tu.path.empty()) {
             logf("xbe: %s %08x runs: the hard disk's %s is %s", as->name, g_xbe.version, narrow(tu.path).c_str(), tu.why.c_str());
         }
@@ -817,7 +819,8 @@ int run(void *reserve, unsigned reserve_size)
     bool known_build = profile != nullptr;
     g_cfg.known_build = known_build;
     g_cfg.profile = profile;
-    logc("xbe: sha256 %s (%s)", hash.c_str(), profile ? profile->name : "UNKNOWN build");
+    logc("xbe: sha256 %s (%s)%s", hash.c_str(), profile ? profile->name : "UNKNOWN build",
+         xiso_bytes ? ", from an extract-xiso image (its changed start-up byte put back for the check)" : "");
     if (!known_build && !g_cfg.force) {
         std::string known;
         for (const auto &k : kKnownXbes) known += std::string("\n  ") + k.profile->name + ": " + k.sha256;

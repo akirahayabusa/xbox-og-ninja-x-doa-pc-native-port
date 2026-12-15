@@ -159,6 +159,16 @@ try {
         # page XAPI's XLaunchNewImage leaves (kernel/k_misc.cpp), the program's own title ID in it (with another the SNES
         # trilogy goes back at once) and the game's return path in the title's data.
         $bundled = @{}
+        # A program's identity, as the loader and the launcher take it (shared/xbe_identity.h): its SHA-256 with
+        # extract-xiso's changed start-up byte put back (E8 CA FD FF FF 85 C0 EB -> 7D)
+        function Get-XbeId([string]$path) {
+            $b = [IO.File]::ReadAllBytes($path)
+            $s = [Text.Encoding]::GetEncoding(28591).GetString($b)
+            $pat = -join ([char[]](0xE8, 0xCA, 0xFD, 0xFF, 0xFF, 0x85, 0xC0, 0xEB))
+            for ($i = $s.IndexOf($pat, [StringComparison]::Ordinal); $i -ge 0; $i = $s.IndexOf($pat, $i + 8, [StringComparison]::Ordinal)) { $b[$i + 7] = 0x7D }
+            $sha = [Security.Cryptography.SHA256]::Create()
+            return ([BitConverter]::ToString($sha.ComputeHash($b)) -replace '-', '').ToLower()
+        }
         foreach ($m in [regex]::Matches((Get-Content -LiteralPath "$root\shared\known_xbes.inc" -Raw), 'X\("([0-9a-f]{64})", "([^"]+)", [^,]+, Bundled,')) { $bundled[$m.Groups[1].Value] = $m.Groups[2].Value }
         function New-LaunchPage([string]$file, [uint32]$title, [string]$out) {
             $p = New-Object byte[] 4096
@@ -198,7 +208,7 @@ try {
                 }
             }
             foreach ($f in Get-ChildItem -LiteralPath $dir.FullName -File -Filter *.xbe | Sort-Object Name) {
-                $h = (Get-FileHash -LiteralPath $f.FullName -Algorithm SHA256).Hash.ToLower()
+                $h = Get-XbeId $f.FullName
                 if (-not $bundled.ContainsKey($h)) { continue }
                 $fb = [IO.File]::ReadAllBytes($f.FullName)
                 $fc = [BitConverter]::ToUInt32($fb, 0x118) - [BitConverter]::ToUInt32($fb, 0x104)

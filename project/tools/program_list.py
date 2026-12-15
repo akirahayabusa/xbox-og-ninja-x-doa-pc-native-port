@@ -34,12 +34,19 @@ LIBRARY_SECTIONS = {'D3D', 'DSOUND', 'XPP', 'XONLINE', 'XNET', 'D3DX', 'XGRPH', 
 SKIP_DIRS = {'run', '.git', 'cache'}
 
 
+# extract-xiso's media patch (shared/xbe_identity.h): put back before hashing, as the loader and the launcher do
+XISO_MEDIA_PATCHED = b'\xE8\xCA\xFD\xFF\xFF\x85\xC0\xEB'
+
+
 def sha256(path):
-    h = hashlib.sha256()
+    """The program's identity (shared/xbe_identity.h): its SHA-256 with extract-xiso's changed byte put back"""
     with open(path, 'rb') as f:
-        for block in iter(lambda: f.read(1 << 20), b''):
-            h.update(block)
-    return h.hexdigest()
+        b = bytearray(f.read())
+    i = b.find(XISO_MEDIA_PATCHED)
+    while i >= 0:
+        b[i + 7] = 0x7D
+        i = b.find(XISO_MEDIA_PATCHED, i + 8)
+    return hashlib.sha256(b).hexdigest()
 
 
 def sections(path):

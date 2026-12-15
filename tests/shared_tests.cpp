@@ -3,18 +3,21 @@
 //   key names: every key the settings file can hold spelled and read back as itself, every spelling read case-blind,
 //   "none" and nothing as no key; the layout: every input named once, no default key on two inputs, every default key
 //   spelled by name (not 0xNN); SHA-256: the standard's test vectors (FIPS 180-2: "abc", the empty message) and a
-//   file, as the known builds are told by it.
+//   file, as the known builds are told by it; an XBE's identity (xbe_identity.h): extract-xiso's changed byte put back,
+//   nothing else touched.
 #include <windows.h>
 
 #include <cstdio>
 #include <cstring>
 #include <set>
 #include <string>
+#include <vector>
 
 #include "hayabusa_ini.h"
 #include "keynames.h"
 #include "padlayout.h"
 #include "sha256.h"
+#include "xbe_identity.h"
 
 static int g_failed;
 
@@ -35,6 +38,35 @@ static std::string lower(std::string s)
 static void expect(const char *what, const std::string &got, const std::string &want)
 {
     if (got != want) fail(what, "\"" + got + "\", wanted \"" + want + "\"");
+}
+
+// xbe_identity.h: a program from an extract-xiso image (jmp) and from the disc (jge) are one; nothing else changes
+static void xbe_identity_tests()
+{
+    const uint8_t original[] = {0x90, 0xE8, 0xCA, 0xFD, 0xFF, 0xFF, 0x85, 0xC0, 0x7D, 0x05, 0x57};
+    std::vector<uint8_t> disc(original, original + sizeof original);
+    std::vector<uint8_t> xiso = disc;
+    xiso[8] = 0xEB;
+    expect("identity: disc and extract-xiso copies", xbe_sha256(xiso), sha256_hex(disc));
+    expect("identity: the disc's copy as it is", xbe_sha256(disc), sha256_hex(disc));
+    std::vector<uint8_t> other = xiso;
+    other[2] = 0xCB; // another call: not extract-xiso's pattern, left alone
+    expect("identity: another program's jmp", xbe_sha256(other), sha256_hex(other));
+    std::vector<uint8_t> two = xiso;
+    two.insert(two.end(), xiso.begin(), xiso.end());
+    if (undo_xiso_media_patch(two) != 2 || two[8] != 0x7D || two[sizeof original + 8] != 0x7D) fail("identity", "two places");
+    std::vector<uint8_t> tail(xiso.begin(), xiso.begin() + 8); // the pattern cut short at the end: nothing read past it
+    expect("identity: a cut pattern", xbe_sha256(tail), sha256_hex(tail));
+    wchar_t dir[MAX_PATH], path[MAX_PATH];
+    GetTempPathW(MAX_PATH, dir);
+    GetTempFileNameW(dir, L"xbe", 0, path);
+    if (FILE *f = _wfopen(path, L"wb")) {
+        fwrite(xiso.data(), 1, xiso.size(), f);
+        fclose(f);
+    }
+    expect("identity: a file", xbe_sha256_file(path), sha256_hex(disc));
+    DeleteFileW(path);
+    if (!xbe_sha256_file(L"").empty()) fail("identity", "no file");
 }
 
 static void hayabusa_ini_tests()
@@ -187,6 +219,7 @@ int main()
     DeleteFileW(path);
     if (!sha256_file(L"").empty()) fail("sha256", "no file");
 
+    xbe_identity_tests();
     hayabusa_ini_tests();
 
     if (g_failed) {

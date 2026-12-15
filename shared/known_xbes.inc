@@ -10,7 +10,10 @@
 //               disk (TDATA\<title>\$u), which the loader runs instead of the disc's program of that name when it is newer
 //               (loader main.cpp); the launcher's DLC page checks 2004's default.xbe
 //     profile   the loader's BuildProfile (the same profile for builds that differ only outside the code: certificates,
-//               signatures, a patched start-up byte)
+//               signatures)
+// sha256 is the program's identity (shared/xbe_identity.h): the SHA-256 of the file as the disc holds it. A copy out of an
+// extract-xiso image has one start-up byte changed (the XDK media check's jge made jmp); the loader, the launcher and
+// the tools put it back before hashing, so one row stands for the program from either kind of image.
 // A token used in only one column is seen by only one program: the launcher's expansion leaves profile out and the
 // loader's editions and need.
 
@@ -35,32 +38,23 @@ X("8d761be1789bb9d000d561debab5bb6c8d7be376d7dec452f6020043e0b653f8", "NinjaTomo
 X("31f8efd073abba2ac339ee44f4b13011844afc470b166f826dc12f6b79ff5621", "NinjaTrilogy.xbe", E_NGB_US_BASED, Bundled, kProfileNinjaTrilogy)
 X("c86ed2baa91f204b176b7329bc087ed499b1ecd4146a62bfc493a161a1b44330", "NinjaTrilogy.xbe", E_NGB_US_BASED, Bundled, kProfileNinjaTrilogyRetail)
 // the SNES trilogy x2.1 added (Japanese, US)
-X("b5b8754e6008f3b2e773c1eb9afe50ee9decebf0eadb945a9953369b1b9f4f31", "NinjaFCJ.xbe", E_X21 | E_X21JP, Bundled, kProfileNinjaFCJ)
-X("9fac4bb5162b8a99c65c0fbb6289ee81db4c42bdbd253807e74261a68e3399b1", "NinjaFCU.xbe", E_X21 | E_X21JP, Bundled, kProfileNinjaFCU)
+X("7ecddefd50668d7a7bd62a5f35b2febe675414b835f9fd6b7d26c3492dd902bb", "NinjaFCJ.xbe", E_X21 | E_X21JP, Bundled, kProfileNinjaFCJ)
+X("1625808d6193d7bf3005bbdb29beb22f7400825664c3dab9897ec8d16c8cdf47", "NinjaFCU.xbe", E_X21 | E_X21JP, Bundled, kProfileNinjaFCU)
 
 // ---- Ninja Gaiden (2004)
-X("bea2a85eea7e6e0ba6c3e201966a46b24b27e25b3307a29bc3de5b4254791308", "default.xbe", E_NG04, Main, kProfileNg04Disc)
-// Redump's "Ninja Gaiden (USA, Asia)": each program without the one byte the files above carry in XapiInitProcess
+// the US disc 1.02.04 (Redump "Ninja Gaiden (USA, Asia)")
 X("86c23d787ecf9f6400b9378544a49b62cfdd478dc04d6ef01ceed2a6429e84c0", "default.xbe", E_NG04, Main, kProfileNg04Disc)
-X("d2aeab806769813bdf8a57449beb5725c02269b83e0a50f72768794f62986b1e", "NinjaTomoe.xbe", E_NG04, Bundled, kProfileNg04Tomoe)
 X("a8f6a2e484024a9ac6b3a156d3b1b7b5b67ddd3d8407648c9e1f81e5f2d30391", "NinjaTomoe.xbe", E_NG04, Bundled, kProfileNg04Tomoe)
-X("18eaadc569f31dd239545444ba27fc7b9956177f344e9b421d440a1bc6786ca4", "NinjaTrilogy.xbe", E_NG04, Bundled, kProfileNg04Trilogy)
 X("e4fcb8ace1f73172633991c8ddacb924700abe7639a3efd6f3195e2d320343ee", "NinjaTrilogy.xbe", E_NG04, Bundled, kProfileNg04Trilogy)
-X("fcce4a17781b5a84483b821e0e8e39f4b4ea97e6b386cbb206f2b6df887f04ce", "downloader.xbe", E_NG04, Other, kProfileNg04Downloader)
 X("3bc7c979bc0f4b641f25a376afbc98e6ec614b2e5080b64feae022d9cce9e573", "downloader.xbe", E_NG04, Other, kProfileNg04Downloader)
-X("ca827a33c4b82e41f6eb3c10f78277ca4c01a329aa8c5ab49981bad4eb9097c3", "update.xbe", E_NG04, Other, kProfileNg04Updater)
 X("1023bafc5362928eee2a6429c86dcb5bb91c3aa03e58392e81f3def6ad4d56c8", "update.xbe", E_NG04, Other, kProfileNg04Updater)
 // the European disc 1.10.05: compiled anew (its own profile and tables); its downloader and updater are the US disc's
 // signed for it (code byte for byte the same); its two SNES programs are builds of their own
-X("a43a7fa7af24a1e1fb4d3e81be3a3bd7f2630d44b66a1a407907d31a075824a1", "default.xbe", E_NG04EU, Main, kProfileNg04Europe)
-X("0d86cdfa5299528fc5f33b3b7a5be71ed4e278f0e0dab0104cbdcd439d2cd2f2", "downloader.xbe", E_NG04EU, Other, kProfileNg04Downloader)
-// the same two as signed (the XDK start-up check's byte as it was: default.xbe 0x2FC3D0, downloader.xbe 0xD895, 0x7D where
-// the disc files above have 0xEB; worked out from them, 2026-12-10, as the US disc's Redump files are)
 X("369edf728cf4f5ae850d42918af82530548359936bc1e3ef8d1646b52a8e0179", "default.xbe", E_NG04EU, Main, kProfileNg04Europe)
 X("aa7fd76792a9b69d1fedda63ab9d1f9a452fd3f5f6e152e81b7d28b53fd5abb6", "downloader.xbe", E_NG04EU, Other, kProfileNg04Downloader)
-X("20f918ff8bda5f3422cf3ab213ad1190efd2d840dedf2bd6e9ac2e775bfb9204", "update.xbe", E_NG04EU, Other, kProfileNg04Updater)
-X("ed90f512d9c5e8d53f1fc5e5217134a710eedba96e59319e6cd3509fb75a1528", "NinjaTomoe.xbe", E_NG04EU, Bundled, kProfileNg04EuTomoe)
-X("1c8c4ed63b343da44fbdd962cee2ec21e72818f03065fb7dd5575778de7fdf74", "NinjaTrilogy.xbe", E_NG04EU, Bundled, kProfileNg04EuTrilogy)
+X("0c52f4ad1ea78469f3f229d776eded2a52bd8b663145fe2d53e916e621392b85", "update.xbe", E_NG04EU, Other, kProfileNg04Updater)
+X("bfc9bcd7e25899f842db6f31daa43df80aa7a369b202245e3920f41874358b00", "NinjaTomoe.xbe", E_NG04EU, Bundled, kProfileNg04EuTomoe)
+X("18bae5e57858230e3a13c79dbaa5df300747545d00cdc78c782b824e04b29f50", "NinjaTrilogy.xbe", E_NG04EU, Bundled, kProfileNg04EuTrilogy)
 // the title update 1.06.04 (TDATA\54430003\$u on the hard disk: the game program runs it instead of the disc's)
 X("86475ba502c0e7f147334b167041c3fd310f8fb34f9e77b0ee6e6866e0764ee3", "default.xbe", E_NG04, TitleUpdate, kProfileNg04Tu)
 X("a99574a8ac0d17702b20e4e5821372ab964cfdbecdaee6d4863f296d924b2e92", "downloader.xbe", E_NG04, TitleUpdate, kProfileNg04DownloaderTu)

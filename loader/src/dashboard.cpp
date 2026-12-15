@@ -2,7 +2,7 @@
 // its media and sounds) and C:\fonts, copied once from the registered xemu hard disk image (hayabusa.ini online_hdd, read
 // only) into the port's hard disk, and never shipped. Only the build the port has tables for runs (kProfileXod); any
 // other leaves the games' Live boxes answering Ⓐ as Ⓑ (ngb_livedash.cpp), as before.
-#include "sha256.h"
+#include "xbe_identity.h"
 #include "dashboard.h"
 #include "game_features.h"
 
@@ -50,7 +50,7 @@ bool dashboard_available()
         if (fread(data.data(), 1, data.size(), f) != data.size()) data.clear();
         fclose(f);
     }
-    std::string sha = data.empty() ? std::string() : sha256_hex(data);
+    std::string sha = data.empty() ? std::string() : xbe_sha256(data);
     if (sha.empty() || build_profile_for(sha.c_str()) != &kProfileXod) {
         logf("dash: xonlinedash.xbe is another build (%s), not %s: the Xbox Live dashboard does not run; Live boxes cancel",
              sha.empty() ? "unreadable" : sha.c_str(), kProfileXod.name);

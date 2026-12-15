@@ -71,7 +71,7 @@
 
 ## 支持的版本
 
-加载器按 XBE 的 SHA-256 识别版本，其他版本不运行。支持六种光盘镜像：美版、日韩版、欧版原版，以及哈雅布撒在美版基础上做的三个改版。
+加载器按 XBE 的 SHA-256 识别版本，其他版本不运行。表里的值是光盘上程序的原样；extract-xiso 做精简镜像时默认会把程序里 XDK 启动检查处的 1 个字节改掉（跳过光盘检查），这样取出的文件本身的 SHA-256 不同，启动器和加载器会先把这个字节还原再核对，所以完整的 redump 镜像和 extract-xiso 镜像都认（1.2.2 起，对所有游戏）。支持六种光盘镜像：美版、日韩版、欧版原版，以及哈雅布撒在美版基础上做的三个改版。
 
 | 主程序 `default.xbe` | 语言 | 附带程序 | SHA-256 |
 |---|---|---|---|
@@ -93,8 +93,8 @@
 |---|---|
 | `NinjaTomoe.xbe`（原版附带程序，日版） | `2aff93ad098b3b5762d294d9c17a44c36d04bfa31843e413cf5e2963f14282ff` |
 | `NinjaTrilogy.xbe`（原版附带程序，美版） | `31f8efd073abba2ac339ee44f4b13011844afc470b166f826dc12f6b79ff5621` |
-| `NinjaFCJ.xbe`（SFC 三部曲，日版，飓风版加入） | `b5b8754e6008f3b2e773c1eb9afe50ee9decebf0eadb945a9953369b1b9f4f31` |
-| `NinjaFCU.xbe`（SFC 三部曲，美版，飓风版加入） | `9fac4bb5162b8a99c65c0fbb6289ee81db4c42bdbd253807e74261a68e3399b1` |
+| `NinjaFCJ.xbe`（SFC 三部曲，日版，飓风版加入） | `7ecddefd50668d7a7bd62a5f35b2febe675414b835f9fd6b7d26c3492dd902bb` |
+| `NinjaFCU.xbe`（SFC 三部曲，美版，飓风版加入） | `1625808d6193d7bf3005bbdb29beb22f7400825664c3dab9897ec8d16c8cdf47` |
 
 附带程序从主菜单的"街机版忍者龙剑传"和"SFC忍者龙剑传"进入：游戏调用 `XLaunchNewImage`，加载器以同样的参数重启并
 载入目标 XBE。
@@ -106,16 +106,16 @@
 
 | 程序 | 说明 | SHA-256 |
 |---|---|---|
-| `default.xbe` 光盘版 1.02.04 | 没装飓风包时运行 | `bea2a85eea7e6e0ba6c3e201966a46b24b27e25b3307a29bc3de5b4254791308` |
+| `default.xbe` 光盘版 1.02.04 | 没装飓风包时运行 | `86c23d787ecf9f6400b9378544a49b62cfdd478dc04d6ef01ceed2a6429e84c0` |
 | `$u\default.xbe` 更新版 1.06.04 | 随飓风包安装；装了就自动运行它（和原机一样） | `86475ba502c0e7f147334b167041c3fd310f8fb34f9e77b0ee6e6866e0764ee3` |
-| `downloader.xbe` 光盘版 / 更新版 | 大师锦标赛「NEW NOTICE!」的 Xbox Live 下载程序 | `fcce4a17…`（光盘）/ `a99574a8…`（更新） |
-| `NinjaTomoe.xbe` / `NinjaTrilogy.xbe` | 附带的 SFC 三部曲 | `d2aeab80…` / `18eaadc5…` |
+| `downloader.xbe` 光盘版 / 更新版 | 大师锦标赛「NEW NOTICE!」的 Xbox Live 下载程序 | `3bc7c979…`（光盘）/ `a99574a8…`（更新） |
+| `NinjaTomoe.xbe` / `NinjaTrilogy.xbe` | 附带的 SFC 三部曲 | `a8f6a2e4…` / `e4fcb8ac…` |
 
-Redump 的「Ninja Gaiden (USA, Asia) (En,Ja)」也支持：同一个 1.02.04，只是各程序里 XDK 启动检查处的 1 个字节保持签名时的原样（上表那套在这里被改成了跳过检查）。它的 `default.xbe` 是 `86c23d787ecf9f6400b9378544a49b62cfdd478dc04d6ef01ceed2a6429e84c0`，下载程序、三部曲、更新程序也各有对应的一份；联网更新到 1.06 同样可用。
+美版光盘的 redump 镜像「Ninja Gaiden (USA, Asia) (En,Ja)」和它的 extract-xiso 精简镜像都可以（见上面「支持的版本」开头的说明）；联网更新到 1.06 同样可用。
 
-欧版光盘 1.10.05（Redump「Ninja Gaiden (Europe, Australia) (En,Ja,Fr,De,Es,It)」）也支持：`default.xbe` 是 `a43a7fa7af24a1e1fb4d3e81be3a3bd7f2630d44b66a1a407907d31a075824a1`，附带的 SFC 三部曲 `NinjaTomoe.xbe` / `NinjaTrilogy.xbe` 是它自己的一份（`ed90f512…` / `1c8c4ed6…`），都能运行。标题菜单的 EXIT GAME 在欧版上同样有，Xbox Live 对话框的 Ⓐ 取消也装上了（按代码核对，还没联网实测）。欧版有自己的更新 1.14.05：联网开始游戏时游戏会自己从 Insignia 下载并安装（和原机一样），之后自动运行它；飓风包可以在锦标赛的「NEW NOTICE!」里联网下载（2026-12-10 实测：更新、下载、进游戏都正常）。第一版飓风包安装包里只有美版光盘的 1.06 更新，启动器给欧版安装时只装飓风包内容；第二版安装包带欧版的 1.14，会装上。
+欧版光盘 1.10.05（Redump「Ninja Gaiden (Europe, Australia) (En,Ja,Fr,De,Es,It)」）也支持：`default.xbe` 是 `369edf728cf4f5ae850d42918af82530548359936bc1e3ef8d1646b52a8e0179`，附带的 SFC 三部曲 `NinjaTomoe.xbe` / `NinjaTrilogy.xbe` 是它自己的一份（`bfc9bcd7…` / `18bae5e5…`），都能运行。标题菜单的 EXIT GAME 在欧版上同样有，Xbox Live 对话框的 Ⓐ 取消也装上了（按代码核对，还没联网实测）。欧版有自己的更新 1.14.05：联网开始游戏时游戏会自己从 Insignia 下载并安装（和原机一样），之后自动运行它；飓风包可以在锦标赛的「NEW NOTICE!」里联网下载（2026-12-10 实测：更新、下载、进游戏都正常）。第一版飓风包安装包里只有美版光盘的 1.06 更新，启动器给欧版安装时只装飓风包内容；第二版安装包带欧版的 1.14，会装上。
 
-日版店头体验版（Redump「Ninja Gaiden (Japan) (Demo)」，标题号 54438003，1.00.32，2004-01-21 编译，比美版光盘早一个月）也支持：`default.xbe` 是 `74444adbcb245694db22250024ef245d49e5dc2308755a48080238067d0b49ee`，没有附带程序。它是自己的一份编译，函数表和地址由工具从美版光盘按代码匹配推出并核对；开场警告、创世书、瀑布那一关和暂停菜单都能玩。体验版的菜单与光盘版不同，没有 EXIT GAME 行（关窗口或 Alt+F4 退出），也没有联网和追加内容。启动器从 7.8 GB 的 redump 镜像安装，实际文件约 0.9 GB。
+日版店头体验版（Redump「Ninja Gaiden (Japan) (Demo)」，标题号 54438003，1.00.32，2004-01-21 编译，比美版光盘早一个月）也支持：`default.xbe` 是 `74444adbcb245694db22250024ef245d49e5dc2308755a48080238067d0b49ee`，没有附带程序。它是自己的一份编译，函数表和地址由工具从美版光盘按代码匹配推出并核对；开场警告、创世书、瀑布那一关和暂停菜单都能玩。体验版的菜单与光盘版不同，没有 EXIT GAME 行（关窗口或 Alt+F4 退出），也没有联网和追加内容。启动器从 7.8 GB 的 redump 镜像或约 0.9 GB 的 extract-xiso 镜像安装（1.2.2 起），实际文件约 0.9 GB。
 
 - **飓风包**：启动器「安装」页的飓风包卡片支持两种安装包：第一版「Ninja Gaiden DLC Installer」（解压后用「选择文件夹…」选它或里面的
   `content`），第二版「Ninja Gaiden DLC」（Downloadable Content Installer v2，选解压出来的文件夹，或用「选择镜像…」直接选做成镜像的

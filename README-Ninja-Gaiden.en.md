@@ -75,7 +75,7 @@ Ninja Gaiden Black, Hurricane vb-zh-x2.1 · Ninja Gaiden Black, original US rele
 
 ## Supported builds
 
-The loader identifies the build by the XBE's SHA-256 and does not run any other. Six disc images are supported: the
+The loader identifies the build by the XBE's SHA-256 and does not run any other. The values below are the programs as the disc holds them; extract-xiso, when it makes a trimmed image, by default changes one byte of the XDK start-up check in each program (to skip the disc check), so those files hash differently. The launcher and the loader put that byte back before checking, so both full redump images and extract-xiso images are recognised (from 1.2.2, for every game). Six disc images are supported: the
 original US, Japan / Korea and European releases, and three editions made from the US one by 哈雅布撒 (Hayabusa).
 
 | Main program `default.xbe` | Language | Bundled programs | SHA-256 |
@@ -102,8 +102,8 @@ in every language, as the box; its letters are the menu's own). The bundled prog
 |---|---|
 | `NinjaTomoe.xbe` (bundled with the original release, Japanese) | `2aff93ad098b3b5762d294d9c17a44c36d04bfa31843e413cf5e2963f14282ff` |
 | `NinjaTrilogy.xbe` (bundled with the original release, US) | `31f8efd073abba2ac339ee44f4b13011844afc470b166f826dc12f6b79ff5621` |
-| `NinjaFCJ.xbe` (SNES trilogy, Japanese, added by the Hurricane editions) | `b5b8754e6008f3b2e773c1eb9afe50ee9decebf0eadb945a9953369b1b9f4f31` |
-| `NinjaFCU.xbe` (SNES trilogy, US, added by the Hurricane editions) | `9fac4bb5162b8a99c65c0fbb6289ee81db4c42bdbd253807e74261a68e3399b1` |
+| `NinjaFCJ.xbe` (SNES trilogy, Japanese, added by the Hurricane editions) | `7ecddefd50668d7a7bd62a5f35b2febe675414b835f9fd6b7d26c3492dd902bb` |
+| `NinjaFCU.xbe` (SNES trilogy, US, added by the Hurricane editions) | `1625808d6193d7bf3005bbdb29beb22f7400825664c3dab9897ec8d16c8cdf47` |
 
 The launched programs are entered from the main menu's arcade and SNES entries: the game calls `XLaunchNewImage`, and
 the loader restarts itself with the same options and loads the target XBE.
@@ -115,16 +115,16 @@ launcher to "2004" at the top left; the game installs into a folder of its own, 
 
 | Program | What | SHA-256 |
 |---|---|---|
-| `default.xbe`, disc 1.02.04 | runs without the Hurricane Packs | `bea2a85eea7e6e0ba6c3e201966a46b24b27e25b3307a29bc3de5b4254791308` |
+| `default.xbe`, disc 1.02.04 | runs without the Hurricane Packs | `86c23d787ecf9f6400b9378544a49b62cfdd478dc04d6ef01ceed2a6429e84c0` |
 | `$u\default.xbe`, update 1.06.04 | installed with the packs; runs instead once installed (as on the console) | `86475ba502c0e7f147334b167041c3fd310f8fb34f9e77b0ee6e6866e0764ee3` |
-| `downloader.xbe`, disc / update | the Xbox Live downloader behind "NEW NOTICE!" in the Master Ninja Tournament | `fcce4a17…` (disc) / `a99574a8…` (update) |
-| `NinjaTomoe.xbe` / `NinjaTrilogy.xbe` | the bundled SNES trilogy | `d2aeab80…` / `18eaadc5…` |
+| `downloader.xbe`, disc / update | the Xbox Live downloader behind "NEW NOTICE!" in the Master Ninja Tournament | `3bc7c979…` (disc) / `a99574a8…` (update) |
+| `NinjaTomoe.xbe` / `NinjaTrilogy.xbe` | the bundled SNES trilogy | `a8f6a2e4…` / `e4fcb8ac…` |
 
-Redump's "Ninja Gaiden (USA, Asia) (En,Ja)" runs too: the same 1.02.04 with one byte of the XDK start-up check in each program as signed (the files above have it changed to skip the check). Its `default.xbe` is `86c23d787ecf9f6400b9378544a49b62cfdd478dc04d6ef01ceed2a6429e84c0`, and its downloader, trilogy and updater have their own; updating to 1.06 online works the same.
+Both the redump image of the US disc ("Ninja Gaiden (USA, Asia) (En,Ja)") and an extract-xiso image of it work (see the note at the start of "Supported builds"); updating to 1.06 online works the same.
 
-The European disc 1.10.05 (Redump's "Ninja Gaiden (Europe, Australia) (En,Ja,Fr,De,Es,It)") runs too: its `default.xbe` is `a43a7fa7af24a1e1fb4d3e81be3a3bd7f2630d44b66a1a407907d31a075824a1`, and its SNES trilogy `NinjaTomoe.xbe` / `NinjaTrilogy.xbe` are builds of its own (`ed90f512…` / `1c8c4ed6…`). EXIT GAME on the title menu works on it too, and Ⓐ cancels the Xbox Live boxes (checked in its code, not yet tried online); the European disc has its own update 1.14.05: when it starts online the game downloads and installs it from Insignia by itself (as on the console) and runs it from then on, and the packs download in the tournament's "NEW NOTICE!" (tried 2026-12-10: the update, the download and the game afterwards all work). The first Hurricane Packs installer has only the US disc's update 1.06: for the European disc the launcher installs its packs alone; the second installer has the European 1.14 and installs it.
+The European disc 1.10.05 (Redump's "Ninja Gaiden (Europe, Australia) (En,Ja,Fr,De,Es,It)") runs too: its `default.xbe` is `369edf728cf4f5ae850d42918af82530548359936bc1e3ef8d1646b52a8e0179`, and its SNES trilogy `NinjaTomoe.xbe` / `NinjaTrilogy.xbe` are builds of its own (`bfc9bcd7…` / `18bae5e5…`). EXIT GAME on the title menu works on it too, and Ⓐ cancels the Xbox Live boxes (checked in its code, not yet tried online); the European disc has its own update 1.14.05: when it starts online the game downloads and installs it from Insignia by itself (as on the console) and runs it from then on, and the packs download in the tournament's "NEW NOTICE!" (tried 2026-12-10: the update, the download and the game afterwards all work). The first Hurricane Packs installer has only the US disc's update 1.06: for the European disc the launcher installs its packs alone; the second installer has the European 1.14 and installs it.
 
-The Japanese shop demo (Redump's "Ninja Gaiden (Japan) (Demo)", title 54438003, 1.00.32, built 2004-01-21, a month before the US disc) runs too: its `default.xbe` is `74444adbcb245694db22250024ef245d49e5dc2308755a48080238067d0b49ee`, with no bundled programs. It is a build of its own, its tables and addresses carried over from the US disc by code matching and checked; the warnings, the Book of Genesis, the waterfall stage and the pause menus all play. Its menus are not the disc's: no EXIT GAME row (close the window or press Alt+F4), no online play, no extra content. The launcher installs it from the 7.8 GB redump image, about 0.9 GB of files.
+The Japanese shop demo (Redump's "Ninja Gaiden (Japan) (Demo)", title 54438003, 1.00.32, built 2004-01-21, a month before the US disc) runs too: its `default.xbe` is `74444adbcb245694db22250024ef245d49e5dc2308755a48080238067d0b49ee`, with no bundled programs. It is a build of its own, its tables and addresses carried over from the US disc by code matching and checked; the warnings, the Book of Genesis, the waterfall stage and the pause menus all play. Its menus are not the disc's: no EXIT GAME row (close the window or press Alt+F4), no online play, no extra content. The launcher installs it from the 7.8 GB redump image or the about 0.9 GB extract-xiso image (from 1.2.2), about 0.9 GB of files.
 
 - **Hurricane Packs**: the Hurricane Packs card on the launcher's Install page takes two installers: the first, "Ninja Gaiden DLC
   Installer" (extract it, then pick it or the `content` inside with "Choose folder"), and the second, "Ninja Gaiden DLC" (Downloadable
