@@ -86,6 +86,8 @@ void usage()
            "  --strict          stop at the first call to an unimplemented kernel function\n"
            "  --timeout <sec>   exit after this many seconds\n"
            "  --multicore       do not pin the process to one CPU\n"
+           "  --honour-boost-off a game turning its threads' priority boosts off does it on the host too (default: not)\n"
+           "  --cri-server-as-game Xtreme's CRI sound server's pass is not raised above the game's threads (as before)\n"
            "  --no-dsound-spin  a game thread sleeps for the sound mixer's lock (as before; default: it waits on its CPU)\n"
            "  --original-load   the engine measures its load with the port's Direct3D time in it (it then sheds\n"
            "                    the shadow and HUD on a slower PC; comparing)\n"
@@ -249,6 +251,8 @@ bool parse_args()
         else if (a == L"--hitch-detail") perf::g_detail = true; // tests: where a [hitch] frame's time went (perf.h)
         else if (a == L"--no-tex-pool") g_cfg.tex_pool = false;
         else if (a == L"--cri-shared-counts") g_cfg.cri_shared_counts = true;
+        else if (a == L"--honour-boost-off") g_cfg.honour_boost_off = true;
+        else if (a == L"--cri-server-as-game") g_cfg.cri_server_raised = false;
         else if (a == L"--no-dsound-spin") g_cfg.dsound_spin = false;
         else if (a == L"--ring-discard") g_cfg.ring_rotate = false;
         else if (a == L"--trace-d3d") g_trace_d3d = true;

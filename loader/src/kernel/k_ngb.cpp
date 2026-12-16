@@ -65,12 +65,6 @@ void __stdcall MmDeleteKernelStack(void *StackBase, void *StackLimit)
 
 void __stdcall DbgBreakPoint() { KTRACE(""); } // retail kernel: no debugger, nothing happens
 
-uint32_t __stdcall KeSetDisableBoostThread(void *Thread, BOOLEAN Disable)
-{
-    KTRACE("%p, %u", Thread, Disable);
-    return 0; // previous value: boosts were never disabled
-}
-
 // Only XNET reaches these two (docs/02 §3); the game's own timer is XAPI's rdtsc-based QueryPerformanceCounter.
 LARGE_INTEGER __stdcall KeQueryPerformanceCounter()
 {

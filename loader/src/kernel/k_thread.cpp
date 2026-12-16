@@ -235,6 +235,30 @@ int32_t __stdcall KeQueryBasePriorityThread(void *Thread)
     return t ? t->base_priority : 0;
 }
 
+// The console's kernel raises a thread for a while when its wait is satisfied, unless the game turned that off for it
+// (XAPI SetThreadPriorityBoost). Black, Ninja Gaiden 2004 and Dead or Alive 3 / Xtreme do it for their main thread and
+// most others (run/boostlist). On the host the thread keeps Windows' boosts all the same: they lift the game's threads
+// over other programs' on the shared CPU, which the console does not have, and without them Ninja Gaiden 2004 took 2.33
+// -> 2.92 ms a frame on the Iris Xe, Dead or Alive 3 4.6 -> 5.2 (run/ab_thr split4, doa3x). What a library needs of the
+// order of the game's threads is kept where it needs it (Xtreme's CRI server: kernel/cri_lock.cpp). The call is kept
+// and logged; --honour-boost-off: the host thread gets no boosts either, as on the console.
+uint32_t __stdcall KeSetDisableBoostThread(void *Thread, BOOLEAN Disable)
+{
+    KTRACE("%p, %u", Thread, Disable);
+    XThread *t = xthread_from_kthread(Thread);
+    if (!t) {
+        logf("[k] KeSetDisableBoostThread: unknown thread object %p", Thread);
+        return 0;
+    }
+    const bool old = t->boost_disabled;
+    t->boost_disabled = Disable != 0;
+    if (old != t->boost_disabled)
+        logf("[k] thread '%s' (base priority %d): priority boosts %s, from %08x", t->name, t->base_priority,
+             t->boost_disabled ? "off" : "on", (uint32_t)(uintptr_t)_ReturnAddress());
+    if (t->host_handle && g_cfg.honour_boost_off) SetThreadPriorityBoost(t->host_handle, t->boost_disabled);
+    return old;
+}
+
 int32_t __stdcall KeSetBasePriorityThread(void *Thread, int32_t Increment)
 {
     KTRACE("%p, %d", Thread, Increment);

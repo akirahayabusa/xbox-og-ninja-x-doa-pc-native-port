@@ -40,6 +40,7 @@ struct XThread {
     bool holds_dispatch_lock = false;
     bool cdecl_entry = false; // start_routine is the XBE entry point (cdecl, no arguments)
     int base_priority = 0; // Xbox priority increment
+    bool boost_disabled = false; // KeSetDisableBoostThread: the game turned its priority boosts off
     // A new thread kept suspended behind its creator until the creator waits (kernel/k_thread.cpp creator_first): the
     // creator (held_by) and its count of such threads (held), under k_thread.cpp's lock; held is read unlocked by its own
     // thread, which alone adds to it.

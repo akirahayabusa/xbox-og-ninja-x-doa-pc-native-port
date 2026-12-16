@@ -63,6 +63,8 @@ struct Config {
     bool log_sounds = false;   // --log-sounds: log every sound buffer Play (default: the first 60)
     bool tex_pool = true;      // --no-tex-pool: no textures made ahead (d3d/texture.cpp texture pool; comparisons, a way out)
     bool cri_shared_counts = false; // --cri-shared-counts: the CRI lock's count wrappers as the game has them (kernel/cri_lock.cpp)
+    bool honour_boost_off = false; // --honour-boost-off: a game's KeSetDisableBoostThread is done on the host too (kernel/k_thread.cpp)
+    bool cri_server_raised = true; // --cri-server-as-game: the CRI server's pass at the priority the game gave it (kernel/cri_lock.cpp)
     bool dsound_spin = true;   // --no-dsound-spin: a game thread sleeps for the mixer's voice lock, as before (audio/dsound.cpp)
     bool ring_rotate = true;   // --ring-discard: one draw ring set renamed with D3DLOCK_DISCARD, made at the first draw, as
                                // before 2.2.31 (comparisons; d3d/draw.cpp)
