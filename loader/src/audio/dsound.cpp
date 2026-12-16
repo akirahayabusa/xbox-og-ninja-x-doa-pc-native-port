@@ -185,25 +185,83 @@ struct Listener {
 
 // The lock over the voices, shared by the game's DirectSound calls and the mixer. It counts the time the game's
 // threads wait for it (the mixer holds it while mixing the voices): the mixer log reports it.
+//
+// A game thread that finds the mixer holding it waits on its CPU (a bounded spin) instead of sleeping. The console has
+// no such wait (its hardware mixes), and sleeping hands the game's one CPU to its lower-priority threads in the middle of
+// whatever the waiter was doing: DOAX's CRI server, waiting here inside its decoding pass, let the game's priority-0
+// threads run in that pass (run/cri_hunt3 r6: 11 of 14 such runs). The mixer holds it for under 0.4 ms a block
+// (its log line below). When another game thread holds it the waiter sleeps at once, as before: that thread shares the
+// CPU and could not finish while the waiter spins. --no-dsound-spin: every wait sleeps, as before.
 thread_local bool t_mixer = false;
 std::atomic<uint64_t> g_wait_n{0}, g_wait_ticks{0}, g_wait_max{0};
+std::atomic<uint64_t> g_spin_n{0}, g_spin_out{0}, g_slept_game{0};
 struct VoiceLock {
     std::recursive_mutex m;
+    int depth = 0;                       // the owner's nesting; only the owner touches it
+    std::atomic<bool> mixer_owns{false}; // the owner is the mixer (a host thread on another CPU)
     void lock()
     {
-        if (m.try_lock()) return;
-        if (t_mixer) return m.lock();
+        if (!m.try_lock()) {
+            if (t_mixer) m.lock();
+            else wait();
+        }
+        took();
+    }
+    bool try_lock()
+    {
+        if (!m.try_lock()) return false;
+        took();
+        return true;
+    }
+    void unlock()
+    {
+        if (--depth == 0) mixer_owns.store(false, std::memory_order_relaxed);
+        m.unlock();
+    }
+
+  private:
+    void took()
+    {
+        if (depth++ == 0) mixer_owns.store(t_mixer, std::memory_order_relaxed);
+    }
+    void wait()
+    {
+        static const int64_t kSpinTicks = [] {
+            LARGE_INTEGER f;
+            QueryPerformanceFrequency(&f);
+            return f.QuadPart / 1000; // 1 ms: over twice the mixer's longest hold
+        }();
         LARGE_INTEGER a, b;
         QueryPerformanceCounter(&a);
-        m.lock();
+        bool got = false;
+        if (g_cfg.dsound_spin && mixer_owns.load(std::memory_order_relaxed)) {
+            for (unsigned i = 1;; i++) {
+                _mm_pause();
+                if (m.try_lock()) {
+                    got = true;
+                    g_spin_n.fetch_add(1, std::memory_order_relaxed);
+                    break;
+                }
+                if (!(i & 63)) {
+                    if (!mixer_owns.load(std::memory_order_relaxed)) break; // a game thread took it after the mixer: sleep
+                    QueryPerformanceCounter(&b);
+                    if (b.QuadPart - a.QuadPart > kSpinTicks) {
+                        g_spin_out.fetch_add(1, std::memory_order_relaxed);
+                        break;
+                    }
+                }
+            }
+        }
+        if (!got) {
+            if (!mixer_owns.load(std::memory_order_relaxed)) g_slept_game.fetch_add(1, std::memory_order_relaxed);
+            m.lock();
+        }
         QueryPerformanceCounter(&b);
         uint64_t d = (uint64_t)(b.QuadPart - a.QuadPart), mx = g_wait_max.load(std::memory_order_relaxed);
         g_wait_n.fetch_add(1, std::memory_order_relaxed);
         g_wait_ticks.fetch_add(d, std::memory_order_relaxed);
         while (d > mx && !g_wait_max.compare_exchange_weak(mx, d, std::memory_order_relaxed)) {}
     }
-    bool try_lock() { return m.try_lock(); }
-    void unlock() { m.unlock(); }
 };
 VoiceLock g_mutex;
 uint64_t g_hold_ticks, g_hold_max; // the mixer's time holding it (mix_block)
@@ -736,9 +794,11 @@ void mix_report(const float *out, uint32_t samples)
     uint64_t wn = g_wait_n.exchange(0), wt = g_wait_ticks.exchange(0), wm = g_wait_max.exchange(0);
     if (g_gp_blocks) logf("[dsound] GP effects: %.1f us a 480-sample block on average (longest %.1f)", g_gp_ticks * tick_us / g_gp_blocks, g_gp_max * tick_us);
     g_gp_ticks = g_gp_max = g_gp_blocks = 0;
+    const uint64_t sn = g_spin_n.exchange(0), so = g_spin_out.exchange(0), sg = g_slept_game.exchange(0);
     logf("[dsound] lock: the mixer held it %.1f us a block on average (longest %.1f); the game waited %llu times, "
-         "%.1f us in all, longest %.1f us", g_hold_ticks * tick_us / every, g_hold_max * tick_us, (unsigned long long)wn,
-         wt * tick_us, wm * tick_us);
+         "%.1f us in all, longest %.1f us (on its CPU for the mixer %llu, of them too long %llu; slept for a game thread %llu)",
+         g_hold_ticks * tick_us / every, g_hold_max * tick_us, (unsigned long long)wn, wt * tick_us, wm * tick_us,
+         (unsigned long long)sn, (unsigned long long)so, (unsigned long long)sg);
     g_hold_ticks = g_hold_max = 0;
     peak = send_peak = g_pre_peak = 0;
     g_pre_samples = g_pre_over_knee = g_pre_over_full = 0;
