@@ -4,6 +4,7 @@
 // the game thread only copies the merged state.
 #include "input/sdlpad.h"
 #include "common.h"
+#include "game_cpu.h"
 
 #include <SDL3/SDL.h>
 
@@ -112,11 +113,7 @@ void read_pad(SDL_Gamepad *p, State &s)
 
 DWORD WINAPI pad_thread(void *)
 {
-    { // host code: keep it off the game's CPU (as the mixer, audio/dsound.cpp)
-        DWORD_PTR proc = 0, sys = 0;
-        GetProcessAffinityMask(GetCurrentProcess(), &proc, &sys);
-        if (g_game_cpu && (proc & ~g_game_cpu)) SetThreadAffinityMask(GetCurrentThread(), proc & ~g_game_cpu);
-    }
+    game_cpu::leave(); // host code
     // XInput pads are XInput's (input/xinput.cpp): SDL's XInput driver stays on so DirectInput leaves them alone, its
     // pads are skipped (is_xinput); the other routes to the same pads are off. Pads work with the window in the
     // background, as XInput's do.

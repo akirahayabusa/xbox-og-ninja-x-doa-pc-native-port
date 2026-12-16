@@ -10,5 +10,4 @@ struct PadReaderConfig {
     bool sdl_pads = true;
 };
 extern PadReaderConfig g_cfg;
-extern DWORD_PTR g_game_cpu; // 0: no CPU to keep off
 void logf(const char *fmt, ...);

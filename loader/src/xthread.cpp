@@ -1,4 +1,5 @@
 #include "xthread.h"
+#include "game_cpu.h"
 #include "game_features.h"
 
 #include "xbe.h"
@@ -94,7 +95,7 @@ void xthread_bind(XThread *t)
     TlsSetValue(g_slot[XSLOT_DPC_ACTIVE], nullptr);
     t_current = t;
     xthread_register(t);
-    if (DWORD_PTR m = g_game_cpu ? g_game_cpu : g_game_threads_mask) SetThreadAffinityMask(GetCurrentThread(), m);
+    game_cpu::bind_game_thread();
     if (g_cfg.watch_count) {
         // Hardware breakpoints (DR0-3, 4-byte; write-only, or read/write with an "r" suffix) for --watch.
         CONTEXT c = {};

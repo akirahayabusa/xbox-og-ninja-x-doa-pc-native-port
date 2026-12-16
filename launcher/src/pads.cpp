@@ -7,8 +7,10 @@
 #include <algorithm>
 
 PadReaderConfig g_cfg;
-DWORD_PTR g_game_cpu;
 void logf(const char *, ...) {}
+namespace game_cpu {
+void leave() {} // the launcher has no game CPU to keep off
+} // namespace game_cpu
 
 namespace pads {
 namespace {

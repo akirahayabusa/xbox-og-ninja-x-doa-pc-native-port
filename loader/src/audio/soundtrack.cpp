@@ -2,6 +2,7 @@
 #include "audio/soundtrack.h"
 
 #include "common.h"
+#include "game_cpu.h"
 #include "music_cache.h"
 #include "st_db.h"
 
@@ -160,12 +161,8 @@ std::vector<std::wstring> g_started; // the folders whose soundtracks start() ma
 
 DWORD WINAPI worker(void *)
 {
-    { // host code: off the game's CPU, below the game
-        DWORD_PTR proc = 0, sys = 0;
-        GetProcessAffinityMask(GetCurrentProcess(), &proc, &sys);
-        if (g_game_cpu && (proc & ~g_game_cpu)) SetThreadAffinityMask(GetCurrentThread(), proc & ~g_game_cpu);
-        SetThreadPriority(GetCurrentThread(), THREAD_PRIORITY_BELOW_NORMAL);
-    }
+    game_cpu::leave(); // host code: off the game's CPU, below the game
+    SetThreadPriority(GetCurrentThread(), THREAD_PRIORITY_BELOW_NORMAL);
     wait_for_game();
     CoInitializeEx(nullptr, COINIT_MULTITHREADED);
     music::CacheLock lock(g_cache); // held to the end: the launcher converting into the same cache is waited for

@@ -5,6 +5,7 @@
 // play positions and stream packet completion, so the game's audio/music/video code runs as on the Xbox.
 // Without a host audio device the same mixer runs on a timer and the result is discarded.
 #include "audio/ep_surround.h"
+#include "game_cpu.h"
 #include "game_features.h"
 #include "audio/gp_effects.h"
 #include "audio/hrtf.h"
@@ -872,11 +873,7 @@ void __stdcall worker(void *)
     t_mixer = true;
     xthread_current()->base_priority = 2;
     SetThreadPriority(GetCurrentThread(), THREAD_PRIORITY_HIGHEST);
-    { // the mixer is host code: keep it off the game's CPU (see pin_to_one_cpu)
-        DWORD_PTR proc = 0, sys = 0;
-        GetProcessAffinityMask(GetCurrentProcess(), &proc, &sys);
-        if (g_game_cpu && (proc & ~g_game_cpu)) SetThreadAffinityMask(GetCurrentThread(), proc & ~g_game_cpu);
-    }
+    game_cpu::leave(); // the mixer is host code
     g_out_ch = g_cfg.audio_ac3 || g_cfg.audio_dts ? 6 : 2;
     g_mix6 = g_out_ch == 6 || g_cfg.audio_mode == 2;
     // the library's front / back split and HRTF folding: speakers surround (2) or Dolby Digital (FUN_0037BA5E; the

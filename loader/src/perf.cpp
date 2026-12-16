@@ -5,6 +5,7 @@
 #include "perf.h"
 
 #include "common.h"
+#include "game_cpu.h"
 #include "d3d/host.h"
 #include "image.h"
 #include "xbe.h"
@@ -156,9 +157,7 @@ bool after_call(uint32_t v)
 
 void sampler_main()
 {
-    DWORD_PTR proc = 0, sys = 0;
-    GetProcessAffinityMask(GetCurrentProcess(), &proc, &sys);
-    if (g_game_cpu && (proc & ~g_game_cpu)) SetThreadAffinityMask(GetCurrentThread(), proc & ~g_game_cpu);
+    game_cpu::leave();
     SetThreadPriority(GetCurrentThread(), THREAD_PRIORITY_HIGHEST);
     timeBeginPeriod(1);
     uint32_t stack_lo = 0, stack_hi = 0;
@@ -534,10 +533,7 @@ double percentile(std::vector<float> v, double p)
 
 void write_report(Recording *r)
 {
-    // affinity: keep off the game CPU
-    DWORD_PTR proc = 0, sys = 0;
-    GetProcessAffinityMask(GetCurrentProcess(), &proc, &sys);
-    if (g_game_cpu && (proc & ~g_game_cpu)) SetThreadAffinityMask(GetCurrentThread(), proc & ~g_game_cpu);
+    game_cpu::leave();
 
     std::wstring dir = g_cfg.port_dir + L"\\perf";
     CreateDirectoryW(dir.c_str(), nullptr);

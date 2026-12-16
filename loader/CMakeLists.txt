@@ -55,6 +55,7 @@ add_library(hayabusa SHARED
   src/xbe.cpp
   src/image.cpp
   src/xthread.cpp
+  src/game_cpu.cpp
   src/hooks.cpp
   src/games/black/black.cpp
   src/games/black/timing.cpp

@@ -6,6 +6,7 @@
 // and the keyboard as two players (input/ports.h), and the game is told when pads come and go.
 #include "audio/output.h"
 #include "game_features.h"
+#include "game_cpu.h"
 #include "build_profile.h"
 #include "d3d/dispatch.h"
 #include "d3d/xd3d.h"
@@ -104,11 +105,7 @@ uint32_t probe_slots(uint32_t present)
 
 DWORD WINAPI xinput_thread(void *)
 {
-    { // host code: keep it off the game's CPU (as the SDL pad thread, input/sdlpad.cpp)
-        DWORD_PTR proc = 0, sys = 0;
-        GetProcessAffinityMask(GetCurrentProcess(), &proc, &sys);
-        if (g_game_cpu && (proc & ~g_game_cpu)) SetThreadAffinityMask(GetCurrentThread(), proc & ~g_game_cpu);
-    }
+    game_cpu::leave(); // host code
     ULONGLONG probed = GetTickCount64();
     uint64_t sent[4] = {kNoSpeeds, kNoSpeeds, kNoSpeeds, kNoSpeeds};
     uint32_t sent_to = 0; // the slots that have had their speeds
