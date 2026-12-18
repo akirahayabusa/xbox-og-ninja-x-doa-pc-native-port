@@ -66,7 +66,7 @@ def main():
                 continue  # the files that describe the builds and choose the features: counted below as a whole
             for p in re.findall(r'\bProgram::(\w+)', line):
                 put('asks the program role (Program::%s)' % p if p in ROLES else "asks a game's own program kind (Program::%s)" % p, where)
-            for p in re.findall(r'\bkProfile\w+', line):
+            for p in re.findall(r'\bkProfile[A-Z]\w*', line): # a build's profile (kProfiles: shader models)
                 put('names a build (kProfile*)', '%s %s' % (where, p))
             if install_call:
                 for p in install_call.findall(line):
