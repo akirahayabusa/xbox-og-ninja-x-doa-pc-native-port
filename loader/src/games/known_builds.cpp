@@ -12,7 +12,8 @@
 #include <iterator>
 
 namespace {
-const KnownXbe kKnownXbes[] = {
+// constexpr: in the program's image, before any code runs (no order of static initialisers to depend on)
+constexpr KnownXbe kKnownXbes[] = {
 #define X(sha256, file, editions, need, profile) {sha256, &profile, KnownNeed::need},
 #include "known_xbes.inc"
 #undef X
