@@ -9,15 +9,21 @@
 #      the program, hayabusa.dll and the package's seed\ copied into a folder of their own (the game writes cache\ and
 #      logs\ beside itself, which must not end up in the package), an empty hard disk. The games are the player's own
 #      unpacked ones, never in the repository: -Games names their folder (dou, doa3, doa3eu, doa3jp, doa3as, doax; one
-#      missing is skipped, with a warning).
+#      missing is skipped, with a warning). Tenchu 3 (tenchu3) the same way: it has no checks of its own.
+#      Each run's setup lines (the first program's log up to the game's first instruction, tools\startup_log.py, as
+#      ngb_checks.ps1) are kept with -SaveGames <folder> and must match those in -GameBaseline <folder>, in order.
 # Throws at the first failure. Without -Games, 2 is refused unless -NoGames says so.
 #   tools\doa_checks.ps1 -Bin <the package's folder> [-Games <folder>] [-NoGames] [-Tests <build>\RelWithDebInfo] [-Seconds 45]
-param([Parameter(Mandatory = $true)][string]$Bin, [string]$Games, [switch]$NoGames, [string]$Tests, [int]$Seconds = 45)
+#       [-SaveGames <folder>] [-GameBaseline <folder>]
+param([Parameter(Mandatory = $true)][string]$Bin, [string]$Games, [switch]$NoGames, [string]$Tests, [int]$Seconds = 45,
+      [string]$SaveGames, [string]$GameBaseline)
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot
 $Bin = (Resolve-Path -LiteralPath $Bin).Path
 if (-not $Games -and -not $NoGames) { throw 'name the unpacked Dead or Alive games with -Games <folder>, or say -NoGames to leave the game runs out' }
 $runtime = 'hayabusa.dll'
+if ($GameBaseline) { $GameBaseline = (Resolve-Path -LiteralPath $GameBaseline).Path }
+if ($SaveGames) { $SaveGames = [IO.Path]::GetFullPath([IO.Path]::Combine((Get-Location).Path, $SaveGames)) }
 $work = Join-Path ([IO.Path]::GetTempPath()) "doa_checks_$PID"
 New-Item -ItemType Directory -Force $work | Out-Null
 try {
@@ -45,7 +51,8 @@ try {
             @{ exe = 'Dead or Alive 3.exe'; xbe = 'doa3eu\Default.xbe'; name = 'DOA3 (Europe)' },
             @{ exe = 'Dead or Alive 3.exe'; xbe = 'doa3jp\Default.xbe'; name = 'DOA3 (Japan)' },
             @{ exe = 'Dead or Alive 3.exe'; xbe = 'doa3as\default.xbe'; name = 'DOA3 (Asia)' },
-            @{ exe = 'Dead or Alive Xtreme Beach Volleyball.exe'; xbe = 'doax\default.xbe'; name = 'DOAX' })
+            @{ exe = 'Dead or Alive Xtreme Beach Volleyball.exe'; xbe = 'doax\default.xbe'; name = 'DOAX' },
+            @{ exe = 'Tenchu Return from Darkness.exe'; xbe = 'tenchu3\default.xbe'; name = 'Tenchu 3' })
         foreach ($r in $runs) {
             $xbe = Join-Path $Games $r.xbe
             if (-not (Test-Path -LiteralPath $xbe)) { Write-Warning "$($r.name): not in $Games, skipped"; continue }
@@ -80,7 +87,9 @@ try {
                 Copy-Item -LiteralPath $log "$root\dist\check-$($r.name -replace '[^\w]', '_').log" -ErrorAction SilentlyContinue
                 throw "$($r.name): $faults faults, $([int]$frames.Maximum) frames, ran to the timeout: $timeout (exit $($proc.ExitCode); its log in dist\)"
             }
-            "$($r.name): ran ${Seconds} s, $([int]$frames.Maximum) frames, no faults"
+            $out = @(& python -I "$root\tools\startup_log.py" keep $log $d ($r.name -replace '[^\w]', '_') $(if ($SaveGames) { $SaveGames } else { '-' }) $(if ($GameBaseline) { $GameBaseline } else { '-' }))
+            if ($LASTEXITCODE) { throw "$($r.name): $($out -join "`n")" }
+            "$($r.name): ran ${Seconds} s, $([int]$frames.Maximum) frames, no faults, $($out[-1]) setup lines$(if ($GameBaseline) { ' as the baseline' })"
         }
     } else { Write-Warning 'the Dead or Alive games were not run (-NoGames)' }
 } finally {

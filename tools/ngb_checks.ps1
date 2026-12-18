@@ -65,9 +65,9 @@ $Ng04Chapter1 = '4220:start*1200,4460:a*600,4700:start*80,4940:a,5180:a,' + ((0.
 $Ng04Chapter1Seconds = 400
 if ($LauncherBaseline) { $LauncherBaseline = (Resolve-Path -LiteralPath $LauncherBaseline).Path }
 if ($GameBaseline) { $GameBaseline = (Resolve-Path -LiteralPath $GameBaseline).Path }
-if ($SaveGames) { $SaveGames = [IO.Path]::GetFullPath((Join-Path (Get-Location).Path $SaveGames)) }
-if ($SaveLauncher) { $SaveLauncher = [IO.Path]::GetFullPath((Join-Path (Get-Location).Path $SaveLauncher)) }
-if ($SaveFingerprints) { $SaveFingerprints = [IO.Path]::GetFullPath((Join-Path (Get-Location).Path $SaveFingerprints)) }
+if ($SaveGames) { $SaveGames = [IO.Path]::GetFullPath([IO.Path]::Combine((Get-Location).Path, $SaveGames)) }
+if ($SaveLauncher) { $SaveLauncher = [IO.Path]::GetFullPath([IO.Path]::Combine((Get-Location).Path, $SaveLauncher)) }
+if ($SaveFingerprints) { $SaveFingerprints = [IO.Path]::GetFullPath([IO.Path]::Combine((Get-Location).Path, $SaveFingerprints)) }
 if ($FingerprintBaseline) { $FingerprintBaseline = (Resolve-Path -LiteralPath $FingerprintBaseline).Path }
 $Only = @($Only | ForEach-Object { $_ -split ',' } | Where-Object { $_ })
 if (-not $Games -and -not $NoGames) { throw 'name the unpacked games with -Games <folder>, or say -NoGames to leave the game checks out' }
@@ -260,24 +260,13 @@ try {
             }
             # What the program was given before it started: its build, tables, patches and hooks, as the log's setup lines say
             # (docs/34 section 3: a patch quietly not installed shows nowhere else). Kept with -SaveGames, compared with -GameBaseline.
-            $setup = @()
-            foreach ($line in (Get-Content -LiteralPath $log)) {
-                $t = $line -replace '^\s*[\d.]+ \[\s*\d+\] ', ''
-                if ($t -match '^starting XBE entry point') { break }
-                if ($t -match '^(xbe: sha256|fs patch:|kernel: |hooks:|\[dsound\] I3DL2|game load:|fiber:|rdtsc:|exit menu:|ng04 exit menu:|music 5\.1:|\[cputex\]|\[sound\]|\[hud\]|live boxes:|image: game code|aspect|wide)') { $setup += $t }
-            }
+            # Every line of the main thread before the game's first instruction (tools\startup_log.py, the one rule for both
+            # series): a list of the lines to keep let a new patch's line go unseen. Baselines from before 2026-12-19 kept
+            # that list's lines only: save them again.
             $tag = $r.name -replace '[^\w]', '_'
-            if ($SaveGames) {
-                New-Item -ItemType Directory -Force $SaveGames | Out-Null
-                $setup | Set-Content -LiteralPath "$SaveGames\$tag.setup.txt" -Encoding utf8
-            }
-            if ($GameBaseline) {
-                $base = "$GameBaseline\$tag.setup.txt"
-                if (-not (Test-Path -LiteralPath $base)) { throw "$($r.name): no setup baseline $base" }
-                $diff = Compare-Object (Get-Content -LiteralPath $base) $setup
-                if ($diff) { throw "$($r.name): set up differently from $base`n$(($diff | ForEach-Object { "  $($_.SideIndicator) $($_.InputObject)" }) -join "`n")" }
-            }
-            "$($r.name): $secs s, $frames frames, $timed Direct3D functions timed, no faults, $($setup.Count) setup lines$(if ($GameBaseline) { ' as the baseline' })"
+            $out = @(& python -I "$root\tools\startup_log.py" keep $log $d $tag $(if ($SaveGames) { $SaveGames } else { '-' }) $(if ($GameBaseline) { $GameBaseline } else { '-' }))
+            if ($LASTEXITCODE) { throw "$($r.name): $($out -join "`n")" }
+            "$($r.name): $secs s, $frames frames, $timed Direct3D functions timed, no faults, $($out[-1]) setup lines$(if ($GameBaseline) { ' as the baseline' })"
 
             # 4: the fingerprint runs (main programs only: a bundled program's picture follows its own timer)
             if ($r.page -or -not ($SaveFingerprints -or $FingerprintBaseline)) { continue }
