@@ -31,17 +31,10 @@ function(ngb_version_info target type desc file)
   target_sources(${target} PRIVATE "${CMAKE_CURRENT_BINARY_DIR}/version_${target}.rc")
 endfunction()
 
-# The games' HLE tables and their registration (games/games.cpp: which programs, which tables): the runtime and
-# reach_test both build them, so a game is added here once.
+# The games' registry (games/games.cpp: the modules, kept_stops.cpp, known_builds.cpp: the known programs) and, added by
+# each game's games/<game>/game.cmake (below), its HLE tables and its programs' list: the runtime and reach_test both
+# build them.
 set(NGB_GAME_TABLE_SOURCES
-  src/games/black/hle_tables.cpp
-  src/games/ngb/hle_tables.cpp
-  src/games/ninja_gaiden/aux_tables.cpp
-  src/games/ninja_gaiden/programs.cpp
-  src/games/doa/doa_tables.cpp
-  src/games/doa/programs.cpp
-  src/games/tenchu/tenchu_tables.cpp
-  src/games/tenchu/programs.cpp
   src/games/games.cpp
   src/games/kept_stops.cpp
   src/games/known_builds.cpp
@@ -58,29 +51,7 @@ add_library(hayabusa SHARED
   src/xthread.cpp
   src/game_cpu.cpp
   src/hooks.cpp
-  src/games/black/black.cpp
-  src/games/black/timing.cpp
   src/game_load.cpp
-  src/games/black/fov.cpp
-  src/games/doa/doa.cpp
-  src/games/ngb/ngb_aspect.cpp
-  src/games/ngb/ngb_music51.cpp
-  src/games/ngb/ngb_exitmenu.cpp
-  src/games/ng04/ng04_exitmenu.cpp
-  src/games/ninja_gaiden/install.cpp
-  src/games/ninja_gaiden/ngb_livedash.cpp
-  src/games/ninja_gaiden/ngb_cpu_textures.cpp
-  src/games/ninja_gaiden/ngb_sound_boot.cpp
-  src/games/black/fe/calls.cpp
-  src/games/black/fe/vars.cpp
-  src/games/black/fe/pc_settings.cpp
-  src/games/black/fe/apt.cpp
-  src/games/black/fe/pages.cpp
-  src/games/black/fe/bind_list.cpp
-  src/games/black/fe/pause_ui.cpp
-  src/games/black/input/mouselook.cpp
-  src/games/black/input/autoaim.cpp
-  src/games/black/input/bindings.cpp
   ../shared/hayabusa_ini.cpp
   ../shared/keynames.cpp
   ../shared/sha256.cpp
@@ -90,7 +61,6 @@ add_library(hayabusa SHARED
   src/input/memunit.cpp
   src/input/voice.cpp
   src/input/mouse.cpp
-  src/games/black/input/movies.cpp
   src/audio/ep_surround.cpp
   src/audio/gp_effects.cpp
   src/audio/hrtf.cpp
@@ -104,7 +74,6 @@ add_library(hayabusa SHARED
   src/code_patch.cpp
   src/frame_end.cpp
   src/title_update.cpp
-  src/games/ninja_gaiden/xtex.cpp
   src/perf.cpp
   src/sha1.cpp
   src/kernel/ktable.cpp
@@ -130,7 +99,6 @@ add_library(hayabusa SHARED
   src/net/dashfonts.cpp
   src/fiber.cpp
   src/kernel/k_content.cpp
-  src/games/ngb/d3d_ngb.cpp
   src/d3d/dispatch.cpp
   src/d3d/hle_groups.cpp
   src/d3d/thunk.cpp
@@ -201,19 +169,10 @@ target_link_options(hayabusa PRIVATE /SAFESEH:NO /MAP) # hayabusa.map: port addr
 # "Ninja Gaiden Black Any.exe" for both): Ninja Gaiden Black.exe (NGB_GAME=1), Ninja Gaiden.exe (2004, NGB_GAME=2) and
 # the four of Dead or Alive (4-7).
 # Either runs either game given on the command line; started without one, each looks for its own (main.cpp).
-# The programs' icons (icon group 1, also the windows'); another .ico can be given, empty builds without one.
-# PORT_ICON, Ninja Gaiden's: the Dragon Sword from the game's weapons page (launcher/art/sword.png), in the repository and
-# the release at the user's decision (2026-10-22; CLAUDE.md, README Legal); since 2026-12-12 over the launcher's steel bar on
-# Dead or Alive's plate: launcher/art/icon.ico, drawn by tools/make_icons.py.
-# DOA_ICON, Dead or Alive's: "DOA" on a plate, drawn by tools/make_doa_icon.ps1 (no game art), as in the DOA port
-# (the user, 2026-12-11: its own icon).
-# TENCHU_ICON, Tenchu 3's: 天诛 (larger, thinner-edged at 16 and 24 px) on Dead or Alive's plate with an indigo bar, drawn by
-# tools/make_doa_icon.ps1 (no game art; the user chose the indigo one, 2026-12-14).
+# The programs' icons (icon group 1, also the windows'); another .ico can be given, empty builds without one. Each game's
+# own is set in its game.cmake.
 # LAUNCHER_ICON, the launcher's: the character Hayabusa over a steel and a red bar crossed, drawn by tools/make_icons.py
 # (no game art; the user, 2026-12-12).
-set(PORT_ICON "${CMAKE_CURRENT_SOURCE_DIR}/../launcher/art/icon.ico" CACHE FILEPATH "Ninja Gaiden's .ico; empty: no icon")
-set(DOA_ICON "${CMAKE_CURRENT_SOURCE_DIR}/../launcher_doa/art/icon.ico" CACHE FILEPATH "Dead or Alive's .ico; empty: no icon")
-set(TENCHU_ICON "${CMAKE_CURRENT_SOURCE_DIR}/../launcher_tenchu/art/icon.ico" CACHE FILEPATH "Tenchu 3's .ico; empty: no icon")
 set(LAUNCHER_ICON "${CMAKE_CURRENT_SOURCE_DIR}/../launcher/art/launcher.ico" CACHE FILEPATH "The launcher's .ico; empty: no icon")
 # target: its icon from the .ico at path (none when path is empty or missing)
 function(ngb_icon target path)
@@ -246,18 +205,11 @@ function(ngb_game_program target game name desc icon)
     /NODEFAULTLIB /ENTRY:StubEntry /SUBSYSTEM:WINDOWS /MANIFEST:EMBED /MANIFESTUAC:"level='asInvoker' uiAccess='false'"
     /INCREMENTAL:NO)
 endfunction()
-ngb_game_program(black 1 "Ninja Gaiden Black" "Ninja Gaiden Black" "${PORT_ICON}")
-ngb_game_program(ng04 2 "Ninja Gaiden" "Ninja Gaiden (2004)" "${PORT_ICON}")
-# Dead or Alive: a program for each game (4-7, games/doa/programs.cpp), names as doa-native's. Target doa builds the four.
-ngb_game_program(doa1 4 "Dead or Alive 1 Ultimate" "Dead or Alive 1 Ultimate" "${DOA_ICON}")
-ngb_game_program(doa2 5 "Dead or Alive 2 Ultimate" "Dead or Alive 2 Ultimate" "${DOA_ICON}")
-ngb_game_program(doa3 6 "Dead or Alive 3" "Dead or Alive 3" "${DOA_ICON}")
-ngb_game_program(doax 7 "Dead or Alive Xtreme Beach Volleyball" "Dead or Alive Xtreme Beach Volleyball" "${DOA_ICON}")
-add_custom_target(doa DEPENDS doa1 doa2 doa3 doax)
-# Tenchu 3 (games/tenchu/): its image ends at 0x01BE6000 (.data's virtual size 0x17A4D1C, project/docs/40), past the
-# default reserve's 0x01090000. RESERVE 0x1C00000 ends it at 0x01C10000: 168 KB past the image's end in all four
-# builds, more than tools/check_xdk.py's 64 KB margin. No icon yet (the user sees it first: project/docs/40).
-ngb_game_program(tenchu3 8 "Tenchu Return from Darkness" "Tenchu: Return from Darkness" "${TENCHU_ICON}" RESERVE 0x1C00000)
+# Each game: its sources, HLE tables and programs (games/<game>/game.cmake; a new game is a folder with one, docs/43 stage 4)
+file(GLOB NGB_GAME_CMAKES CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/src/games/*/game.cmake")
+foreach(game_cmake ${NGB_GAME_CMAKES})
+  include("${game_cmake}")
+endforeach()
 
 # The launcher (project/docs/08): installs and starts the game, display / graphics card / controls / saves.
 add_executable(launcher WIN32 ../launcher/src/main.cpp ../launcher/src/ui.cpp ../launcher/src/prefs.cpp ../launcher/src/game.cpp
@@ -312,6 +264,16 @@ target_compile_definitions(reach_test PRIVATE WIN32_LEAN_AND_MEAN NOMINMAX _CRT_
 target_compile_options(reach_test PRIVATE /W3 /utf-8 /EHsc)
 add_custom_command(TARGET reach_test POST_BUILD COMMAND reach_test COMMENT "reach test")
 add_dependencies(hayabusa reach_test)
+# The loader's layers in their order (tools/check_layers.py; docs/35 §2.1, docs/43): a broken rule stops the build, as
+# the tests do. Without Python it is only said.
+find_package(Python3 COMPONENTS Interpreter)
+if(Python3_FOUND)
+  add_custom_target(check_layers COMMAND Python3::Interpreter -I "${CMAKE_CURRENT_SOURCE_DIR}/../tools/check_layers.py"
+                    COMMENT "layer rules")
+  add_dependencies(hayabusa check_layers)
+else()
+  message(WARNING "no Python found: tools/check_layers.py does not run with the build")
+endif()
 # The Xbox kernel's RtlNtStatusToDosError (kernel/status_dos.cpp), alone (tests/status_dos_test.cpp)
 add_executable(status_dos_test ../tests/status_dos_test.cpp src/kernel/status_dos.cpp)
 target_include_directories(status_dos_test PRIVATE src)

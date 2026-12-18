@@ -5,9 +5,10 @@ reserve with room to spare (docs/35 §7 item 3: Dead or Alive 2's program once e
   python -I tools/check_xdk.py [--margin KB] [--program TARGET] FOLDER...
 
 Exit status 1 if a program ends closer than the margin (default 64 KB) to the end of the reserve of the game program that
-runs it: --program names it (its target in loader/CMakeLists.txt, e.g. doa2, or its file name), whose RESERVE there is
+runs it: --program names it (its target in its game's loader/src/games/<game>/game.cmake, e.g. doa2, or its file name), whose RESERVE there is
 read; without it, or for a program given none, the stub's default (loader/stub/stub.c). The numbers are only there.
 """
+import glob
 import os
 import re
 import struct
@@ -15,13 +16,14 @@ import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 STUB = os.path.join(HERE, '..', 'loader', 'stub', 'stub.c')
-CMAKE = os.path.join(HERE, '..', 'loader', 'CMakeLists.txt')
+GAME_CMAKES = os.path.join(HERE, '..', 'loader', 'src', 'games', '*', 'game.cmake')
 
 
 def programs():
-    """{target: (file name, reserve size or None)} from CMakeLists.txt's ngb_game_program(target game "name" ... [RESERVE n])"""
+    """{target: (file name, reserve size or None)} from the games' game.cmake: ngb_game_program(target game "name" ... [RESERVE n])"""
     out = {}
-    for m in re.finditer(r'^ngb_game_program\((\w+) \d+ "([^"]+)"([^\n]*)\)', open(CMAKE, encoding='utf-8').read(), re.M):
+    text = '\n'.join(open(f, encoding='utf-8').read() for f in sorted(glob.glob(GAME_CMAKES)))
+    for m in re.finditer(r'^ngb_game_program\((\w+) \d+ "([^"]+)"([^\n]*)\)', text, re.M):
         r = re.search(r'RESERVE (0x[0-9A-Fa-f]+)', m.group(3))
         out[m.group(1)] = (m.group(2), int(r.group(1), 16) if r else None)
     return out
@@ -34,9 +36,9 @@ def reserve_end(program=None):
     if program:
         found = [(t, v) for t, v in programs().items() if program in (t, v[0], v[0] + '.exe')]
         if not found:
-            sys.exit('no game program %s in loader/CMakeLists.txt (%s)' % (program, ', '.join(programs())))
+            sys.exit('no game program %s in the games\' game.cmake (%s)' % (program, ', '.join(programs())))
         if found[0][1][1]:
-            size, where = found[0][1][1], 'RESERVE of %s in loader/CMakeLists.txt' % found[0][0]
+            size, where = found[0][1][1], 'RESERVE of %s in its game.cmake' % found[0][0]
         else:
             where = '%s: the default of loader/stub/stub.c' % found[0][0]
     return 0x10000 + size, where  # linked at /BASE:0x10000, the array right after the headers: an upper bound
