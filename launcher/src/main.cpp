@@ -195,7 +195,7 @@ LRESULT CALLBACK wndproc(HWND h, UINT msg, WPARAM wp, LPARAM lp)
             online_check();
             // the dashboard closed and the console still has no machine account: its network test did not get through
             if (g.setup_is_dash && online_value("local") == "ok" && online_value("local_registered") != "1")
-                g.local_result = S(Str::DashNoMachine);
+                local_note(S(Str::DashNoMachine));
         }
         InvalidateRect(h, nullptr, FALSE);
         return 0;
@@ -490,6 +490,7 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int show)
             g.dup_pick = _wtoi(argv[i + 1]);
             saves_action(kAskRemoveDup);
         }
+        if (!wcscmp(argv[i], L"--delete-account") && i + 1 < argc) g.delete_account = argv[i + 1], g.ask = kAskDeleteAccount; // with --snap: its confirmation
         if (!wcscmp(argv[i], L"--scroll") && i + 1 < argc) g.page_scroll = g.scroll_target = (float)_wtof(argv[i + 1]); // with --snap: the page scrolled down
         if (!wcscmp(argv[i], L"--help-scroll") && i + 1 < argc) g.help_for = g.help, g.help_scroll = g.help_target = (float)_wtof(argv[i + 1]); // with --snap, after --show-help
         if (!wcscmp(argv[i], L"--mouse") && i + 2 < argc) g.mouse_x = (float)_wtof(argv[i + 1]), g.mouse_y = (float)_wtof(argv[i + 2]); // with --snap: the mouse there (a cut text's tip)
@@ -508,6 +509,7 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int show)
         if (!wcscmp(argv[i], L"--import-now")) online_import(); // with --snap, before it on the line: the Import button pressed
         else if (!wcscmp(argv[i], L"--dash-now")) open_dashboard(); // the same, the Xbox Live button
         else if (!wcscmp(argv[i], L"--rebuild-now")) rebuild_console(); // the same, Rebuild (confirmed)
+        else if (!wcscmp(argv[i], L"--delete-account-now") && i + 1 < argc) g.delete_account = argv[i + 1], delete_account(); // an account's Delete (confirmed)
         else if (!wcscmp(argv[i], L"--snap") && i + 1 < argc)
             return snap(argv[i + 1], i + 2 < argc && argv[i + 2][0] != L'-' ? _wtoi(argv[i + 2]) : 0);
 

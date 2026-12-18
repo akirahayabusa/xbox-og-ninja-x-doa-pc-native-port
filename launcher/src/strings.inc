@@ -746,6 +746,7 @@ X(HelpRegister, L"两种方式，选一种。\n\n"
     L"4. 在 insignia.live 首页填邮箱申请订阅码，订阅码会发到邮箱。\n"
     L"5. 在仪表盘选「NEW ACCOUNT」：选国家、取玩家代号、填订阅码。服务免费；到信用卡一步按官网说明填测试卡号 4111 1111 1111 1111 和假资料，不要填真卡；账单邮箱要和申请订阅码时一样。最后设一个通行码。\n"
     L"6. 退出仪表盘（BACK 退到底，或直接关窗口）。「本机账号」一行显示你的玩家代号就完成了。\n\n"
+    L"删除账号：「本机账号」每个玩家代号右边的「删除」把它从这台主机拿掉（七作共用这台主机）；玩家代号还在 Insignia 上，以后可以用「ACCOUNT MANAGEMENT」找回。\n\n"
     L"两种方式都不用改仪表盘里的 DNS：移植版会把查询转给下面「DNS」卡片选的服务器。具体操作以 Insignia 官网和它的 Discord 为准。",
   L"Two ways; pick one.\n\n"
     L"\u25A0 1. Registered with Insignia in xemu already\n"
@@ -760,6 +761,7 @@ X(HelpRegister, L"两种方式，选一种。\n\n"
     L"4. Enter your email on insignia.live to get a subscription code; it is emailed to you.\n"
     L"5. In the dashboard choose NEW ACCOUNT: country, gamertag, the code. The service is free: at the card step use the test card 4111 1111 1111 1111 and made-up details as the site says, never a real card; the billing email must be the one you got the code with. Last, set a pass code.\n"
     L"6. Leave the dashboard (BACK all the way, or close its window). The Accounts here row then shows your gamertag.\n\n"
+    L"Deleting an account: Delete beside a gamertag in the Accounts row takes it off this console (the seven games share it); the gamertag stays on Insignia and can be recovered later with ACCOUNT MANAGEMENT.\n\n"
     L"Neither way needs the dashboard\u2019s DNS setting changed: the port sends every lookup to the server chosen in the DNS card below. For the details, Insignia\u2019s site and Discord have the last word.")
 X(SponsorTitle, L"请作者喝杯奶茶",
   L"Buy the author a milk tea") // the Support page
@@ -1166,6 +1168,30 @@ X(DashMissing, L"选的镜像或文件夹里\u6ca1\u6709\u79fb\u690d\u7248\u80fd
   L"No dashboard the port can run there (it needs C:\\xodash with xonlinedash.xbe 5971; a copy of C: needs xodash, fonts and xboxdash.xbe)")
 X(OnlineAccountsRow, L"本机账号",
   L"Accounts") // the Online page: the console's gamertags, one a row, and the import card
+X(DeleteAccount, L"删除",
+  L"Delete") // an account row's button (the Online page): asks first (kAskDeleteAccount)
+X(AskDeleteAccountTitle, L"删除玩家账号？",
+  L"Delete this account?")
+X(AskDeleteAccount, L"从本机主机删除玩家代号「%ls」。七作共用这台主机，删除后哪一作都不再有这个账号。\n\n"
+    L"玩家代号本身还在 Insignia 上：以后可以在「Xbox Live 仪表盘」的「ACCOUNT MANAGEMENT」找回；从 xemu 导入的，也可以再导入一次。\n\n"
+    L"删除前的账号文件存为存档文件夹里的 online_accounts.bak（只留最近一次删除前的）。",
+  L"Delete the gamertag \u201c%ls\u201d from this console. The seven games share it: none of them has the account afterwards.\n\n"
+    L"The gamertag itself stays on Insignia: recover it later with ACCOUNT MANAGEMENT in the Xbox Live dashboard, or import it from xemu again if it came from there.\n\n"
+    L"The account file as it was is kept as online_accounts.bak in the save folder (only the one before the latest deletion).")
+X(DeleteAccountYes, L"删除账号",
+  L"Delete account")
+X(AccountDeleted, L"已删除玩家代号「%ls」",
+  L"Deleted the gamertag \u201c%ls\u201d")
+X(AccountDeleteMissing, L"删除失败：本机主机里已经没有这个账号了",
+  L"Not deleted: this console no longer has that account")
+X(AccountDeleteAmbiguous, L"删除失败：本机有两个同名的账号，请在「Xbox Live 仪表盘」里删除",
+  L"Not deleted: two accounts here have that name; delete it in the Xbox Live dashboard")
+X(AccountDeleteWrite, L"删除失败：写不了存档文件夹里的账号文件（只读，或者被别的程序占用）",
+  L"Not deleted: the account file in the save folder cannot be written (read-only, or another program has it open)")
+X(AccountDeleteBusy, L"删除失败：有游戏或仪表盘正在运行，关掉它再删",
+  L"Not deleted: a game or the dashboard is running; close it first")
+X(AccountDeleteNoReply, L"删除失败：游戏程序没有回应（找不到游戏程序？）",
+  L"Not deleted: the game program did not answer (is it missing?)")
 X(OnlineNoGamertag, L"还没有玩家代号：在「Xbox Live 仪表盘」里选 NEW ACCOUNT 新建",
   L"No gamertag yet: make one with NEW ACCOUNT in the Xbox Live dashboard")
 X(OnlineXemuCard, L"从 xemu 导入（以前在 xemu 里联网玩过才需要）",
@@ -1527,6 +1553,8 @@ X(HelpTu,
   L"· 在游戏里登录 Insignia，游戏提示更新时按 A，自动下载安装（和真机一样）。\n"
   L"· 在这里安装：点「选择…」，选别的玩家用「导出」做出的「Dead or Alive Ultimate Update」文件夹"
   L"（也可以选另一个 Xbox 硬盘里的 TDATA\\54430006 或其中的 $u），再点「安装更新」。安装前会核对两个程序的 SHA-256，不是这个版本不会装。\n\n"
+  L"游戏里的更新失败（下载中断、装不上、每次开游戏都又要更新）时：先关掉游戏，删掉存档文件夹里 cache_dou\\Partition5 下的 $t 文件夹"
+  L"（游戏下载更新时的临时文件夹），再开游戏重新更新。存档不在这里，删它不影响存档。\n\n"
   L"更新装在存档所在的 Xbox 硬盘（TDATA\\54430006\\$u），两张光盘共用。\n\n"
   L"「导出」：把装好的更新复制到一个文件夹，给别的玩家安装。\n"
   L"「卸载内容」：删掉更新，之后运行光盘原版；随时可以再装回来。",
@@ -1538,6 +1566,9 @@ X(HelpTu,
   L"· Here: press “Choose…” and choose the “Dead or Alive Ultimate Update” folder another player made with Export "
   L"(or TDATA\\54430006 of another Xbox hard disk, or the $u in it), then press Install. Both programs’ SHA-256 are checked first; "
   L"another build is not installed.\n\n"
+  L"If the update fails in the game (the download stops, it does not install, or the game asks for it again every time): close "
+  L"the game, delete the $t folder in cache_dou\\Partition5 of the save folder (where the game downloads the update to), and "
+  L"start the game again to update. No saves are kept there.\n\n"
   L"The update goes onto the Xbox hard disk with the saves (TDATA\\54430006\\$u), for both discs.\n\n"
   L"Export: the installed update copied into a folder, for another player to install.\n"
   L"Uninstall: the update deleted; the disc’s programs run again. It can be installed again at any time.")

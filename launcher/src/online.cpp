@@ -104,14 +104,37 @@ void online_import()
     g.online_for.clear(); // look again: the accounts here changed
 }
 
+// What the console's row says in place of its state until the page is looked at again: what went wrong, or (good)
+// what was done
+void local_note(const std::wstring &s, bool good)
+{
+    g.local_result = s;
+    g.local_result_good = good;
+}
+
 // "New console": a console of the port's own in the save folder (the game program's --online-new-console), not yet
 // registered with Insignia; only when there is none (asked first: kAskNewConsole)
 void new_console()
 {
     auto r = online_tool(L"--online-new-console", L"online_new.txt", 15000);
-    g.local_result.clear();
-    if (!r.count("created")) g.local_result = std::wstring(S(Str::NewConsoleFailed)) + (r.count("error") ? from_utf8(r["error"][0]) : S(Str::OnlineCheckFailed));
+    local_note({});
+    if (!r.count("created")) local_note(std::wstring(S(Str::NewConsoleFailed)) + (r.count("error") ? from_utf8(r["error"][0]) : S(Str::OnlineCheckFailed)));
     g.online_for.clear();
+}
+
+// "Delete" on an account row (asked first: kAskDeleteAccount): that gamertag off the port's own console (the game
+// program's --online-delete-account); what happened in the console's row
+void delete_account()
+{
+    auto r = online_tool((L"--online-delete-account \"" + g.delete_account + L"\"").c_str(), L"online_delete.txt", 15000);
+    wchar_t b[256];
+    if (r.count("deleted")) swprintf(b, 256, S(Str::AccountDeleted), g.delete_account.c_str()), local_note(b, true);
+    else {
+        const std::string e = r.count("error") ? r["error"][0] : "";
+        local_note(e == "missing" ? S(Str::AccountDeleteMissing) : e == "ambiguous" ? S(Str::AccountDeleteAmbiguous)
+                       : e == "write" ? S(Str::AccountDeleteWrite) : e == "busy" ? S(Str::AccountDeleteBusy) : S(Str::AccountDeleteNoReply));
+    }
+    g.online_for.clear(); // look again: the accounts here changed
 }
 
 // "Rebuild": the console's files damaged or not matching (no import can mend that without xemu): they are kept as
@@ -132,7 +155,7 @@ void rebuild_console()
         for (const std::wstring &m : moved) MoveFileExW((m + L".old").c_str(), m.c_str(), MOVEFILE_REPLACE_EXISTING);
         wchar_t b[512];
         swprintf(b, 512, S(Str::RebuildMoveFailed), f);
-        g.local_result = b;
+        local_note(b);
         g.online_for.clear();
         return;
     }
@@ -164,7 +187,7 @@ bool is_setup_assistant(const std::wstring &xbe)
 void register_console()
 {
     if (g.setup_proc || game_running()) return;
-    g.local_result.clear();
+    local_note({});
     std::wstring xbe = setup_xbe();
     if (!is_setup_assistant(xbe)) {
         COMDLG_FILTERSPEC spec = {S(Str::InsigniaFilter), L"*.iso;*.xbe"};
@@ -180,7 +203,7 @@ void register_console()
         }
         if (!is_setup_assistant(xbe)) {
             DeleteFileW(xbe.c_str());
-            g.local_result = S(Str::NotSetupAssistant);
+            local_note(S(Str::NotSetupAssistant));
             return;
         }
     }
@@ -203,14 +226,14 @@ void register_console()
 void open_dashboard()
 {
     if (g.setup_proc || game_running()) return;
-    g.local_result.clear();
+    local_note({});
     // Its network test needs the DNS to give Insignia's servers: with a proxy's TUN on, Insignia's public DNS is
     // captured and the test makes no machine account, though registering worked (HTTPS goes through the proxy)
     {
         bool pc = false;
         std::wstring why;
         if (dns_ask(dns_server(&pc), pc, &why)) {
-            g.local_result = std::wstring(S(Str::DashNoDns)) + why;
+            local_note(std::wstring(S(Str::DashNoDns)) + why);
             return;
         }
     }
@@ -243,7 +266,7 @@ void open_dashboard()
         auto r = image.empty() ? decltype(online_tool(L"", L"", 0)){}
                                : online_tool((L"--online-dash-from \"" + image + L"\"").c_str(), L"online_dash.txt", 120000);
         if (need_files && (!r.count("dashboard") || r["dashboard"][0] != "ok" || !exists(xbe))) {
-            g.local_result = S(Str::DashMissing);
+            local_note(S(Str::DashMissing));
             return;
         }
     }

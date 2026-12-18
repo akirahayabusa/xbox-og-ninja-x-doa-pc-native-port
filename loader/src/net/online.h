@@ -19,6 +19,10 @@ bool online_import(const std::wstring &out_path);
 // --online-new-console: a console of the port's own (a new EEPROM, an empty config area) in the hard disk folder when it
 // has none; to be registered with Insignia by the Setup Assistant. "created = 1" or "error = why" to out_path.
 bool online_new_console(const std::wstring &out_path);
+// --online-delete-account NAME F: the Live account with gamertag NAME off the port's own console (the hard disk folder's
+// online_accounts.bin; the old one kept as online_accounts.bak). "deleted = NAME" or "error = busy / missing /
+// ambiguous / write" to F.
+bool online_delete_account(const std::wstring &out_path, const std::wstring &gamertag);
 // What the Insignia Setup Assistant prints (DbgPrint): its registration answer from the server (200, or 422 "already
 // registered") is kept in the hard disk folder (online_registered.txt), so the launcher can tell the console is
 // registered before the dashboard's network test makes the machine account

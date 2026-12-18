@@ -212,6 +212,7 @@ void ask_yes(int ask)
     else if (ask == kAskUninstall) uninstall_now();
     else if (ask == kAskNewConsole) new_console();
     else if (ask == kAskRebuildConsole) rebuild_console();
+    else if (ask == kAskDeleteAccount) delete_account();
     else if (ask == kAskCopy) copy_settings(g.page, g.copy_from, true);
     else if (ask == kAskMigrate) migrate_now();
     else if (ask == kAskCloseInstalling) g.close_anyway = true, PostMessageW(g.hwnd, WM_CLOSE, 0, 0);
@@ -585,6 +586,7 @@ void Painter::ask_panel()
     if (g.ask == kAskUninstall) title = Str::AskUninstallTitle, body = Str::AskUninstall;
     if (g.ask == kAskNewConsole) title = Str::AskNewConsoleTitle, body = Str::AskNewConsole;
     if (g.ask == kAskRebuildConsole) title = Str::AskRebuildTitle, body = Str::AskRebuild;
+    if (g.ask == kAskDeleteAccount) title = Str::AskDeleteAccountTitle, body = Str::AskDeleteAccount;
     if (g.ask == kAskCopy) title = Str::AskCopyTitle, body = Str::AskCopy;
     if (g.ask == kAskMigrate) title = Str::MigrateCard;
     if (g.ask == kAskCloseInstalling)
@@ -598,6 +600,11 @@ void Painter::ask_panel()
         const Str page = g.page == kDisplay ? Str::NavDisplay : g.page == kGraphics ? Str::NavGraphics : Str::NavControls;
         wchar_t b[2048];
         swprintf(b, 2048, S(Str::AskCopy), S(kGames[g.copy_from].name), S(page), S(game().name), sk);
+        body_text = b;
+    }
+    if (g.ask == kAskDeleteAccount) {
+        wchar_t b[2048];
+        swprintf(b, 2048, S(body), g.delete_account.c_str());
         body_text = b;
     }
     if (g.ask == kAskUninstall) {
@@ -640,12 +647,12 @@ void Painter::ask_panel()
     const float below = (choose_console ? 84.0f : 0.0f) + (choose_move ? 84.0f : 0.0f); // the choices under the text
     const float pw = g.ask == kAskMigrate || g.ask == kAskMusicConvert ? 680.0f : 560.0f,
                 ph = g.ask == kAskMigrate ? 390.0f + below + (choose_move ? 23.0f * g.migrate.moves.size() : 0.0f)
-                   : g.ask == kAskMusicConvert ? 400.0f : 300.0f;
+                   : g.ask == kAskMusicConvert ? 400.0f : g.ask == kAskDeleteAccount ? 360.0f : 300.0f;
     const float px = (kW - pw) / 2, py = (kH - ph) / 2;
     D2D1_RECT_F p = {px, py, px + pw, py + ph};
     fill(p, 0x16141a, 0.98f, 6);
     stroke(p, kInk3, 1.0f, 6);
-    fill({p.left, p.top + 6, p.left + 3, p.bottom - 6}, g.ask == kAskDelete || g.ask == kAskUninstall || g.ask == kAskRemoveDup || g.ask == kAskCloseInstalling || g.ask == kAskMusicClose ? kBlood : kGold, 0.85f);
+    fill({p.left, p.top + 6, p.left + 3, p.bottom - 6}, g.ask == kAskDelete || g.ask == kAskUninstall || g.ask == kAskDeleteAccount || g.ask == kAskRemoveDup || g.ask == kAskCloseInstalling || g.ask == kAskMusicClose ? kBlood : kGold, 0.85f);
     g_hits.push_back({kHitNone, p});
     text(S(title), {p.left + 34, p.top + 22, p.right - 30, p.top + 58}, 19, kBone, 1.0f, DWRITE_FONT_WEIGHT_BOLD);
     fill({p.left + 34, p.top + 62, p.left + 64, p.top + 64}, kBlood);
@@ -686,7 +693,7 @@ void Painter::ask_panel()
            });
     button(kHitAskYes, {p.right - 34 - yw, p.bottom - 56, p.right - 34, p.bottom - 20},
            S(closing ? (g.moving_games ? Str::CloseStopMove : Str::CloseStopInstall) : g.ask == kAskDelete ? Str::MoveToBin : g.ask == kAskReset ? Str::ResetYes : unsaved_ask ? Str::Save
-             : g.ask == kAskRemoveDup ? Str::SavesDupRemove : g.ask == kAskCopy ? Str::CopyYes : g.ask == kAskMigrate ? Str::MigrateYes
+             : g.ask == kAskRemoveDup ? Str::SavesDupRemove : g.ask == kAskDeleteAccount ? Str::DeleteAccountYes : g.ask == kAskCopy ? Str::CopyYes : g.ask == kAskMigrate ? Str::MigrateYes
              : g.ask == kAskMusicConvert ? Str::MusicConvertNow : g.ask == kAskMusicClose ? Str::MusicCloseStop
              : g.ask == kAskMusicStart ? Str::MusicStartAnyway : Str::Continue), true, [ask = g.ask] {
                g.ask = 0;

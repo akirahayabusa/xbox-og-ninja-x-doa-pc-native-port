@@ -642,6 +642,54 @@ bool online_new_console(const std::wstring &out_path)
     return finish(true);
 }
 
+bool online_delete_account(const std::wstring &out_path, const std::wstring &gamertag)
+{
+    // One Live account off the port's own console (the launcher's Online page): its table entry and its sector cleared,
+    // as on a console that never had it (the dashboard lists a slot only with both). The account stays on Insignia's
+    // servers; this console just no longer holds its key. Not while a game, the dashboard or the Setup Assistant runs
+    // (each writes the store whenever the console's config changes): their window is the sign (this tool makes none).
+    // "deleted = <name>" or "error = <code>" (the launcher words it): busy, missing (no such account here), ambiguous
+    // (two with that name), write.
+    std::string r;
+    auto finish = [&](bool ok) {
+        if (FILE *f = _wfopen(out_path.c_str(), L"wb")) {
+            fputs(r.c_str(), f);
+            fclose(f);
+        }
+        return ok;
+    };
+    auto fail = [&](const char *code, const char *why) {
+        logf("online: delete an account: %s", why);
+        r = std::string("error = ") + code + "\n";
+        return finish(false);
+    };
+    if (FindWindowW(L"BlackLoaderWindow", nullptr)) return fail("busy", "a game has the console open");
+    const std::string name = narrow(gamertag);
+    std::vector<uint8_t> c;
+    uint8_t serial[12];
+    if (store_load(c, serial) != 1) return fail("missing", "no account store");
+    int slot = -1, found = 0;
+    for (int i = 0; i < SLOTS; i++)
+        if (slot_used(c, i) && slot_name(c, i) == name) slot = i, found++;
+    if (!found) {
+        SecureZeroMemory(c.data(), c.size());
+        return fail("missing", "no account with that gamertag");
+    }
+    if (found > 1) {
+        SecureZeroMemory(c.data(), c.size());
+        return fail("ambiguous", "two accounts with that gamertag");
+    }
+    memset(slot_entry(c, slot), 0, 12);
+    sector_checksum(c, TABLE_SECTOR);
+    SecureZeroMemory(&c[(FIRST_SLOT + slot) * 512], 512);
+    bool ok = store_save(c, serial); // the store before this goes to online_accounts.bak first
+    SecureZeroMemory(c.data(), c.size());
+    if (!ok) return fail("write", "could not write the account store");
+    logf("online: account slot %d deleted from the port's console", slot);
+    r = "deleted = " + name + "\n";
+    return finish(true);
+}
+
 bool online_dash_from(const std::wstring &image, const std::wstring &out_path)
 {
     // The Xbox Live dashboard's files (C:\xodash, C:\fonts, C:\xboxdash.xbe) from any Xbox hard disk image the player has

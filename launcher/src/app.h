@@ -149,6 +149,8 @@ struct App {
     bool import_bad = false;
     // the port's own console: why making one failed; the Insignia Setup Assistant while it runs (it registers it)
     std::wstring local_result;
+    bool local_result_good = false; // local_result says something was done (an account deleted), not what went wrong
+    std::wstring delete_account; // the gamertag whose deletion is being confirmed (kAskDeleteAccount)
     HANDLE setup_proc = nullptr; // the Setup Assistant or the dashboard (setup_is_dash) while it runs
     bool setup_is_dash = false;
     // the help panel's text scrolls when it is longer than the panel (which help it is for: a new one starts at the top)
@@ -167,7 +169,7 @@ struct App {
     bool music_close_anyway = false; // the close asked during the music's conversion was confirmed (kAskMusicClose)
 };
 enum { kAskOverwrite = 1, kAskNonEmpty, kAskDelete, kAskReset, kAskUnsavedStart, kAskUnsavedClose, kAskRestore, kAskImport,
-       kAskExport, kAskResign, kAskUninstall, kAskNewConsole, kAskRebuildConsole, kAskRemoveDup, kAskImportFolder, kAskCopy, kAskMigrate,
+       kAskExport, kAskResign, kAskUninstall, kAskNewConsole, kAskRebuildConsole, kAskDeleteAccount, kAskRemoveDup, kAskImportFolder, kAskCopy, kAskMigrate,
        kAskCloseInstalling, kAskMusicConvert, kAskMusicClose, kAskMusicStart };
 
 // Hit ids: 0..kPageCount-1 the navigation, then these
@@ -184,6 +186,7 @@ enum {
     kHitPickDlc = 585, kHitInstallDlc, kHitHelpDlc, kHitExportDlc, kHitPickDlcImage,
     kHitResign = 590, kHitImportFolder,
     kHitVoiceMic = 1600, kHitVoiceOut = 1700, // the voice devices' lists (+ 1 + row)
+    kHitDeleteAccount = 1800, // + row of the Online page's accounts: its Delete (8 at most: the console's slots)
     kHitDupRemove = 1900, // + row of the Saves page's same-number list (App::dup_rows): its Remove
     kHitUninstall = 2000, // Ninja Gaiden 2004's content to uninstall: its drop-down list (+ 1 + row)
     kHitModule = 3000, // + GameId: the game switch
@@ -209,7 +212,7 @@ constexpr StartToggle kStartToggles[] = {
 constexpr int kDupRowsMax = 60; // same-number rows with a Remove button (30 numbers; more than two a number is rare)
 // Ids in a range must not run into the next fixed id (2.2.8's kHitClearCache once put Export on Open folder's 500).
 static_assert(kHitClearCache < kHitOpenSaves && kHitExport < kHitRestore, "button ids overlap");
-static_assert(kHitPadMap + 16 * 16 + 16 < kHitDupRemove && kHitDupRemove + kDupRowsMax <= kHitUninstall, "button ids overlap");
+static_assert(kHitDeleteAccount + 8 <= kHitDupRemove && kHitPadMap + 16 * 16 + 16 < kHitDupRemove && kHitDupRemove + kDupRowsMax <= kHitUninstall, "button ids overlap");
 constexpr int kMsaaLevels[3] = {2, 4, 8}; // the anti-aliasing list's MSAA rows (hayabusa.ini msaa)
 // Render resolution: "the window's size" or 1x to 10x the game's buffer (GameInfo::buffer_w x buffer_h: the one it
 // asks for at CreateDevice, 720x480 for Ninja Gaiden and Dead or Alive, 640x480 for Tenchu 3; hayabusa.log). Widescreen widens the width by 4/3 (anamorphic); a width is at most 8192, Direct3D 9's
@@ -461,6 +464,8 @@ void online_check();
 void online_import();
 void new_console();
 void rebuild_console();
+void delete_account();
+void local_note(const std::wstring &s, bool good = false);
 std::wstring setup_xbe();
 bool is_setup_assistant(const std::wstring &xbe);
 void register_console();

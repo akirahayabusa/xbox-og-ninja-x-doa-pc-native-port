@@ -114,7 +114,7 @@ void Painter::online_page()
         float text_right = show_new || broken ? right - bw - 12 : ok ? right - dw - 12 - (show_register ? bw + 10 : 0) : right;
         bool busy = g.setup_proc != nullptr;
         if (busy) st = S(g.setup_is_dash ? Str::DashRunning : Str::RegisterRunning), good = true;
-        if (!g.local_result.empty()) st = g.local_result, good = false;
+        if (!g.local_result.empty()) st = g.local_result, good = g.local_result_good;
         text(st, {cx, y, text_right, y + 30}, 13, good ? kGold : !g.local_result.empty() ? kBlood : none ? kAsh : unreg ? kBone : kBlood,
              1.0f, DWRITE_FONT_WEIGHT_NORMAL, nullptr, DWRITE_TEXT_ALIGNMENT_LEADING, 0.0f, true);
         bool can = !busy && !xemu_runs && !game_running();
@@ -133,9 +133,16 @@ void Painter::online_page()
                  DWRITE_TEXT_ALIGNMENT_LEADING, 0.0f, true);
             y += 40;
         }
-        for (size_t i = 0; i < n_acc; i++) {
-            text(L"\u2022  " + from_utf8(it_acc->second[i]), {cx, y, right, y + 30}, 13.5f, kBone, 1.0f, DWRITE_FONT_WEIGHT_NORMAL,
+        // each with its Delete (asked first); not while a game or the dashboard has the console open (they write it)
+        const bool can_delete = !g.setup_proc && !game_running();
+        for (size_t i = 0; i < n_acc && i < 8; i++) {
+            const std::wstring name = from_utf8(it_acc->second[i]);
+            text(L"\u2022  " + name, {cx, y, right - bw - 12, y + 30}, 13.5f, kBone, 1.0f, DWRITE_FONT_WEIGHT_NORMAL,
                  nullptr, DWRITE_TEXT_ALIGNMENT_LEADING, 0.0f, true);
+            button(kHitDeleteAccount + (int)i, {right - bw, y, right, y + 30}, S(Str::DeleteAccount), false, [name] {
+                g.delete_account = name;
+                g.ask = kAskDeleteAccount;
+            }, can_delete);
             y += 40;
         }
     }

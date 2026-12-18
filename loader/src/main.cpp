@@ -143,6 +143,7 @@ void usage()
            "  --online-check F  check the online files (hayabusa.ini or the flags above), write what was found to F, exit\n"
            "  --online-import F import the xemu console's accounts the port lacks into the hard disk folder, report to F, exit\n"
            "  --online-new-console F  make a console of the port's own in the hard disk folder (none there yet), report to F\n"
+           "  --online-delete-account NAME F  delete the Live account NAME from the port's own console, report to F, exit\n"
            "  --online-dns-mode M  insignia (default): every DNS query to Insignia's; insigniadns: every query to the\n"
            "                    InsigniaDNS at --online-insigniadns IP; console: as the console's settings\n"
            "  --no-pc-menus     no PC SETTINGS pages in the game's Options menu (built at start into cache\\menus\n"
@@ -307,6 +308,7 @@ bool parse_args()
         else if (a == L"--online-check") { if (!next(g_cfg.online_check)) return false; }
         else if (a == L"--online-import") { if (!next(g_cfg.online_import)) return false; }
         else if (a == L"--online-new-console") { if (!next(g_cfg.online_new_console)) return false; }
+        else if (a == L"--online-delete-account") { if (!next(g_cfg.online_delete_name) || !next(g_cfg.online_delete_out)) return false; }
         else if (a == L"--online-dash-from") { if (!next(g_cfg.online_dash_from) || !next(g_cfg.online_dash_out)) return false; }
         else if (a == L"--set" && i + 1 < argc) settings_cli_set(narrow(argv[++i])); // a hayabusa.ini line, e.g. --set shadowsoft=0 (tests)
         else if (a == L"--game-cpu") {
@@ -753,6 +755,7 @@ int run(void *reserve, unsigned reserve_size)
     if (!g_cfg.online_check.empty()) return online_check(g_cfg.online_check) ? 0 : 1; // the launcher's 联网 page
     if (!g_cfg.online_import.empty()) return online_import(g_cfg.online_import) ? 0 : 1; // its import from xemu
     if (!g_cfg.online_new_console.empty()) return online_new_console(g_cfg.online_new_console) ? 0 : 1; // its new console
+    if (!g_cfg.online_delete_out.empty()) return online_delete_account(g_cfg.online_delete_out, g_cfg.online_delete_name) ? 0 : 1;
     if (!g_cfg.online_dash_from.empty()) return online_dash_from(g_cfg.online_dash_from, g_cfg.online_dash_out) ? 0 : 1;
 
     log_init(g_cfg.log_path);

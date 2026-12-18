@@ -160,6 +160,7 @@ struct Config {
     std::wstring online_check; // --online-check FILE: check the online files, write the result there and exit (the launcher)
     std::wstring online_import; // --online-import FILE: import from xemu's files into the hard disk folder, report there, exit
     std::wstring online_new_console; // --online-new-console FILE: a console of the port's own, report there, exit
+    std::wstring online_delete_out, online_delete_name; // --online-delete-account NAME FILE: one account off the port's console
     std::wstring online_dash_from, online_dash_out; // --online-dash-from IMAGE FILE: the dashboard's files from IMAGE
     bool known_build = false;  // the XBE is the NTSC-U build the address tables are for (main.cpp)
     std::wstring game_override; // --game-override: files there replace the game's of the same relative path
