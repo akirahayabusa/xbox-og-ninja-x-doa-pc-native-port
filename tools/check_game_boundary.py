@@ -98,7 +98,8 @@ def main():
     known_games = len(re.findall(r'^\s*G\(', open(os.path.join(REPO, 'shared', 'known_games.inc'), encoding='utf-8').read(), re.M))
     cmake = open(os.path.join(REPO, 'loader', 'CMakeLists.txt'), encoding='utf-8').read().split('\n')
     cmake_games = ['loader/CMakeLists.txt:%d' % (i + 1) for i, l in enumerate(cmake)
-                   if re.search(r'src/games/|ngb_game_program\s*\(\s*\w', l) and not l.lstrip().startswith('#')
+                   if re.search(r'src/games/[a-z0-9_]+/|^\s*ngb_game_program\s*\(\s*\w', re.sub(r'#.*', '', l)) # as check_layers.py
+                   and not l.lstrip().startswith('#')
                    and 'function(' not in l]
 
     print('game knowledge in the shared code (docs/43; a report, not a gate)')
