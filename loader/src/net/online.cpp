@@ -335,7 +335,7 @@ struct AcctConsts {
     uint8_t c1[16], c2[16];
 };
 
-// C1 and C2 from <hard disk>\Partition2\xodash\xonlinedash.xbe, the build the port knows (kProfileXod's SHA-256)
+// C1 and C2 from <hard disk>\Partition2\xodash\xonlinedash.xbe, the build the port knows (its SHA-256 in shared/known_xbes.inc)
 bool acct_consts(AcctConsts &k)
 {
     std::wstring path = host_full_path(g_cfg.hdd_dir) + L"\\Partition2\\xodash\\xonlinedash.xbe";
@@ -348,7 +348,7 @@ bool acct_consts(AcctConsts &k)
         fclose(f);
     }
     if (x.size() < 0x1000) return false;
-    if (build_profile_for(xbe_sha256(x).c_str()) != &kProfileXod) return false; // the dashboard build the port knows (shared/known_xbes.inc)
+    if (!is_known_dashboard(xbe_sha256(x).c_str())) return false; // the dashboard build the port knows (shared/known_xbes.inc)
     uint32_t base, nsec, secp;
     memcpy(&base, &x[0x104], 4);
     memcpy(&nsec, &x[0x11C], 4);

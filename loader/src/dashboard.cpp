@@ -1,6 +1,6 @@
 // The console's Xbox Live dashboard ready to run (dashboard.h). Its files are the player's own: C:\xodash (the program,
 // its media and sounds) and C:\fonts, copied once from the registered xemu hard disk image (hayabusa.ini online_hdd, read
-// only) into the port's hard disk, and never shipped. Only the build the port has tables for runs (kProfileXod); any
+// only) into the port's hard disk, and never shipped. Only the build the port has tables for runs (Program::Dashboard); any
 // other leaves the games' Live boxes answering Ⓐ as Ⓑ (ngb_livedash.cpp), as before.
 #include "xbe_identity.h"
 #include "dashboard.h"
@@ -51,9 +51,9 @@ bool dashboard_available()
         fclose(f);
     }
     std::string sha = data.empty() ? std::string() : xbe_sha256(data);
-    if (sha.empty() || build_profile_for(sha.c_str()) != &kProfileXod) {
-        logf("dash: xonlinedash.xbe is another build (%s), not %s: the Xbox Live dashboard does not run; Live boxes cancel",
-             sha.empty() ? "unreadable" : sha.c_str(), kProfileXod.name);
+    if (sha.empty() || !is_known_dashboard(sha.c_str())) {
+        logf("dash: xonlinedash.xbe is another build (%s), not the one the port runs: the Xbox Live dashboard does not run; "
+             "Live boxes cancel", sha.empty() ? "unreadable" : sha.c_str());
         return false;
     }
     state = 1;

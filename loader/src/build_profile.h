@@ -487,3 +487,10 @@ inline const BuildProfile *build_profile_for(const char *sha256_hex)
         if (same(k.sha256, sha256_hex)) return k.profile;
     return nullptr;
 }
+
+// Whether the program whose SHA-256 this is, is the console's Xbox Live dashboard in a build the port runs
+inline bool is_known_dashboard(const char *sha256_hex)
+{
+    const BuildProfile *p = build_profile_for(sha256_hex);
+    return p && p->program == Program::Dashboard;
+}

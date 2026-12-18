@@ -425,7 +425,7 @@ static bool relaunch(const std::wstring &xbe, bool with_data = true, const XLAUN
     return true;
 }
 
-// --- The console's Xbox Live dashboard in the port (xonlinedash.xbe, kProfileXod; dashboard.cpp has it ready) ---
+// --- The console's Xbox Live dashboard in the port (xonlinedash.xbe, Program::Dashboard; dashboard.cpp has it ready) ---
 // A game's way to the dashboard opens it, with --return-xbe naming the game. The games' Live library (Ranking's new
 // account, account recovery, network settings: XoUpdateLaunchNewImageInternal, x21 0x397400) launches
 // XODash\xonlinedash.xbe itself with its own page: its title and what it asks for at +0x400; that page goes to the
