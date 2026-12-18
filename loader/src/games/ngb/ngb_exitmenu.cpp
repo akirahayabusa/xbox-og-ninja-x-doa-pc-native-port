@@ -29,7 +29,7 @@
 #include "build_profile.h"
 #include "code_patch.h"
 #include "frame_end.h"
-#include "games/games.h"
+#include "games/modules.h"
 #include "games/ninja_gaiden/xtex.h"
 
 #include "common.h"

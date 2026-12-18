@@ -20,7 +20,7 @@
 #include "build_profile.h"
 #include "code_patch.h"
 #include "games/ninja_gaiden/xtex.h"
-#include "games/games.h"
+#include "games/modules.h"
 
 #include "common.h"
 

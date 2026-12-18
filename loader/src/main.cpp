@@ -31,9 +31,6 @@
 #include "games/games.h"
 #include "xthread.h"
 
-namespace xd3d {
-void install_hud_probe(uint8_t *text, uint32_t size); // d3d/draw.cpp: the game's in-play HUD routine counts its frames
-}
 namespace xk {
 void load_launch_data(const std::wstring &file); // kernel/k_misc.cpp
 void set_image_file_name(const std::wstring &xbe_path, const std::wstring &game_dir); // kernel/k_misc.cpp
@@ -872,31 +869,17 @@ int run(void *reserve, unsigned reserve_size)
     if (profile && !install_fiber_switch(*profile)) return 1;
     if (profile && !install_cri_lock(*profile)) return 1;
     if (profile && !g_cfg.no_rdtsc && !install_rdtsc_emulation(*profile)) return 1;
-    // What this program gets: one table for every program (game_features.cpp)
-    const Patches pt = patches_for(profile);
-    // The 1/8-pixel vertex snap (d3d/nv2a_vsh.cpp) came with BLACK's port for its destructible walls (163c55e); in
-    // Ninja Gaiden it moved only the vertex-program path, and the shadow pass over fixed-function ground flickered
-    g_cfg.vs_snap = pt.black;
-    if (pt.black) install_black(); // BLACK's own patches and hooks (games/black/black.cpp)
-    if (pt.doa) install_doa();     // Dead or Alive's own (games/doa/doa.cpp)
-    if (pt.doa_save_xnaddr_call) install_doa_save_address(pt.doa_save_xnaddr_call);
-    // the player's music: only for a game that lists soundtracks (music_dir is every game's setting, chosen in one)
-    if (pt.soundtracks) soundtrack::start(host_full_path(g_cfg.hdd_dir));
-    else if (!g_cfg.music_dir.empty()) logf("[soundtrack] a music folder is set; this game does not list soundtracks: not used");
-    // A widescreen shape other than 16:9 where the build's 16/9 constant is known; the others keep 16:9
-    if (pt.aspect) install_ngb_aspect();
-    else g_cfg.aspect_w = 16, g_cfg.aspect_h = 9;
-    if (pt.ngb_exit_menu) install_ngb_exitmenu(*pt.ngb_exit_menu); // the main menu's EXIT GAME row
-    if (pt.ng04_exit_menu) install_ng04_exitmenu(*pt.ng04_exit_menu); // Ninja Gaiden (2004)'s title menu: the same, its own way
-    const XbeSection *text = g_xbe.section_named(".text");
-    if (pt.music51 && text) install_music51_fix(text->vaddr, text->vsize); // the music player's six channels at -96 dB
-    if (pt.cpu_textures && text) install_cpu_textures(text->vaddr, text->vsize); // (ngb_cpu_textures.cpp)
-    if (pt.saved_volumes && text) install_saved_volumes(text->vaddr, text->vsize); // at a cold start (ngb_sound_boot.cpp)
-    if (pt.hud_probe && text) xd3d::install_hud_probe((uint8_t *)(uintptr_t)text->vaddr, text->vsize); // in play, as the game says
-    // Ⓐ in Ranking's Live boxes (and Ninja Gaiden (2004)'s Master Ninja Tournament): the port's Xbox Live dashboard when it
-    // can run (dashboard.cpp), else cancel as Ⓑ
+    // The game's own patches and hooks, by the game whose build this is (games/games.cpp); Ⓐ in the Live boxes opens the
+    // port's Xbox Live dashboard when it can run (dashboard.cpp), else the game cancels them as Ⓑ
     const bool live_dash = !running_unknown() && !running_program(Program::Dashboard) && dashboard_available();
-    if (!live_dash && pt.live_boxes) install_live_boxes(*pt.live_boxes);
+    if (profile) {
+        const XbeSection *text = g_xbe.section_named(".text");
+        install_game({*profile, text ? text->vaddr : 0, text ? text->vsize : 0, live_dash});
+    }
+    // the player's music: only for a game that lists soundtracks (music_dir is every game's setting, chosen in one)
+    if (g_game_hooks.soundtracks) soundtrack::start(host_full_path(g_cfg.hdd_dir));
+    else if (!g_cfg.music_dir.empty()) logf("[soundtrack] a music folder is set; this game does not list soundtracks: not used");
+    if (!g_game_hooks.other_shapes) g_cfg.aspect_w = 16, g_cfg.aspect_h = 9; // its game shows 16:9 only
     if (live_dash) logf("live boxes: Ⓐ on their dashboard choices opens the port's Xbox Live dashboard (dashboard.cpp)");
     // A program the port does not know drives the hardware itself: the display, USB (the NIC: above)
     nvnet_install_trap(); // the NIC's registers (net/nvnet.cpp), after every other exception handler

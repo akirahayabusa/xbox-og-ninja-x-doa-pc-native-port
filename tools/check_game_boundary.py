@@ -42,7 +42,8 @@ def main():
     all_src = dict(sources())
     core = {rel: text for rel, text in all_src.items() if not rel.startswith(('games/', 'xdk/'))}
     games_h = all_src.get('games/games.h', '')
-    installs = sorted(set(re.findall(r'\bvoid\s+(install_\w+)\s*\(', '\n'.join(code_lines(games_h)))))
+    # the per-game installs games/games.h declares (install_game is the contract: the one call the shared code makes)
+    installs = sorted(set(re.findall(r'\bvoid\s+(install_\w+)\s*\(', '\n'.join(code_lines(games_h)))) - {'install_game'})
     install_call = re.compile(r'\b(' + '|'.join(installs) + r')\s*\(') if installs else None
 
     found = {}  # category -> places

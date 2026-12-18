@@ -114,6 +114,9 @@ void hle_impls_input();     // input/xinput.cpp
 size_t dsound_native_code(const uint32_t *addr, const uint32_t *size, size_t n, uint32_t *keep, size_t max);
 
 bool install_d3d_hooks(const ::BuildProfile &profile);
+// The game's in-play HUD routine found in its code and its end redirected, so its frames are counted (d3d/draw.cpp
+// hud_in_play): for a build whose 2D is known (BuildProfile::wide2d), installed by its game (games/modules.h)
+void install_hud_probe(uint8_t *text, uint32_t size);
 
 } // namespace xd3d
 

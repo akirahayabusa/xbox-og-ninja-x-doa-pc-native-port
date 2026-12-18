@@ -13,7 +13,7 @@
 // from the Ⓐ test, so it falls into the Ⓑ code).
 #include "build_profile.h"
 #include "code_patch.h"
-#include "games/games.h"
+#include "games/modules.h"
 
 #include "common.h"
 

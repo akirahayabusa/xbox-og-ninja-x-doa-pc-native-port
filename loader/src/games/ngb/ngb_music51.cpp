@@ -4,7 +4,7 @@
 // first (lea ecx,[ecx+ecx*4]; shl ecx,1): -96.2 dB, the opening movie and the title music silent with 5.1 on. The stereo
 // path sets the buffer's volume and never comes here. The ten goes (five NOPs); found by its bytes, the same at 0x331958
 // in every Black build; Ninja Gaiden 2004 has no such code. (In main.cpp up to docs/33 stage 2.)
-#include "games/games.h"
+#include "games/modules.h"
 
 #include "common.h"
 

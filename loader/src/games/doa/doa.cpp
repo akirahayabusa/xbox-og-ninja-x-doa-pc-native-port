@@ -1,8 +1,9 @@
-// Dead or Alive's own code as the loader installs it (games.h install_doa, install_doa_save_address): the marker file of
-// Dead or Alive Ultimate's disc in the drive, and the console address its saves are encrypted with (docs/35 §2.4).
+// Dead or Alive's own code as the loader installs it (games/modules.h install_dead_or_alive): the marker file of Dead or
+// Alive Ultimate's disc in the drive, the console address its saves are encrypted with (docs/35 §2.4), and Xtreme's
+// soundtracks.
 // Moved from the DOA port's kernel/k_file.cpp (is_doa_marker, doa_marker) and kernel/ktable.cpp (install_save_console_id)
 // at doa-v1.1.0-final.
-#include "games/games.h"
+#include "games/modules.h"
 
 #include "build_profile.h"
 #include "code_patch.h"
@@ -44,17 +45,14 @@ uint32_t __stdcall save_title_xnaddr(uint8_t *pxna)
     return 1; // XNET_GET_XNADDR_NONE
 }
 
-} // namespace
-
-void install_doa()
+void install_disc_marker(const BuildProfile &p)
 {
-    const BuildProfile *p = g_cfg.profile;
     // The game the player started; a program started from it keeps that disc (games.h game_option: the programs it
     // starts are given it, as DOA2 starts DOA1 for its online lobby)
     std::wstring given;
     if (game_option("doa_disc", given)) g_disc = _wtoi(given.c_str());
     else {
-        g_disc = p->program != Program::Main ? 0 : p->game == Game::DeadOrAlive1 ? 1 : p->game == Game::DeadOrAlive2 ? 2 : 0;
+        g_disc = p.program != Program::Main ? 0 : p.game == Game::DeadOrAlive1 ? 1 : p.game == Game::DeadOrAlive2 ? 2 : 0;
         if (g_disc > 0) game_option_set("doa_disc", std::to_wstring(g_disc));
     }
     if (g_disc == 1 || g_disc == 2) {
@@ -63,7 +61,7 @@ void install_doa()
     }
 }
 
-void install_doa_save_address(uint32_t call)
+void install_save_address(uint32_t call)
 {
     uint8_t *at = (uint8_t *)(uintptr_t)call;
     if (at[0] != 0xE8) { // a call rel32
@@ -72,4 +70,14 @@ void install_doa_save_address(uint32_t call)
     }
     codepatch::branch(call, 0xE8, (const void *)&save_title_xnaddr);
     logf("doa: the saves' console address (0x%08x) is the port's own, with or without online play", call);
+}
+
+} // namespace
+
+void install_dead_or_alive(const GameInstall &g)
+{
+    install_disc_marker(g.profile);
+    const PatchSites *s = g.profile.patch_sites; // Ultimate's: the call its saves ask the console's address with
+    if (s && s->doa_save_xnaddr_call) install_save_address(s->doa_save_xnaddr_call);
+    g_game_hooks.soundtracks = g.profile.game == Game::DeadOrAliveXtreme; // docs/42 §3
 }

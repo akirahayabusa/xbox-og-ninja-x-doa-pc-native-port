@@ -66,6 +66,7 @@ add_library(hayabusa SHARED
   src/games/ngb/ngb_music51.cpp
   src/games/ngb/ngb_exitmenu.cpp
   src/games/ng04/ng04_exitmenu.cpp
+  src/games/ninja_gaiden/install.cpp
   src/games/ninja_gaiden/ngb_livedash.cpp
   src/games/ninja_gaiden/ngb_cpu_textures.cpp
   src/games/ninja_gaiden/ngb_sound_boot.cpp

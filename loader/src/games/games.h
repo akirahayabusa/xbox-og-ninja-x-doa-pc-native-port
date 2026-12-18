@@ -1,12 +1,10 @@
-// What each game's own code (games/<game>/) offers the loader: installed from main.cpp as game_features.cpp's
-// Patches say, for that game's programs only (docs/33 stage 2), and the hooks through which the shared code calls it
-// while the game runs (docs/35 §2.4). The shared code includes this and nothing else of games/ (tools/check_layers.py).
+// What each game's own code (games/<game>/) offers the loader: its install, which puts its patches and hooks into the
+// running build of it (install_game; docs/43 stage 1), and the hooks through which the shared code calls it while the
+// game runs (docs/35 §2.4). The shared code includes this and nothing else of games/ (tools/check_layers.py).
 #pragma once
 
 #include <cstdint>
 #include <string>
-
-#include "games/patch_sites.h"
 
 namespace padkeys { struct Pad; }
 
@@ -33,15 +31,29 @@ struct GameHooks {
     // The shared code's ways a game changes
     bool interval_two_every_vblank = false; // the presentation interval TWO shown at every vblank (d3d/device.cpp)
     float screen_offset_base = 0.53125f;    // the library's screen-space offset under the game's own (d3d/device.cpp)
+    bool other_shapes = false; // widescreen shapes other than 16:9 (hayabusa.ini aspect); false: 16:9 whatever is chosen
+    // the player's music as its soundtracks (audio/soundtrack.h; music_dir): only a game whose own code lists them
+    // (docs/42 §3: of the seven, Dead or Alive Xtreme's radio); the others do none of its work (scan, convert, prune)
+    bool soundtracks = false;
 };
 extern GameHooks g_game_hooks;
+
+// What a game's install is given (main.cpp, after the shared hooks: Direct3D, fibers, the CRI lock, rdtsc)
+struct BuildProfile;
+struct GameInstall {
+    const BuildProfile &profile;   // the running build (g_cfg.profile)
+    uint32_t text_va, text_size;   // its .text section (0, 0: none)
+    bool live_dash;                // the port's Xbox Live dashboard can run here (dashboard.cpp): the Live boxes open it
+};
+// The running build's game installs its own patches and hooks and sets g_game_hooks: the game whose build it is
+// (games/games.cpp kModules); none for a build of no game's (the dashboard)
+void install_game(const GameInstall &g);
 
 // A game's own values, given as --game-option name=value and kept by the programs it starts (game_options.cpp): set one
 // and the next program has it too. false: not given.
 bool game_option(const char *name, std::wstring &value);
 void game_option_set(const char *name, const std::wstring &value);
 
-// BLACK (games/black/): its patches (timing, mouse look, auto-aim, FOV, front end, PC SETTINGS, 60 fps) and hooks
 // The release's programs (the stub's NGB_GAME, loader/stub/stub.c): which game one started without a game on the
 // command line looks for, and what it tells the player when it finds none or another program's (games/<game>/programs.cpp)
 struct StubProgram {
@@ -105,24 +117,3 @@ struct KeptStops {
 };
 KeptStops kept_stops();
 const KeptStop *kept_stop(const BuildProfile *profile, uint32_t addr); // nullptr: not kept
-
-void install_black();
-
-// Dead or Alive (games/doa/doa.cpp)
-void install_doa();                           // Dead or Alive Ultimate's disc in the drive: its marker file (disc_file)
-void install_doa_save_address(uint32_t call); // the console address Dead or Alive Ultimate's saves are encrypted with
-
-// Ninja Gaiden Black (games/ngb/)
-void install_ngb_exitmenu(const NgbExitMenuSites &s); // the main menu's EXIT GAME row (ngb_exitmenu.cpp)
-void install_ngb_aspect();   // hayabusa.ini aspect 16:10 / 21:9 (ngb_aspect.cpp)
-void install_music51_fix(uint32_t text_va, uint32_t text_size); // the music player's six channels at -96 dB (ngb_music51.cpp)
-
-// Ninja Gaiden (2004) (games/ng04/)
-void install_ng04_exitmenu(const Ng04ExitMenuSites &s); // the title menu's EXIT GAME row (ng04_exitmenu.cpp)
-
-// Both Ninja Gaiden games (games/ninja_gaiden/)
-// Ⓐ cancels the Xbox Live boxes (Black's Ranking, 2004's Master Ninja Tournament) instead of opening the dashboard; 2004's
-// downloader goes back instead (ngb_livedash.cpp)
-void install_live_boxes(const PatchSites &s);
-void install_cpu_textures(uint32_t text_va, uint32_t text_size); // the ripple textures Ninja Gaiden makes on the CPU, made once, then copied (ngb_cpu_textures.cpp)
-void install_saved_volumes(uint32_t text_va, uint32_t text_size); // the saved sound volumes at a cold start (ngb_sound_boot.cpp)

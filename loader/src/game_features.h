@@ -1,5 +1,5 @@
-// What the port does for each program it runs, decided in one place from the program's game and role
-// (build_profile.h: BuildProfile::game, ::program), rather than at each use from combinations of fields.
+// The running program's game and role (build_profile.h: BuildProfile::game, ::program). What a game's builds get before
+// they start is its own (games/games.h install_game, games/modules.h).
 //
 // The running program is g_cfg.profile, set once from default.xbe's hash before anything is installed (main.cpp).
 // A program with no profile is one the port does not know (the Insignia Setup Assistant, homebrew): it drives the
@@ -12,25 +12,3 @@
 bool running_game(Game g);
 bool running_program(Program p);
 bool running_unknown(); // no profile: a program the port does not know
-
-
-// What the loader installs into a program's code before it starts (main.cpp)
-struct Patches {
-    bool black = false;          // BLACK's own: timing, mouse look, auto-aim, FOV, front end, 60 fps, PC SETTINGS, vertex snap
-    bool doa = false;            // Dead or Alive's own: Ultimate's disc marker (games/doa/doa.cpp)
-    uint32_t doa_save_xnaddr_call = 0; // Ultimate's saves: the call that asks the console's address (0: none)
-    bool aspect = false;         // widescreen shapes other than 16:9 (the build's 16/9 constant is known)
-    bool hud_probe = false;      // the HUD's sides wider than 16:9: in play as the game's HUD routine says (its 2D is known)
-    // the title menu's EXIT GAME row, each game's own way, at the build's addresses (ngb_exitmenu.cpp, ng04_exitmenu.cpp)
-    const NgbExitMenuSites *ngb_exit_menu = nullptr;
-    const Ng04ExitMenuSites *ng04_exit_menu = nullptr;
-    bool music51 = false;        // the music player's six channels at -96 dB (Ninja Gaiden Black's 5.1 music)
-    bool cpu_textures = false;   // the ripple textures the game makes on the CPU, kept
-    bool saved_volumes = false;  // the saved sound volumes at a cold start
-    // the player's music as its soundtracks (audio/soundtrack.h; music_dir): only a game whose own code lists them
-    // (docs/42 §3: of the seven, Dead or Alive Xtreme's radio); the others do none of its work (scan, convert, prune)
-    bool soundtracks = false;
-    // Ⓐ on the Live boxes' dashboard choices when the port's dashboard cannot run: cancel as Ⓑ (ngb_livedash.cpp)
-    const PatchSites *live_boxes = nullptr;
-};
-Patches patches_for(const BuildProfile *p);

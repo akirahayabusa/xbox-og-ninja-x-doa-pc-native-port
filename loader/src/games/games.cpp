@@ -1,8 +1,11 @@
-// The games the loader knows (games.h): one row each, what it registers. A new game is a row here (with its rows in
-// shared/known_games.inc and shared/known_xbes.inc, its Game in build_profile.h and its program in loader/CMakeLists.txt).
+// The games the loader knows (games.h): one row each, what it registers and what it installs. A new game is a row here
+// (with its rows in shared/known_games.inc and shared/known_xbes.inc, its Game in build_profile.h and its program in
+// loader/CMakeLists.txt).
 // Each game's StubProgram numbers (NGB_GAME) and title IDs are its own, and so are the names of its HLE tables and
 // replacements: a name registered twice stops the start (d3d/dispatch.cpp), so the rows' order does not matter.
-#include "games/games.h"
+#include "games/modules.h"
+
+#include "build_profile.h"
 
 #include <iterator>
 #include <wchar.h>
@@ -13,13 +16,22 @@ struct GameModule {
     const char *name;           // for the reader
     StubPrograms (*programs)(); // its programs (games.h StubProgram); nullptr: none of the release's (BLACK)
     void (*register_hle)();     // its HLE tables and its own replacements (d3d/dispatch.h)
+    bool (*owns)(const BuildProfile &p);      // whether a build is one of its games'
+    void (*install)(const GameInstall &g);    // its patches and hooks for a build of its own (install_game); nullptr: none
 };
 
 const GameModule kModules[] = {
-    {"BLACK", nullptr, register_black_hle},
-    {"Ninja Gaiden", ninja_gaiden_programs, register_ninja_gaiden_hle},
-    {"Dead or Alive", doa_programs, register_doa_hle},
-    {"Tenchu", tenchu_programs, register_tenchu_hle},
+    {"BLACK", nullptr, register_black_hle, [](const BuildProfile &p) { return p.game == Game::Black; }, install_black},
+    {"Ninja Gaiden", ninja_gaiden_programs, register_ninja_gaiden_hle,
+     [](const BuildProfile &p) { return p.game == Game::NinjaGaidenBlack || p.game == Game::NinjaGaiden2004; }, install_ninja_gaiden},
+    {"Dead or Alive", doa_programs, register_doa_hle,
+     [](const BuildProfile &p) {
+         return p.game == Game::DeadOrAlive1 || p.game == Game::DeadOrAlive2 || p.game == Game::DeadOrAlive3 ||
+                p.game == Game::DeadOrAliveXtreme;
+     },
+     install_dead_or_alive},
+    // none of its own yet (project/docs/40: each is added when a run shows it is needed)
+    {"Tenchu", tenchu_programs, register_tenchu_hle, [](const BuildProfile &p) { return p.game == Game::Tenchu3; }, nullptr},
 };
 
 template <class F> const StubProgram *find_program(F match)
@@ -38,6 +50,15 @@ template <class F> const StubProgram *find_program(F match)
 void register_game_hle()
 {
     for (const GameModule &m : kModules) m.register_hle();
+}
+
+void install_game(const GameInstall &g)
+{
+    for (const GameModule &m : kModules)
+        if (m.owns(g.profile)) {
+            if (m.install) m.install(g);
+            return;
+        }
 }
 
 const StubProgram *stub_program(int id)

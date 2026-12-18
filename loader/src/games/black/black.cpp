@@ -1,6 +1,6 @@
 // BLACK's own code as the loader installs it (games.h install_black): its patches, and the hooks through which the
 // shared code reaches its PC input, its tests and its view model while it runs (docs/35 §2.4).
-#include "games/games.h"
+#include "games/modules.h"
 
 #include "common.h"
 #include "games/black/fe/calls.h"
@@ -83,8 +83,11 @@ DiscFile skip_videos(const std::string &name, const std::wstring &, std::wstring
 
 } // namespace
 
-void install_black()
+void install_black(const GameInstall &)
 {
+    // The 1/8-pixel vertex snap (d3d/nv2a_vsh.cpp) came with BLACK's port for its destructible walls (163c55e); in
+    // Ninja Gaiden it moved only the vertex-program path, and the shadow pass over fixed-function ground flickered
+    g_cfg.vs_snap = true;
     install_timing_patches();
     install_mouselook_patches();
     install_autoaim_patch();

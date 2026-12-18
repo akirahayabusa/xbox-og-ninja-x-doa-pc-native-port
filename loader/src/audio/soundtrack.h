@@ -14,7 +14,7 @@
 
 namespace soundtrack {
 
-// For a game whose own code lists the soundtracks (main.cpp: Patches::soundtracks), with the hard disk's folder known,
+// For a game whose own code lists the soundtracks (games.h GameHooks::soundtracks, set by its game), with the hard disk's folder known,
 // before the game runs; the other games never call it (with a music folder set, main.cpp logs that it is not used)
 void start(const std::wstring &hdd);
 // A path on the hard disk's partition 1 (lower case, from its root: "\tdata\fffe0000\music\..."): the host file to open
