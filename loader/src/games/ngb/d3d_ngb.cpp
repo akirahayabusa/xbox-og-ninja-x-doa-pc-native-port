@@ -22,10 +22,6 @@
 #include <string>
 #include <vector>
 
-namespace xdsound {
-void use_full_hrtf(); // audio/dsound.cpp
-}
-
 namespace xd3d {
 
 namespace ngb {
@@ -356,14 +352,6 @@ HRESULT __stdcall EndVisibilityTest(uint32_t Index)
     return vis_end(Index);
 }
 
-// DSOUND: DirectSoundUseFullHRTF selects the head-related transfer function of the 3D sound hardware: the mixer filters
-// 3D voices per ear as the console does from then on (audio/hrtf.h; BLACK's DirectSoundUseLightHRTF stays a no-op).
-void __stdcall DirectSoundUseFullHRTF()
-{
-    DTRACE("");
-    ::xdsound::use_full_hrtf();
-}
-
 // XNET: XNetStartup (0x3AFB34) brings up the network stack, and XnInit programs the NIC's registers directly
 // (0xFEF00110 written by FUN_003B786C: an access violation in r116, when the Ranking menu started the online
 // module). There is no network here: report it down. The caller FUN_00300BA0 checks the result and gives up
@@ -447,7 +435,6 @@ static const HleImpl kImpls[] = {
     HLE_IMPL(SetGammaRamp),
     HLE_IMPL(BlockUntilVerticalBlank),
     HLE_IMPL(PersistDisplay),
-    HLE_IMPL(DirectSoundUseFullHRTF),
     HLE_IMPL(RunPushBuffer),
     HLE_IMPL(EndVisibilityTest),
     HLE_IMPL(XNetStartup),

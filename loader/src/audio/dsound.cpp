@@ -515,7 +515,7 @@ int32_t ds3d_att_mb(const Voice &v)
     return std::max(-10000, (int32_t)(-2000.0f * log10f(1.0f + roll * (d / mn - 1.0f))));
 }
 
-bool g_full_hrtf; // the game called DirectSoundUseFullHRTF (use_full_hrtf)
+bool g_full_hrtf; // the game called DirectSoundUseFullHRTF and the library's tables were found
 bool g_surround;  // the speakers are surround or Dolby Digital / DTS: the library's front / back split (FUN_0037BA5E)
 
 // What a 3D voice adds to each of its bins, in millibels (GetVoiceData 0x37B204 -> FUN_0037F56A), and its HRTF filter.
@@ -1212,6 +1212,16 @@ uint32_t __stdcall IDirectSound_Release(Object *pThis)
 }
 
 void __stdcall DirectSoundUseLightHRTF() { STRACE(""); }
+// DirectSoundUseFullHRTF selects the head-related transfer function of the 3D sound hardware: the mixer filters 3D
+// voices per ear as the console does from then on (audio/hrtf.h: the library's own tables, found in its code: DSOUND
+// 4134 to 5849, as Ninja Gaiden's, Dead or Alive 2 Ultimate's and Dead or Alive 3's European disc's; without them 3D
+// voices are panned as before). Moved from games/ngb/d3d_ngb.cpp: a library function, every game's that calls it.
+void __stdcall DirectSoundUseFullHRTF()
+{
+    STRACE("");
+    std::lock_guard<VoiceLock> lock(g_mutex);
+    if (hrtf::load()) g_full_hrtf = true;
+}
 void __stdcall DirectSoundDoWork() { STRACE(""); }
 
 // The XACT engine of Ninja Gaiden 2004's downloader.xbe (its menu sounds): replaced by an engine that takes every call
@@ -1876,6 +1886,7 @@ static const xd3d::HleImpl kImpls[] = {
     HLE_IMPL(IDirectSound_CreateSoundStream),
     HLE_IMPL(IDirectSound_Release),
     HLE_IMPL(DirectSoundUseLightHRTF),
+    HLE_IMPL(DirectSoundUseFullHRTF),
     HLE_IMPL(DirectSoundDoWork),
     HLE_IMPL(IDirectSound_GetSpeakerConfig),
     HLE_IMPL(IDirectSound_DownloadEffectsImage),
@@ -1934,13 +1945,6 @@ static const xd3d::HleImpl kImpls[] = {
     HLE_IMPL(IDirectSoundBuffer_SetRolloffFactor),
     HLE_IMPL(IDirectSound_Stub3),
 };
-
-// DirectSoundUseFullHRTF (d3d_ngb.cpp): 3D voices through the library's HRTF from now on (voice_3d)
-void use_full_hrtf()
-{
-    std::lock_guard<VoiceLock> lock(g_mutex);
-    if (hrtf::load()) g_full_hrtf = true;
-}
 } // namespace xdsound
 
 namespace xd3d {

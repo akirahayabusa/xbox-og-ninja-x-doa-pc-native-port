@@ -8,7 +8,8 @@ check_layers.py is the gate for the rules that hold today; this one counts what 
   game's own (Snes, Arcade);
 - builds named (kProfile*), a game's install functions called (those games/games.h declares), the Patches fields;
 - the builds described in build_profile.h, the rows of shared/known_xbes.inc and shared/known_games.inc;
-- library byte patterns kept in the shared audio code;
+- (for information) the DirectSound library's code found by its bytes in the shared audio code: the library's, in
+  whatever game links it (docs/46 R5), not a game's;
 - loader/CMakeLists.txt lines naming a game's sources or programs;
 - BuildProfile fields nothing reads.
 
@@ -75,8 +76,8 @@ def main():
             if re.search(r'\bpatches_for\s*\(|\bpt\.\w+', line):
                 put('uses the Patches fields', where)
         if rel.startswith('audio/'):
-            for m in re.finditer(r'\b(k\w*Pattern\w*)\s*\[', '\n'.join(code_lines(text))):
-                put('library byte patterns in the shared audio code', '%s %s' % (rel, m.group(1)))
+            for name in sorted(set(re.findall(r'\b(k\w*Pattern\w*)\s*\[\]\s*=', '\n'.join(code_lines(text))))):
+                put('(info) DirectSound code found by its bytes (the library\'s)', '%s %s' % (rel, name))
 
     bp = '\n'.join(code_lines(core.get('build_profile.h', '')))
     profiles = len(re.findall(r'\bBuildProfile\s+kProfile\w+\s*=', bp)) # in the shared header (0 since docs/43 stage 2)
