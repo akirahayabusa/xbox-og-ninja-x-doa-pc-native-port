@@ -112,12 +112,14 @@ void ms_tex_written(HostRT &h);
 bool copy_texture(IDirect3DTexture9 *src, const RECT *a, IDirect3DTexture9 *dst, const RECT *b, D3DTEXTUREFILTERTYPE filter,
                   const char *what);
 uint32_t g_device_gen;       // new devices made (recreate_device): statics holding host objects check it
-// Objects some debug paths keep in statics of their own (--rawvideo, flash_watch, --debug-frame): let go with the rest
-// of the device (drop_device_objects) and made again by those paths
-std::vector<IUnknown **> g_debug_objects;
+// Objects that paths keep in statics of their own (PersistDisplay's read-back surfaces, --hitch-detail's queries,
+// --rawvideo, flash_watch, --debug-frame): let go with the rest of the device (drop_device_objects, which nulls each
+// slot) and made again by those paths. One left out keeps the old device alive after a new one is made: then the
+// window cannot get a flip chain again, and what it shows stops (Xtreme in a match, a player's hung driver, 2026-12-19).
+std::vector<IUnknown **> g_kept_objects;
 void keep_for_drop(IUnknown **p)
 {
-    if (std::find(g_debug_objects.begin(), g_debug_objects.end(), p) == g_debug_objects.end()) g_debug_objects.push_back(p);
+    if (std::find(g_kept_objects.begin(), g_kept_objects.end(), p) == g_kept_objects.end()) g_kept_objects.push_back(p);
 }
 uint32_t g_cur_xw, g_cur_xh; // its Xbox size
 uint64_t g_cur_key;          // and its key (mem_key)
@@ -1764,9 +1766,10 @@ struct CpuRt {
 std::vector<CpuRt> g_cpu_rts;
 IDirect3DSurface9 *cpu_rt_sys(uint32_t w, uint32_t h)
 {
-    static std::map<uint64_t, IDirect3DSurface9 *> sys;
+    static std::map<uint64_t, IDirect3DSurface9 *> sys; // a map's values stay where they are: their slots kept for the drop
     IDirect3DSurface9 *&s = sys[mem_key(0, w, h)];
-    if (!s) host3d::dev()->CreateOffscreenPlainSurface(w, h, D3DFMT_A8R8G8B8, D3DPOOL_SYSTEMMEM, &s, nullptr);
+    if (!s && SUCCEEDED(host3d::dev()->CreateOffscreenPlainSurface(w, h, D3DFMT_A8R8G8B8, D3DPOOL_SYSTEMMEM, &s, nullptr)))
+        keep_for_drop((IUnknown **)&s);
     return s;
 }
 bool cpu_rt_enabled()
@@ -2250,14 +2253,15 @@ void gpu_frame_marks(uint32_t frame, int what)
         bool pending = false, paced = false;
     };
     static Set sets[8];
-    static IDirect3DDevice9 *made_on;
+    static uint32_t made_gen = ~0u;
     static bool failed;
     IDirect3DDevice9 *d = host3d::dev();
     if (failed || !d) return;
-    if (made_on != d) { // a new device: new queries (the old ones went with it)
-        made_on = d;
+    if (made_gen != g_device_gen) { // a new device: new queries (drop_device_objects let the old ones go)
+        made_gen = g_device_gen;
         for (Set &s : sets) {
             s = Set{};
+            for (IDirect3DQuery9 **q : {&s.disjoint, &s.freq, &s.t0, &s.t1, &s.p0, &s.p1}) keep_for_drop((IUnknown **)q);
             if (FAILED(d->CreateQuery(D3DQUERYTYPE_TIMESTAMPDISJOINT, &s.disjoint)) ||
                 FAILED(d->CreateQuery(D3DQUERYTYPE_TIMESTAMPFREQ, &s.freq)) ||
                 FAILED(d->CreateQuery(D3DQUERYTYPE_TIMESTAMP, &s.t0)) || FAILED(d->CreateQuery(D3DQUERYTYPE_TIMESTAMP, &s.t1)) ||
@@ -2694,7 +2698,7 @@ void drop_device_objects()
     g_bb_cpu_sys = nullptr;
     g_ramp.release();
     release_loader_shaders();
-    for (IUnknown **p : g_debug_objects)
+    for (IUnknown **p : g_kept_objects)
         if (*p) {
             (*p)->Release();
             *p = nullptr;
