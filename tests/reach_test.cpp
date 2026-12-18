@@ -171,6 +171,7 @@ int check()
     for (const auto &k : kKnownXbes) { // every known build's game has its module (games/games.cpp kModules), only one
         int owners = game_modules_owning(k.profile->game), want = k.profile->game == Game::XboxDashboard ? 0 : 1;
         if (owners != want) fail("%s: its game is owned by %d of the modules (games/games.cpp kModules), not %d", k.profile->name, owners, want);
+        if (!k.profile->window_title) fail("%s: no window title (BuildProfile::window_title)", k.profile->name);
     }
     for (const auto &k : kKnownXbes)
         if (group_of(k.profile) && !covered.count(k.profile) && !waived(k.sha256))

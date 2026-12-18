@@ -100,7 +100,7 @@ struct BuildProfile {
     uint32_t rdtsc_qpc_site;       // the one inside XAPI's QueryPerformanceCounter: full rate; the engine's timer sites get --tsc-divisor
     const char *tables;            // its HLE tables' name (registered by its game: d3d/dispatch.h HleGroup, docs/35 §5b); nullptr:
                                    // none. Builds of the same code share one (NG2004's SNES: NinjaFCJ / FCU)
-    const wchar_t *window_title = nullptr; // the game window's title (nullptr: x2.1's, d3d/host.cpp game_title)
+    const wchar_t *window_title = nullptr; // the game window's title (every known build has one: tests/reach_test.cpp)
     bool chinese = false;                  // its menus have Chinese text (x2.1's language switch, [0xDB9890] = 0)
     const LoadMeter *load_meter = nullptr; // the engine's load meter (game_load.cpp); nullptr: none
     uint32_t aspect_const = 0;             // the game's 16/9 float (ngb_aspect.cpp: other widescreen shapes); 0: 16:9 only
@@ -158,9 +158,8 @@ constexpr BuildProfile ngb_family(const char *name, int fs_patch_count, const wc
 
 // The user's Hurricane edition, Chinese / English: the port's own target. "Ninja Gaiden Black·Hurricane[中英文版]" (the
 // user's name, 2026-10-22: no "X21" in the names).
-inline const BuildProfile kProfileNgbHurricaneX21 = ngb_family(
-    "NINJA GAIDEN BLACK Hurricane vb-zh-x2.1", 41,
-    L"Ninja Gaiden Black\u00B7Hurricane[\u4E2D\u82F1\u6587\u7248]", true);
+inline constexpr const wchar_t *kTitleNgbHurricaneX21 = L"Ninja Gaiden Black\u00B7Hurricane[\u4E2D\u82F1\u6587\u7248]";
+inline const BuildProfile kProfileNgbHurricaneX21 = ngb_family("NINJA GAIDEN BLACK Hurricane vb-zh-x2.1", 41, kTitleNgbHurricaneX21, true);
 
 // NINJA GAIDEN BLACK NTSC-U, the original retail release (title 5443000D, version 5, XBE 2005-08-31), which every
 // build here is patched from: the same 16 sections at the same addresses, the library sections (D3D, DSOUND, XPP,
@@ -222,14 +221,14 @@ inline const BuildProfile kProfileNinjaTomoe = {
     0x5443000D, 31, Game::NinjaGaidenBlack, Program::Arcade,
     {{0x90440, 0x9044C}, {0x90450, 0x90468}, {0x9046C, 0x9047C}},
     {"D3D", "DSOUND", "XPP", nullptr},
-    0x0008798C, 0, 0, kTomoeQpc, 1, 0x0006CD14, "NinjaTomoe",
+    0x0008798C, 0, 0, kTomoeQpc, 1, 0x0006CD14, "NinjaTomoe", kTitleNgbHurricaneX21,
 };
 inline const BuildProfile kProfileNinjaTrilogy = {
     "NINJA GAIDEN BLACK x2.1: NinjaTrilogy.xbe (arcade Ninja Gaiden, US)",
     0x5443000D, 31, Game::NinjaGaidenBlack, Program::Arcade,
     {{0x90440, 0x9044C}, {0x90450, 0x90468}, {0x9046C, 0x9047C}},
     {"D3D", "DSOUND", "XPP", nullptr},
-    0x0008798C, 0, 0, kTomoeQpc, 1, 0x0006CD14, "NinjaTrilogy",
+    0x0008798C, 0, 0, kTomoeQpc, 1, 0x0006CD14, "NinjaTrilogy", kTitleNgbHurricaneX21,
 };
 
 // The US release's two arcade programs with the retail certificate (4 bytes at 0x220-0x224, as default.xbe above).
@@ -238,14 +237,14 @@ inline const BuildProfile kProfileNinjaTomoeRetail = {
     0x5443000D, 31, Game::NinjaGaidenBlack, Program::Arcade,
     {{0x90440, 0x9044C}, {0x90450, 0x90468}, {0x9046C, 0x9047C}},
     {"D3D", "DSOUND", "XPP", nullptr},
-    0x0008798C, 0, 0, kTomoeQpc, 1, 0x0006CD14, "NinjaTomoe",
+    0x0008798C, 0, 0, kTomoeQpc, 1, 0x0006CD14, "NinjaTomoe", kTitleNgbHurricaneX21,
 };
 inline const BuildProfile kProfileNinjaTrilogyRetail = {
     "NINJA GAIDEN BLACK NTSC-U: NinjaTrilogy.xbe (arcade Ninja Gaiden, US; retail certificate)",
     0x5443000D, 31, Game::NinjaGaidenBlack, Program::Arcade,
     {{0x90440, 0x9044C}, {0x90450, 0x90468}, {0x9046C, 0x9047C}},
     {"D3D", "DSOUND", "XPP", nullptr},
-    0x0008798C, 0, 0, kTomoeQpc, 1, 0x0006CD14, "NinjaTrilogy",
+    0x0008798C, 0, 0, kTomoeQpc, 1, 0x0006CD14, "NinjaTrilogy", kTitleNgbHurricaneX21,
 };
 
 inline const uint32_t kFcjQpc[] = {0x0033B5D4};
@@ -254,7 +253,7 @@ inline const BuildProfile kProfileNinjaFCJ = {
     0x5443000D, -1, Game::NinjaGaidenBlack, Program::Snes,
     {{0x35C3C0, 0x35C3CC}, {0x35C3D0, 0x35C3E8}, {0x35C3EC, 0x35C3FC}},
     {"D3D", "DSOUND", "XPP", nullptr},
-    0x003547AC, 0, 0, kFcjQpc, 1, 0x0033B5D4, "NinjaFCJ",
+    0x003547AC, 0, 0, kFcjQpc, 1, 0x0033B5D4, "NinjaFCJ", kTitleNgbHurricaneX21,
 };
 inline const uint32_t kFcuQpc[] = {0x001D5E94};
 inline const BuildProfile kProfileNinjaFCU = {
@@ -262,7 +261,7 @@ inline const BuildProfile kProfileNinjaFCU = {
     0x5443000D, -1, Game::NinjaGaidenBlack, Program::Snes,
     {{0x1F6C00, 0x1F6C0C}, {0x1F6C10, 0x1F6C28}, {0x1F6C2C, 0x1F6C3C}},
     {"D3D", "DSOUND", "XPP", nullptr},
-    0x001EF06C, 0, 0, kFcuQpc, 1, 0x001D5E94, "NinjaFCU",
+    0x001EF06C, 0, 0, kFcuQpc, 1, 0x001D5E94, "NinjaFCU", kTitleNgbHurricaneX21,
 };
 
 // NINJA GAIDEN (2004, title 54430003): the title update 1.06.04 (Xbox Live, 2004-09-17; TDATA/54430003/$u/default.xbe),

@@ -1,5 +1,5 @@
 #include "d3d/apicount.h"
-#include "game_features.h"
+#include "build_profile.h"
 #include "d3d/display_refresh.h"
 #include "d3d/draw.h"
 #include "d3d/drawwarm.h"
@@ -456,10 +456,9 @@ void set_title(const wchar_t *text)
 
 const wchar_t *game_title()
 {
-    // a build's own (build_profile.h); the programs without one (Ninja Gaiden's bundled ones) x2.1's; a program the
-    // port does not know, black-pc's "BLACK" as ever
+    // a build's own (build_profile.h: every known one names it); a program the port does not know, black-pc's "BLACK"
+    // as ever
     if (g_cfg.profile && g_cfg.profile->window_title) return g_cfg.profile->window_title;
-    if (!running_unknown()) return kProfileNgbHurricaneX21.window_title;
     return L"BLACK";
 }
 
