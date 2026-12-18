@@ -5,6 +5,7 @@ set(NGB_DOA_TABLES
   src/games/doa/programs.cpp
 )
 list(APPEND NGB_GAME_TABLE_SOURCES ${NGB_DOA_TABLES})
+list(APPEND NGB_GAME_INSTALLS install_dead_or_alive) # its module's install (games/games.cpp kModules)
 target_sources(hayabusa PRIVATE ${NGB_DOA_TABLES} src/games/doa/doa.cpp)
 # DOA_ICON, Dead or Alive's: "DOA" on a plate, drawn by tools/make_doa_icon.ps1 (no game art), as in the DOA port
 # (the user, 2026-12-11: its own icon).

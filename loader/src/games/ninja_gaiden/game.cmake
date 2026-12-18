@@ -7,6 +7,7 @@ set(NGB_NINJA_GAIDEN_TABLES
   src/games/ninja_gaiden/programs.cpp
 )
 list(APPEND NGB_GAME_TABLE_SOURCES ${NGB_NINJA_GAIDEN_TABLES})
+list(APPEND NGB_GAME_INSTALLS install_ninja_gaiden) # its module's install (games/games.cpp kModules)
 target_sources(hayabusa PRIVATE
   ${NGB_NINJA_GAIDEN_TABLES}
   src/games/ngb/ngb_aspect.cpp

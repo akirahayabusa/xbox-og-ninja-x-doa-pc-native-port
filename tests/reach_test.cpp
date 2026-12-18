@@ -54,10 +54,8 @@ void logf(const char *fmt, ...)
 namespace xd3d {
 void hle_impls_ngb() {} // games/ngb/d3d_ngb.cpp: replacements by name, not the tables' rows (not linked here)
 }
-// the games' installs (games/modules.h): what they put into a running build, not its tables (not linked here)
-void install_black(const GameInstall &) {}
-void install_ninja_gaiden(const GameInstall &) {}
-void install_dead_or_alive(const GameInstall &) {}
+// the games' installs (games/modules.h) are what they put into a running build, not their tables: reach_installs.cpp,
+// written by loader/CMakeLists.txt from the games' game.cmake (NGB_GAME_INSTALLS), has them as empty functions
 
 namespace {
 

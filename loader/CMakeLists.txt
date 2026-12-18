@@ -39,6 +39,7 @@ set(NGB_GAME_TABLE_SOURCES
   src/games/kept_stops.cpp
   src/games/known_builds.cpp
 )
+set(NGB_GAME_INSTALLS) # each module's install function (games/modules.h), named by its game.cmake
 
 # hayabusa.dll, the runtime of every game program (blackrt.dll before 2026-12-11, the user's decision when Dead or Alive
 # came in: one runtime, Dead or Alive port's name): XBE loader, HLE kernel, hooks. Everything that is real code lives here.
@@ -258,7 +259,14 @@ add_custom_command(TARGET thunk_test POST_BUILD COMMAND thunk_test COMMENT "thun
 add_dependencies(hayabusa thunk_test)
 # What the games can reach of the hooked libraries against this build's HLE tables (tests/reach_test.cpp; docs/41 §9):
 # the tables and the games' registration as the loader has them, the lists generated from the programs (tests/reach/)
-add_executable(reach_test ../tests/reach_test.cpp src/d3d/hle_groups.cpp ${NGB_GAME_TABLE_SOURCES})
+# The modules' installs, which reach_test does not link the games' code for: empty, one for each game.cmake's
+set(_stubs "// written by loader/CMakeLists.txt from the games' NGB_GAME_INSTALLS: reach_test links no game's code\nstruct GameInstall;\n")
+foreach(f ${NGB_GAME_INSTALLS})
+  string(APPEND _stubs "void ${f}(const GameInstall &) {}\n")
+endforeach()
+file(CONFIGURE OUTPUT "${CMAKE_CURRENT_BINARY_DIR}/reach_installs.cpp" CONTENT "${_stubs}")
+add_executable(reach_test ../tests/reach_test.cpp src/d3d/hle_groups.cpp ${NGB_GAME_TABLE_SOURCES}
+               "${CMAKE_CURRENT_BINARY_DIR}/reach_installs.cpp")
 target_include_directories(reach_test PRIVATE src ../shared ../tests)
 target_compile_definitions(reach_test PRIVATE WIN32_LEAN_AND_MEAN NOMINMAX _CRT_SECURE_NO_WARNINGS UNICODE _UNICODE)
 target_compile_options(reach_test PRIVATE /W3 /utf-8 /EHsc)
