@@ -32,6 +32,7 @@
 //                            an unknown program): the generator's view of the tables
 #include "build_profile.h"
 #include "d3d/dispatch.h"
+#include "games/game_ids.h"
 #include "games/games.h"
 
 #include <cstdarg>
@@ -168,12 +169,13 @@ int check()
         if (!p) fail("%s (%s): no profile runs it now; %s", r->tag, r->sha256, kRegenerate);
         else covered[p] = r;
     }
-    for (const auto &k : kKnownXbes) { // every known build's game has its module (games/games.cpp kModules), only one
+    for (const auto &k : known_xbes()) { // every known build's game has its module (games/games.cpp kModules), only one
         int owners = game_modules_owning(k.profile->game), want = k.profile->game == Game::XboxDashboard ? 0 : 1;
         if (owners != want) fail("%s: its game is owned by %d of the modules (games/games.cpp kModules), not %d", k.profile->name, owners, want);
         if (!k.profile->window_title) fail("%s: no window title (BuildProfile::window_title)", k.profile->name);
+        if (build_profile_for(k.sha256) != k.profile) fail("%s (%s): looked up as another profile (a row twice?)", k.profile->name, k.sha256);
     }
-    for (const auto &k : kKnownXbes)
+    for (const auto &k : known_xbes())
         if (group_of(k.profile) && !covered.count(k.profile) && !waived(k.sha256))
             fail("%s (%s) has HLE tables (%s) but is not in the lists; %s", k.profile->name, k.sha256,
                  k.profile->tables, kRegenerate);

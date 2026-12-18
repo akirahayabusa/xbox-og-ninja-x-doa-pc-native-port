@@ -12,6 +12,7 @@
 #include "game_features.h"
 
 #include "build_profile.h"
+#include "games/game_ids.h"
 #include "common.h"
 
 #include <cstring>

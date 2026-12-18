@@ -1,8 +1,12 @@
 // Dead or Alive's builds (docs/35 §2.4): Dead or Alive Ultimate (DOA1, DOA2, the disc's start program, its updater and
 // title update), Dead or Alive 3 (US, Europe, Japan, Asia) and Dead or Alive Xtreme Beach Volleyball. Gathered by
-// build_profile.h; moved from the DOA port's loader/src/build_profile.h at doa-v1.1.0-final (3b92946), values unchanged.
+// games/known_builds.cpp; moved from the DOA port's loader/src/build_profile.h at doa-v1.1.0-final (3b92946), values unchanged.
 // Each profile's SHA-256 (and the disc-1 aliases) is written above it for shared/known_xbes.inc (docs/35 step 5).
 #pragma once
+
+#include "build_profile.h"
+#include "games/game_ids.h"
+#include "games/patch_sites.h"
 
 // DEAD OR ALIVE ULTIMATE (title 54430006, XBEs of 2004-09/10; XDK 5849, plain D3D8 / DSOUND: tables by name,
 // tools/gen_aux_tables.py "DOA2" / "DOA1"). Each of the two discs has all of it: the same files but for the XBEs'

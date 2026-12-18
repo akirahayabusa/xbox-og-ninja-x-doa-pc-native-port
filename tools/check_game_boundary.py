@@ -14,6 +14,7 @@ check_layers.py is the gate for the rules that hold today; this one counts what 
 
 Usage: python -I tools/check_game_boundary.py [--list]   (--list: every place, not only the counts)
 """
+import glob
 import os
 import re
 import sys
@@ -78,7 +79,10 @@ def main():
                 put('library byte patterns in the shared audio code', '%s %s' % (rel, m.group(1)))
 
     bp = '\n'.join(code_lines(core.get('build_profile.h', '')))
-    profiles = len(re.findall(r'\bBuildProfile\s+kProfile\w+\s*=', bp))
+    profiles = len(re.findall(r'\bBuildProfile\s+kProfile\w+\s*=', bp)) # in the shared header (0 since docs/43 stage 2)
+    game_profiles = 0 # in the games' own (games/<game>/profiles.h)
+    for f in glob.glob(os.path.join(REPO, 'loader', 'src', 'games', '*', 'profiles.h')):
+        game_profiles += len(re.findall(r'\bBuildProfile\s+kProfile\w+\s*=', open(f, encoding='utf-8').read()))
     fields = re.search(r'struct BuildProfile\s*\{(.*?)\n\};', bp, re.S)
     unread = []
     if fields:
@@ -103,6 +107,7 @@ def main():
             for p in found[cat]:
                 print('      ' + p)
     print('  %-58s %4d' % ('builds described in build_profile.h (kProfile*)', profiles))
+    print('  %-58s %4d' % ('builds described in games/<game>/profiles.h', game_profiles))
     print('  %-58s %4d' % ('Patches fields (game_features.h)', n_patches))
     print('  %-58s %4d' % ('rows of shared/known_xbes.inc', known_xbes))
     print('  %-58s %4d' % ('rows of shared/known_games.inc', known_games))

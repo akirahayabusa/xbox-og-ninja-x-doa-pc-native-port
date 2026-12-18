@@ -1,5 +1,5 @@
 // Tenchu: Return from Darkness / Tenchu 3 Kaiki no Shou's builds (K2 / From Software, 2004; project/docs/38-40). Gathered
-// by build_profile.h. Every value below was read from the build's own XBE and symbols by project/tools/profile_facts.py
+// by games/known_builds.cpp. Every value below was read from the build's own XBE and symbols by project/tools/profile_facts.py
 // (checked first against Dead or Alive 2 Ultimate's and Ninja Gaiden Black x2.1's profiles: every value the same), the
 // four games' side by side (work/tenchu3/profile_facts.txt): the same QueryPerformanceCounter bytes, init tables of the
 // same sizes and entries, g_DeviceType_Gamepad at the same place in XPP. XDK 5849 qfe 1, plain D3D8 / DSOUND (no xdk
@@ -8,6 +8,10 @@
 // does; Japan's 42 is what the loader patched, run/t3_jp2 on). Each profile's SHA-256 is written above it for
 // shared/known_xbes.inc.
 #pragma once
+
+#include "build_profile.h"
+#include "games/game_ids.h"
+#include "games/patch_sites.h"
 
 // Its image ends at 0x01BE6000 (.data's virtual size 0x17A4D1C): the program's RESERVE (loader/CMakeLists.txt).
 // 4:3 only (BuildProfile::widescreen_flag_43): it never reads the console's video settings (no ExQueryNonVolatileSetting

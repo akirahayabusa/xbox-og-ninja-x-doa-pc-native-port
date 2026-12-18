@@ -50,7 +50,7 @@ powershell -File ngb-recomp-native\tools\make_release.ps1 -Bin build\ngb2\RelWit
 ## 代码架构（`ngb-recomp-native/loader/`）
 
 - 产物：`black`（`stub/stub.c`，极小的 exe，在链接时预留 XBE 的地址范围）+ `hayabusa.dll`（全部运行时）+ `launcher`（`../launcher/src/`，Win32 启动器：安装、存档重签、设置）。
-- `src/main.cpp`、`image.cpp`、`game_load.cpp`：按 SHA-256 识别 XBE（`build_profile.h` 列出支持的构建），把各段映射回原地址，接内核导入后跳到入口；`XLaunchNewImage` 时以同参数重启载入附带程序。
+- `src/main.cpp`、`image.cpp`、`game_load.cpp`：按 SHA-256 识别 XBE（`shared/known_xbes.inc` 列出支持的构建；每个构建的 profile 在 `games/<game>/profiles.h`，`build_profile.h` 只有结构，`games/known_builds.cpp` 查表），把各段映射回原地址，接内核导入后跳到入口；`XLaunchNewImage` 时以同参数重启载入附带程序。
 - `src/hooks.cpp` + `*_functions.inc`：静态链接的 XDK 库（D3D8LTCG、DSOUND、XPP）按函数地址打跳转钩子换成 HLE。表由脚本生成，不要手改：
   `python -I ngb-recomp-native/tools/gen_ngb_tables.py work/functions_x21.csv ngb-recomp-native/loader/src/games/ngb`（附带程序用 `gen_aux_tables.py` → `src/auxtab/`）。
 - `src/kernel/`：xboxkrnl HLE（`ktable.cpp` 导出表，`k_ngb.cpp` 忍龙专用）；`src/d3d/`：D3D8→D3D9，NV2A 顶点程序 / 寄存器合成器译为 HLSL（`nv2a_vsh`、`nv2a_psh`），`pushbuf.cpp`、`shader_cache.cpp`；

@@ -2,6 +2,10 @@
 #include "games/games.h"
 
 #include "build_profile.h"
+#include "games/dashboard/profiles.h"
+#include "games/doa/profiles.h"
+#include "games/ninja_gaiden/profiles.h"
+#include "games/tenchu/profiles.h"
 
 namespace {
 

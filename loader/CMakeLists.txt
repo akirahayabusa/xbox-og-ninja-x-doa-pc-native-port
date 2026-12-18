@@ -44,6 +44,7 @@ set(NGB_GAME_TABLE_SOURCES
   src/games/tenchu/programs.cpp
   src/games/games.cpp
   src/games/kept_stops.cpp
+  src/games/known_builds.cpp
 )
 
 # hayabusa.dll, the runtime of every game program (blackrt.dll before 2026-12-11, the user's decision when Dead or Alive

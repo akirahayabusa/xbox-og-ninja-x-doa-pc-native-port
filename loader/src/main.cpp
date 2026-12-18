@@ -830,7 +830,7 @@ int run(void *reserve, unsigned reserve_size)
          xiso_bytes ? ", from an extract-xiso image (its changed start-up byte put back for the check)" : "");
     if (!known_build && !g_cfg.force) {
         std::string known;
-        for (const auto &k : kKnownXbes) known += std::string("\n  ") + k.profile->name + ": " + k.sha256;
+        for (const auto &k : known_xbes()) known += std::string("\n  ") + k.profile->name + ": " + k.sha256;
         startup_error("This default.xbe is not a build the port supports (its SHA-256 is " + hash + "). Supported:" + known +
                       "\nThe port's address tables are for those builds only; --force tries anyway.");
         return 1;

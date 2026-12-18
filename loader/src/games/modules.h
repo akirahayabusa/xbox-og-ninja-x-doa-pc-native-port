@@ -2,6 +2,7 @@
 // shared code sees install_game (games.h) and none of these (tools/check_layers.py).
 #pragma once
 
+#include "games/game_ids.h"
 #include "games/games.h"
 #include "games/patch_sites.h"
 
