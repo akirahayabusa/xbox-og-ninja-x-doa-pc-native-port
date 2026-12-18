@@ -16,22 +16,21 @@ struct GameModule {
     const char *name;           // for the reader
     StubPrograms (*programs)(); // its programs (games.h StubProgram); nullptr: none of the release's (BLACK)
     void (*register_hle)();     // its HLE tables and its own replacements (d3d/dispatch.h)
-    bool (*owns)(const BuildProfile &p);      // whether a build is one of its games'
+    bool (*owns)(Game g);                     // whether a game is one of its own
     void (*install)(const GameInstall &g);    // its patches and hooks for a build of its own (install_game); nullptr: none
 };
 
 const GameModule kModules[] = {
-    {"BLACK", nullptr, register_black_hle, [](const BuildProfile &p) { return p.game == Game::Black; }, install_black},
+    {"BLACK", nullptr, register_black_hle, [](Game g) { return g == Game::Black; }, install_black},
     {"Ninja Gaiden", ninja_gaiden_programs, register_ninja_gaiden_hle,
-     [](const BuildProfile &p) { return p.game == Game::NinjaGaidenBlack || p.game == Game::NinjaGaiden2004; }, install_ninja_gaiden},
+     [](Game g) { return g == Game::NinjaGaidenBlack || g == Game::NinjaGaiden2004; }, install_ninja_gaiden},
     {"Dead or Alive", doa_programs, register_doa_hle,
-     [](const BuildProfile &p) {
-         return p.game == Game::DeadOrAlive1 || p.game == Game::DeadOrAlive2 || p.game == Game::DeadOrAlive3 ||
-                p.game == Game::DeadOrAliveXtreme;
+     [](Game g) {
+         return g == Game::DeadOrAlive1 || g == Game::DeadOrAlive2 || g == Game::DeadOrAlive3 || g == Game::DeadOrAliveXtreme;
      },
      install_dead_or_alive},
     // none of its own yet (project/docs/40: each is added when a run shows it is needed)
-    {"Tenchu", tenchu_programs, register_tenchu_hle, [](const BuildProfile &p) { return p.game == Game::Tenchu3; }, nullptr},
+    {"Tenchu", tenchu_programs, register_tenchu_hle, [](Game g) { return g == Game::Tenchu3; }, nullptr},
 };
 
 template <class F> const StubProgram *find_program(F match)
@@ -52,10 +51,17 @@ void register_game_hle()
     for (const GameModule &m : kModules) m.register_hle();
 }
 
+int game_modules_owning(Game g)
+{
+    int n = 0;
+    for (const GameModule &m : kModules) n += m.owns(g);
+    return n;
+}
+
 void install_game(const GameInstall &g)
 {
     for (const GameModule &m : kModules)
-        if (m.owns(g.profile)) {
+        if (m.owns(g.profile.game)) {
             if (m.install) m.install(g);
             return;
         }

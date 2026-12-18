@@ -1757,8 +1757,9 @@ void upload_cpu_backbuffer()
 // Render targets the CPU writes into: Ninja Gaiden 2004's downloader draws a button picture into a small target and
 // then writes the label beside it with XFONT (D3DSurface_LockRect, then the glyphs into the memory; r760). The picture
 // lives in the host target, the label in Xbox memory: on the lock the host picture is read into the memory (so the
-// glyphs land on it), and before the next draw or Swap the memory goes back into the host target. Only the downloader
-// does this (a lock of a game's target keeps its old behaviour), and only for 32-bit linear surfaces.
+// glyphs land on it), and before the next draw or Swap the memory goes back into the host target. Only a program whose
+// game says it does this (games.h GameHooks::cpu_render_targets: the downloader); a lock of any other's target keeps
+// its old behaviour; only for 32-bit linear surfaces.
 namespace {
 struct CpuRt {
     uint32_t data, w, h, pitch;
@@ -1772,12 +1773,7 @@ IDirect3DSurface9 *cpu_rt_sys(uint32_t w, uint32_t h)
         keep_for_drop((IUnknown **)&s);
     return s;
 }
-bool cpu_rt_enabled()
-{
-    static int on = -1;
-    if (on < 0) on = running_program(Program::Downloader);
-    return on != 0;
-}
+bool cpu_rt_enabled() { return g_game_hooks.cpu_render_targets; }
 } // namespace
 
 void rt_cpu_lock(const Surface *s)

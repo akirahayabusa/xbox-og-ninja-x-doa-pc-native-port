@@ -35,6 +35,10 @@ struct GameHooks {
     // the player's music as its soundtracks (audio/soundtrack.h; music_dir): only a game whose own code lists them
     // (docs/42 §3: of the seven, Dead or Alive Xtreme's radio); the others do none of its work (scan, convert, prune)
     bool soundtracks = false;
+    float output_gain = 1.0f; // the whole sound output's gain (audio/dsound.cpp), a deliberate change from the console
+    // the game writes into its render targets with the CPU (a lock, then its own stores; d3d/device.cpp rt_cpu_lock):
+    // the host target read into Xbox memory on the lock and written back before the next draw or Swap
+    bool cpu_render_targets = false;
 };
 extern GameHooks g_game_hooks;
 
@@ -48,6 +52,10 @@ struct GameInstall {
 // The running build's game installs its own patches and hooks and sets g_game_hooks: the game whose build it is
 // (games/games.cpp kModules); none for a build of no game's (the dashboard)
 void install_game(const GameInstall &g);
+// How many of the modules own a game (tests/reach_test.cpp: one for every game a known build is of, none for the
+// dashboard's; a game no module owns would quietly get none of its patches)
+enum class Game : uint8_t;
+int game_modules_owning(Game g);
 
 // A game's own values, given as --game-option name=value and kept by the programs it starts (game_options.cpp): set one
 // and the next program has it too. false: not given.

@@ -168,6 +168,10 @@ int check()
         if (!p) fail("%s (%s): no profile runs it now; %s", r->tag, r->sha256, kRegenerate);
         else covered[p] = r;
     }
+    for (const auto &k : kKnownXbes) { // every known build's game has its module (games/games.cpp kModules), only one
+        int owners = game_modules_owning(k.profile->game), want = k.profile->game == Game::XboxDashboard ? 0 : 1;
+        if (owners != want) fail("%s: its game is owned by %d of the modules (games/games.cpp kModules), not %d", k.profile->name, owners, want);
+    }
     for (const auto &k : kKnownXbes)
         if (group_of(k.profile) && !covered.count(k.profile) && !waived(k.sha256))
             fail("%s (%s) has HLE tables (%s) but is not in the lists; %s", k.profile->name, k.sha256,
