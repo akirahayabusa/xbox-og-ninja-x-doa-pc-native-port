@@ -438,6 +438,8 @@ inline const BuildProfile kProfileNg04Updater = {
 // FFFE0000): Xbox Live account creation (Insignia: the gamertag). The player's own file, from their xemu hard disk image;
 // never shipped. Plain D3D8 as the 2004 updater's (tables: tools/gen_aux_tables.py "XOD"). _rtinit 0x8159D / _cinit
 // 0x81545, no fibers, QueryPerformanceCounter's rdtsc 0x7BA16 (work/ng04/profile_probe.py, 2026-11-04).
+// The port runs a dashboard by its role (is_known_dashboard: dashboard.cpp, net/online.cpp): a second build given
+// Program::Dashboard here is run and read the same way, so give it that only with its tables and its constants checked.
 inline const uint32_t kXodQpc[] = {0x7BA16};
 inline const BuildProfile kProfileXod = {
     "Xbox Dashboard 5971: xonlinedash.xbe (Xbox Live)",
