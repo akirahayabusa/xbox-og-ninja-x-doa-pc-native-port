@@ -7,7 +7,7 @@ namespace launcher {
 void Painter::graphics_page()
 {
     D2D1_RECT_F c;
-    float y = settings_page(Str::NavGraphics, Str::Rendering, game().move_flash ? 13 : 12, &c); // rows (13: the move glow, 2.2.36)
+    float y = settings_page(Str::NavGraphics, Str::Rendering, game().move_flash ? 14 : 13, &c); // rows (+1: the move glow, 2.2.36)
     const float lx = c.left + 26, cx = c.left + 210;
     auto label = [&](Str s) { setting_label(s, lx, y, cx); };
     label(Str::Resolution);
@@ -45,6 +45,10 @@ void Painter::graphics_page()
     label(Str::PresentEarly); // hayabusa.ini low_latency_present: the Present before the vblank wait (off unless 1, since 2.2.34)
     segmented(kHitPresent, cx, y, {S(Str::On), S(Str::Off)}, game_ini("low_latency_present") == "1" ? 0 : 1, on_off("low_latency_present"), 72);
     text(S(Str::PresentEarlyNote), {cx + 2 * 78 + 12, y, c.right - 20, y + 30}, 12, kAsh, 0.7f);
+    y += 40;
+    label(Str::AboveNormal); // hayabusa.ini above_normal: the process above ordinary programs while in front (loader process_priority.h; off unless 1)
+    segmented(kHitAboveNormal, cx, y, {S(Str::On), S(Str::Off)}, game_ini("above_normal") == "1" ? 0 : 1, on_off("above_normal"), 72);
+    text(S(Str::AboveNormalNote), {cx + 2 * 78 + 12, y, c.right - 20, y + 30}, 12, kAsh, 0.7f);
     y += 40;
     label(Str::SeamFill);
     segmented(kHitSeam, cx, y, {S(Str::On), S(Str::Off)}, game_ini("seamfill") == "1" ? 0 : 1, on_off("seamfill"), 72); // off unless set (2.2.32)

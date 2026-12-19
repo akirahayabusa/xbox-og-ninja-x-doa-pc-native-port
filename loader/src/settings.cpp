@@ -228,6 +228,7 @@ const Setting kSettings[] = {
     BOOL_SETTING("low_latency_present", present_early),
     BOOL_SETTING("exclusive_60hz", fullscreen_60hz), // exclusive and borderless (common.h)
     BOOL_SETTING("timer_vblank", timer_vblank),      // the launcher's fixed game clock (59.94 Hz)
+    BOOL_SETTING("above_normal", above_normal),      // the launcher's "ahead of other programs" (process_priority.h)
     BOOL_SETTING("move_flash", move_flash),          // d3d/draw.cpp skip_move_flash
     INT_SETTING("shadow", shadow_scale, 1, 16),
     BOOL_SETTING("vsync", vsync),

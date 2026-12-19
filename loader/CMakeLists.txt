@@ -51,6 +51,7 @@ add_library(hayabusa SHARED
   src/image.cpp
   src/xthread.cpp
   src/game_cpu.cpp
+  src/process_priority.cpp
   src/hooks.cpp
   src/game_load.cpp
   ../shared/hayabusa_ini.cpp
