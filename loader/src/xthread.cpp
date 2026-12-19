@@ -169,9 +169,9 @@ uint8_t xthread_raise_irql(uint8_t new_irql)
     if (new_irql >= 2 && !t->holds_dispatch_lock) {
         if (!TryEnterCriticalSection(&g_dispatch_lock)) {
             XThread *holder = g_dispatch_owner.load();
-            lend_priority(holder);
+            lend_priority(holder, kLentDispatch);
             EnterCriticalSection(&g_dispatch_lock);
-            give_back_priority(holder);
+            give_back_priority(holder, kLentDispatch);
         }
         g_dispatch_owner.store(t, std::memory_order_relaxed);
         t->holds_dispatch_lock = true;
@@ -190,7 +190,7 @@ void xthread_lower_irql(uint8_t new_irql)
         t->holds_dispatch_lock = false;
         g_dispatch_owner.store(nullptr, std::memory_order_relaxed);
         LeaveCriticalSection(&g_dispatch_lock);
-        give_back_priority(t);
+        give_back_priority(t, kLentDispatch);
     }
 }
 

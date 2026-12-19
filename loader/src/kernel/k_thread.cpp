@@ -121,20 +121,24 @@ void restore_host_priority(XThread *t) // (xthread.h)
     } while (given != t->base_priority);
 }
 
-void lend_priority(XThread *holder) // (xthread.h)
+void lend_priority(XThread *holder, Lent lock) // (xthread.h)
 {
-    if (!holder || !holder->host_handle || !g_cfg.strict_order || !g_game_cpu) return;
+    // Only between threads of the game's CPU: one beside it (the mixer) keeps none of them off it, and what it lends could
+    // reach a holder that has left the lock and runs on
+    if (!holder || holder->off_game_cpu || !holder->host_handle || !g_cfg.strict_order || !g_game_cpu) return;
     const XThread *me = xthread_current_or_null();
-    if (!me || host_priority(me->base_priority) != THREAD_PRIORITY_TIME_CRITICAL ||
+    if (!me || me->off_game_cpu || host_priority(me->base_priority) != THREAD_PRIORITY_TIME_CRITICAL ||
         host_priority(holder->base_priority) == THREAD_PRIORITY_TIME_CRITICAL)
         return;
+    holder->lent.fetch_or(lock);
     SetThreadPriority(holder->host_handle, THREAD_PRIORITY_TIME_CRITICAL);
-    holder->lent.store(true); // after the level: a holder that left the lock in between gets it taken back by the waiter
+    if (!holder->lent.load()) restore_host_priority(holder); // it left the lock in between
 }
 
-void give_back_priority(XThread *holder)
+void give_back_priority(XThread *holder, Lent lock)
 {
-    if (holder && holder->lent.load(std::memory_order_relaxed) && holder->lent.exchange(false)) restore_host_priority(holder);
+    if (!holder || !(holder->lent.load(std::memory_order_relaxed) & lock)) return;
+    if (holder->lent.fetch_and((uint8_t)~lock) == lock) restore_host_priority(holder); // and nobody waits for its other one
 }
 namespace {
 
@@ -276,9 +280,9 @@ int32_t __stdcall KeQueryBasePriorityThread(void *Thread)
 // (XAPI SetThreadPriorityBoost). Black, Ninja Gaiden 2004 and Dead or Alive 3 / Xtreme do it for their main thread and
 // most others (run/boostlist). On the host the thread keeps Windows' boosts all the same: they lift the game's threads
 // over other programs' on the shared CPU, which the console does not have, and without them Ninja Gaiden 2004 took 2.33
-// -> 2.92 ms a frame on the Iris Xe, Dead or Alive 3 4.6 -> 5.2 (run/ab_thr split4, doa3x). What a library needs of the
-// order of the game's threads is kept where it needs it (Xtreme's CRI server: kernel/cri_lock.cpp). The call is kept
-// and logged; --honour-boost-off: the host thread gets no boosts either, as on the console.
+// -> 2.92 ms a frame on the Iris Xe, Dead or Alive 3 4.6 -> 5.2 (run/ab_thr split4, doa3x). The order
+// the console gives the game's threads is kept by their host levels, which no boost gets over (host_priority). The call is
+// kept and logged; --honour-boost-off: the host thread gets no boosts either, as on the console.
 uint32_t __stdcall KeSetDisableBoostThread(void *Thread, BOOLEAN Disable)
 {
     KTRACE("%p, %u", Thread, Disable);

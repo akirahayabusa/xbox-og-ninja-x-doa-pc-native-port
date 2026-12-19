@@ -223,7 +223,7 @@ struct VoiceLock {
             owner.store(nullptr, std::memory_order_relaxed);
         }
         m.unlock();
-        if (done) give_back_priority(done);
+        if (done) give_back_priority(done, kLentVoices);
     }
 
   private:
@@ -244,7 +244,8 @@ struct VoiceLock {
         LARGE_INTEGER a, b;
         QueryPerformanceCounter(&a);
         bool got = false;
-        // no owner named: one is just taking or leaving it, as likely the mixer as not
+        // No owner named: one is just taking or leaving it, as likely the mixer as not. (A game thread that lost the CPU
+        // right there cannot go on while this one spins: that costs the 1 ms, and the sleep after it lends nothing.)
         if (g_cfg.dsound_spin && !owner.load(std::memory_order_relaxed)) {
             for (unsigned i = 1;; i++) {
                 _mm_pause();
@@ -266,9 +267,9 @@ struct VoiceLock {
         if (!got) {
             if (!mixer_owns.load(std::memory_order_relaxed)) g_slept_game.fetch_add(1, std::memory_order_relaxed);
             XThread *holder = owner.load(std::memory_order_relaxed);
-            lend_priority(holder);
+            lend_priority(holder, kLentVoices);
             m.lock();
-            give_back_priority(holder);
+            give_back_priority(holder, kLentVoices);
         }
         QueryPerformanceCounter(&b);
         uint64_t d = (uint64_t)(b.QuadPart - a.QuadPart), mx = g_wait_max.load(std::memory_order_relaxed);

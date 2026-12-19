@@ -60,7 +60,7 @@ DWORD WINAPI guard(void *)
         const ULONGLONG now = GetTickCount64(), passed = now - last;
         last = now;
         for (XThread *t : xthread_all()) {
-            if (host_priority(t->base_priority) != THREAD_PRIORITY_TIME_CRITICAL || !t->host_handle) {
+            if (t->off_game_cpu || !t->host_handle || host_priority(t->base_priority) != THREAD_PRIORITY_TIME_CRITICAL) {
                 seen.erase(t->host_tid);
                 continue;
             }

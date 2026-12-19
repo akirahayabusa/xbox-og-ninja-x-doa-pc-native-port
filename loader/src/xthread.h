@@ -42,7 +42,8 @@ struct XThread {
     bool cdecl_entry = false; // start_routine is the XBE entry point (cdecl, no arguments)
     int base_priority = 0; // Xbox priority increment
     bool boost_disabled = false; // KeSetDisableBoostThread: the game turned its priority boosts off
-    std::atomic<bool> lent{false}; // it runs at a waiter's priority until it leaves the lock (lend_priority)
+    bool off_game_cpu = false;   // a thread of the port's beside the game's CPU (game_cpu::leave): the order is not its
+    std::atomic<uint8_t> lent{0}; // it runs at a waiter's priority until it leaves these locks (Lent bits, lend_priority)
     std::atomic<uint64_t> priorities_logged{0}; // a bit for each base priority the log named (KeSetBasePriorityThread)
     XThread *next = nullptr; // the list of all of them, newest first (xthread.cpp)
     // A new thread kept suspended behind its creator until the creator waits (kernel/k_thread.cpp creator_first): the
@@ -74,8 +75,9 @@ void restore_host_priority(XThread *t);    // back to the level of its base prio
 // A lock of the port's own (the console has none there) held by a game thread of a low priority: waiting for it must not
 // let the threads between the two run. The waiter calls lend_priority(holder) before it sleeps and give_back_priority of the
 // same holder once it has the lock; every holder calls give_back_priority for itself after it left the lock.
-void lend_priority(XThread *holder);
-void give_back_priority(XThread *holder);
+enum Lent : uint8_t { kLentDispatch = 1, kLentVoices = 2 }; // for which lock; a thread can hold both
+void lend_priority(XThread *holder, Lent lock);
+void give_back_priority(XThread *holder, Lent lock);
 void xthread_set_dpc_active(bool active);
 inline void *xthread_kthread(XThread *t) { return t->ethread; }
 
