@@ -39,7 +39,9 @@ void let_others_run(XThread *t)
     SetThreadPriority(t->host_handle, THREAD_PRIORITY_LOWEST);
     Sleep(kOthersMs);
     int given;
-    do { // the game may give it another one meanwhile: the last one holds
+    // The game may give it another one meanwhile: KeSetBasePriorityThread writes base_priority before the host's level, so
+    // a level this puts over a newer one is seen here and put right. (An XThread and its host_handle are never freed.)
+    do {
         given = t->base_priority;
         SetThreadPriority(t->host_handle, host_priority(given));
     } while (given != t->base_priority);
@@ -56,6 +58,7 @@ DWORD WINAPI guard(void *)
         int looks;
     };
     std::map<DWORD, Seen> seen; // by host thread id
+    int most = 0; // the longest any thread came to, logged: how near a game that runs gets
     ULONGLONG last = GetTickCount64();
     for (;;) {
         Sleep(kEveryMs);
@@ -74,6 +77,10 @@ DWORD WINAPI guard(void *)
             }
             const bool all_of_it = cpu - it->second.cpu >= passed * 9000; // 90 %, in 100 ns
             it->second = {cpu, all_of_it ? it->second.looks + 1 : 0};
+            if (it->second.looks > most) {
+                most = it->second.looks;
+                logf("[k] thread '%s' had the CPU for %d ms at priority 16", t->name, (int)(kEveryMs * most));
+            }
             if (it->second.looks < kStuckLooks) continue;
             it->second.looks = 0;
             let_others_run(t);

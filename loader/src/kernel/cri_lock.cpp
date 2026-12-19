@@ -42,7 +42,9 @@
 // thread loops at 16 with the flag 0: its pass says "more to do" (the stopped movie is skipped) until the main thread
 // goes on, which gets no CPU (run/prio_ab/r6 doax_on_r1: the game stood still at a movie's end; with that raise forced,
 // run/idle_probe: about 2.4 s each time until Windows helps the starved thread, for good while --perf-at records). So before each
-// pass the idle thread lowers itself if nobody waits for it (flag 0) and it is above its own priority.
+// pass the idle thread lowers itself if nobody waits for it (flag 0) and it is above its own priority. A new request never
+// looks like that: the flag is set (DOAX 0x189CB1) before the first raise (0x189CCD). project/tools/cri_idle_scan.py counts
+// the loop in each XBE given.
 // --cri-idle-as-game: as before.
 //
 // From the DOA port (doa-v1.1.0-final kernel/cri_lock.cpp); the two functions' addresses are the build's
@@ -283,7 +285,7 @@ void install_cri_idle(uint32_t text, uint32_t size)
         g_idle_priority = *(const volatile int32_t *const *)(q + 2);
     }
     if (hits != 1) {
-        if (hits) logf("kernel: the CRI idle thread's loop found %d times: left alone", hits);
+        logf(hits ? "kernel: the CRI idle thread's loop found %d times: left alone" : "kernel: no CRI idle thread's loop in this program", hits);
         return;
     }
     patch_rel32((uint32_t)(uintptr_t)found, 0xE8, (void *)&idle_pass);
