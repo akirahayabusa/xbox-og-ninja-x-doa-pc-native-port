@@ -17,6 +17,5 @@ inline const BuildProfile kProfileXod = {
     "Xbox Dashboard 5971: xonlinedash.xbe (Xbox Live)",
     0xFFFE0000, 43, Game::XboxDashboard, Program::Dashboard,
     {{0x14CF60, 0x14CF6C}, {0x14CF70, 0x14CFE0}, {0x14CFE4, 0x14CFFC}},
-    {"D3D", "DSOUND", "XPP", nullptr},
     0x001439FC, 0, 0, kXodQpc, 1, 0x0007BA16, "XOD", L"Xbox Live",
 };

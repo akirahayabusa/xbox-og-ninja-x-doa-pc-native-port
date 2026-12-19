@@ -12,7 +12,6 @@ inline const BuildProfile kProfileBlack = {
     34,
     Game::Black, Program::Main,
     {{0x2964F0, 0x296B6C}, {0x296B70, 0x296B84}, {0, 0}},
-    {"D3D", "DSOUND", "XPP", nullptr},
     0x0027CF4C,
     0,
     0,

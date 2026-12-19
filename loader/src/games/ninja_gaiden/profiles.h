@@ -39,7 +39,6 @@ constexpr BuildProfile ngb_family(const char *name, int fs_patch_count, const wc
 {
     return {name, 0x5443000D, fs_patch_count, Game::NinjaGaidenBlack, Program::Main,
             {{0x4162C0, 0x4162CC}, {0x4162D0, 0x41634C}, {0x416350, 0x416368}},
-            {"D3D", "DSOUND", "XPP", nullptr},
             0x003D9694, 0x0032A293, 0x0045E84C, kNgbRdtscSites, 6, 0x00376E44, "NGB", title, chinese, &kLoadMeterNgb,
             0x00414AF8, &kWide2DNgb, &kPatchSitesNgbUs};
 }
@@ -83,7 +82,6 @@ inline constexpr Wide2D kWide2DNgbEu = {0x003201FC, 0x0013A846, 0x002242A0, 0x00
 inline const BuildProfile kProfileNgbEurope = {
     "NINJA GAIDEN BLACK PAL (Europe)", 0x5443000D, 41, Game::NinjaGaidenBlack, Program::Main,
     {{0x4319E0, 0x4319EC}, {0x4319F0, 0x431A6C}, {0x431A70, 0x431A88}},
-    {"D3D", "DSOUND", "XPP", nullptr},
     0x003DBD54, 0x0032C963, 0x00489A6C, kNgbEuRdtscSites, 6, 0x00379504, "EU", L"Ninja Gaiden Black", false, &kLoadMeterNgbEu,
     0x004301C8, &kWide2DNgbEu, &kPatchSitesNgbEu,
 };
@@ -108,14 +106,12 @@ inline const BuildProfile kProfileNinjaTomoe = {
     "NINJA GAIDEN BLACK x2.1: NinjaTomoe.xbe (arcade Ninja Gaiden, Japanese)",
     0x5443000D, 31, Game::NinjaGaidenBlack, Program::Arcade,
     {{0x90440, 0x9044C}, {0x90450, 0x90468}, {0x9046C, 0x9047C}},
-    {"D3D", "DSOUND", "XPP", nullptr},
     0x0008798C, 0, 0, kTomoeQpc, 1, 0x0006CD14, "NinjaTomoe", kTitleNgbHurricaneX21,
 };
 inline const BuildProfile kProfileNinjaTrilogy = {
     "NINJA GAIDEN BLACK x2.1: NinjaTrilogy.xbe (arcade Ninja Gaiden, US)",
     0x5443000D, 31, Game::NinjaGaidenBlack, Program::Arcade,
     {{0x90440, 0x9044C}, {0x90450, 0x90468}, {0x9046C, 0x9047C}},
-    {"D3D", "DSOUND", "XPP", nullptr},
     0x0008798C, 0, 0, kTomoeQpc, 1, 0x0006CD14, "NinjaTrilogy", kTitleNgbHurricaneX21,
 };
 
@@ -124,14 +120,12 @@ inline const BuildProfile kProfileNinjaTomoeRetail = {
     "NINJA GAIDEN BLACK NTSC-U: NinjaTomoe.xbe (arcade Ninja Gaiden, Japanese; retail certificate)",
     0x5443000D, 31, Game::NinjaGaidenBlack, Program::Arcade,
     {{0x90440, 0x9044C}, {0x90450, 0x90468}, {0x9046C, 0x9047C}},
-    {"D3D", "DSOUND", "XPP", nullptr},
     0x0008798C, 0, 0, kTomoeQpc, 1, 0x0006CD14, "NinjaTomoe", kTitleNgbHurricaneX21,
 };
 inline const BuildProfile kProfileNinjaTrilogyRetail = {
     "NINJA GAIDEN BLACK NTSC-U: NinjaTrilogy.xbe (arcade Ninja Gaiden, US; retail certificate)",
     0x5443000D, 31, Game::NinjaGaidenBlack, Program::Arcade,
     {{0x90440, 0x9044C}, {0x90450, 0x90468}, {0x9046C, 0x9047C}},
-    {"D3D", "DSOUND", "XPP", nullptr},
     0x0008798C, 0, 0, kTomoeQpc, 1, 0x0006CD14, "NinjaTrilogy", kTitleNgbHurricaneX21,
 };
 
@@ -140,7 +134,6 @@ inline const BuildProfile kProfileNinjaFCJ = {
     "NINJA GAIDEN BLACK x2.1: NinjaFCJ.xbe (SNES trilogy, Japanese)",
     0x5443000D, -1, Game::NinjaGaidenBlack, Program::Snes,
     {{0x35C3C0, 0x35C3CC}, {0x35C3D0, 0x35C3E8}, {0x35C3EC, 0x35C3FC}},
-    {"D3D", "DSOUND", "XPP", nullptr},
     0x003547AC, 0, 0, kFcjQpc, 1, 0x0033B5D4, "NinjaFCJ", kTitleNgbHurricaneX21,
 };
 inline const uint32_t kFcuQpc[] = {0x001D5E94};
@@ -148,7 +141,6 @@ inline const BuildProfile kProfileNinjaFCU = {
     "NINJA GAIDEN BLACK x2.1: NinjaFCU.xbe (SNES trilogy, US)",
     0x5443000D, -1, Game::NinjaGaidenBlack, Program::Snes,
     {{0x1F6C00, 0x1F6C0C}, {0x1F6C10, 0x1F6C28}, {0x1F6C2C, 0x1F6C3C}},
-    {"D3D", "DSOUND", "XPP", nullptr},
     0x001EF06C, 0, 0, kFcuQpc, 1, 0x001D5E94, "NinjaFCU", kTitleNgbHurricaneX21,
 };
 
@@ -163,7 +155,6 @@ inline const BuildProfile kProfileNg04Tu = {
     "NINJA GAIDEN (2004) title update 1.06.04",
     0x54430003, 42, Game::NinjaGaiden2004, Program::Main,
     {{0x3F6C00, 0x3F6C0C}, {0x3F6C10, 0x3F6C5C}, {0x3F6C60, 0x3F6C78}},
-    {"D3D", "DSOUND", "XPP", nullptr},
     0x003C0234, 0x0031AF77, 0x0043EF3C, kNg04TuRdtscSites, 6, 0x00361474, "NG04TU", L"Ninja Gaiden", false, &kLoadMeterNg04Tu,
     0x003F5284, // 16/9, 4/3 at 0x3F5280 (paired with x2.1's 0x414AF8 / 0x414AF4, 3/3 votes each; values checked)
     &kWide2DNg04Tu, &kPatchSitesNg04Tu,
@@ -183,7 +174,6 @@ inline const BuildProfile kProfileNg04Disc = {
     "NINJA GAIDEN (2004) disc 1.02.04",
     0x54430003, 42, Game::NinjaGaiden2004, Program::Main,
     {{0x3E00E0, 0x3E00EC}, {0x3E00F0, 0x3E013C}, {0x3E0140, 0x3E0158}},
-    {"D3D", "DSOUND", "XPP", nullptr},
     0x003AC674, 0x0030700B, 0x00422A7C, kNg04DiscRdtscSites, 6, 0x0034D554, "NG04DISC", L"Ninja Gaiden", false,
     &kLoadMeterNg04Disc, 0x003DE74C, &kWide2DNg04Disc, &kPatchSitesNg04Disc,
 };
@@ -203,7 +193,6 @@ inline const BuildProfile kProfileNg04Europe = {
     "NINJA GAIDEN (2004) PAL disc 1.10.05 (Europe, Australia)",
     0x54430003, 42, Game::NinjaGaiden2004, Program::Main,
     {{0x3FA360, 0x3FA36C}, {0x3FA370, 0x3FA3BC}, {0x3FA3C0, 0x3FA3D8}},
-    {"D3D", "DSOUND", "XPP", nullptr},
     0x003AED54, 0x003096CB, 0x0044FFBC, kNg04EuRdtscSites, 6, 0x0034FC34, "NG04EU", L"Ninja Gaiden", false,
     &kLoadMeterNg04Eu, 0x003F89B4, &kWide2DNg04Eu, &kPatchSitesNg04Eu,
 };
@@ -221,7 +210,6 @@ inline const BuildProfile kProfileNg04EuTu = {
     "NINJA GAIDEN (2004) PAL title update 1.14.05 (Europe, Australia)",
     0x54430003, 42, Game::NinjaGaiden2004, Program::Main,
     {{0x40F820, 0x40F82C}, {0x40F830, 0x40F87C}, {0x40F880, 0x40F898}},
-    {"D3D", "DSOUND", "XPP", nullptr},
     0x003C27D4, 0x0031D517, 0x004666DC, kNg04EuTuRdtscSites, 6, 0x00363A14, "NG04EUTU", L"Ninja Gaiden", false,
     &kLoadMeterNg04EuTu, 0x0040DE7C, &kWide2DNg04EuTu, &kPatchSitesNg04EuTu,
 };
@@ -240,7 +228,6 @@ inline const BuildProfile kProfileNg04JpDemo = {
     "NINJA GAIDEN (2004) Japanese shop demo 1.00.32",
     0x54438003, 40, Game::NinjaGaiden2004, Program::Main,
     {{0x3B4640, 0x3B464C}, {0x3B4650, 0x3B469C}, {0x3B46A0, 0x3B46B8}},
-    {"D3D", "DSOUND", "XPP", nullptr},
     0x00383014, 0x002DFD6B, 0x003F855C, kNg04JpdRdtscSites, 6, 0x00325C24, "NG04JPD", L"Ninja Gaiden", false,
     &kLoadMeterNg04Jpd, 0x003B2E7C, &kWide2DNg04Jpd, nullptr,
 };
@@ -255,14 +242,12 @@ inline const BuildProfile kProfileNg04EuTomoe = {
     "NINJA GAIDEN (2004) PAL disc: NinjaTomoe.xbe (SNES trilogy, Japanese)",
     0x54430003, -1, Game::NinjaGaiden2004, Program::Snes,
     {{0x35C440, 0x35C44C}, {0x35C450, 0x35C468}, {0x35C46C, 0x35C47C}},
-    {"D3D", "DSOUND", "XPP", nullptr},
     0x0035482C, 0, 0, kNg04EuSnesQpc, 1, 0x0033B674, "NG04EUTomoe", L"Ninja Gaiden",
 };
 inline const BuildProfile kProfileNg04EuTrilogy = {
     "NINJA GAIDEN (2004) PAL disc: NinjaTrilogy.xbe (SNES trilogy, US)",
     0x54430003, -1, Game::NinjaGaiden2004, Program::Snes,
     {{0x35C440, 0x35C44C}, {0x35C450, 0x35C468}, {0x35C46C, 0x35C47C}},
-    {"D3D", "DSOUND", "XPP", nullptr},
     0x0035482C, 0, 0, kNg04EuSnesQpc, 1, 0x0033B674, "NG04EUTomoe", L"Ninja Gaiden",
 };
 
@@ -272,14 +257,12 @@ inline const BuildProfile kProfileNg04Tomoe = {
     "NINJA GAIDEN (2004): NinjaTomoe.xbe (SNES trilogy, Japanese)",
     0x54430003, -1, Game::NinjaGaiden2004, Program::Snes,
     {{0x35C3C0, 0x35C3CC}, {0x35C3D0, 0x35C3E8}, {0x35C3EC, 0x35C3FC}},
-    {"D3D", "DSOUND", "XPP", nullptr},
     0x003547AC, 0, 0, kFcjQpc, 1, 0x0033B5D4, "NinjaFCJ", L"Ninja Gaiden",
 };
 inline const BuildProfile kProfileNg04Trilogy = {
     "NINJA GAIDEN (2004): NinjaTrilogy.xbe (SNES trilogy, US)",
     0x54430003, -1, Game::NinjaGaiden2004, Program::Snes,
     {{0x1F6C00, 0x1F6C0C}, {0x1F6C10, 0x1F6C28}, {0x1F6C2C, 0x1F6C3C}},
-    {"D3D", "DSOUND", "XPP", nullptr},
     0x001EF06C, 0, 0, kFcuQpc, 1, 0x001D5E94, "NinjaFCU", L"Ninja Gaiden",
 };
 
@@ -294,7 +277,6 @@ inline const BuildProfile kProfileNg04Downloader = {
     "NINJA GAIDEN (2004): downloader.xbe (Xbox Live content downloader)",
     0x54430003, -1, Game::NinjaGaiden2004, Program::Downloader,
     {{0xB6440, 0xB644C}, {0xB6450, 0xB6468}, {0xB646C, 0xB647C}},
-    {"D3D", "DSOUND", "XPP", nullptr},
     0x000AEB14, 0, 0, kNg04DlRdtsc, sizeof kNg04DlRdtsc / sizeof kNg04DlRdtsc[0], 0x0003FBF1, "NG04DL", L"Ninja Gaiden",
     false, nullptr, 0, nullptr, &kPatchSitesNg04Downloader,
 };
@@ -304,7 +286,6 @@ inline const BuildProfile kProfileNg04DownloaderTu = {
     "NINJA GAIDEN (2004) title update (US 1.06.04, European 1.14.05): downloader.xbe (Xbox Live content downloader)",
     0x54430003, -1, Game::NinjaGaiden2004, Program::Downloader,
     {{0xB6440, 0xB644C}, {0xB6450, 0xB6468}, {0xB646C, 0xB647C}},
-    {"D3D", "DSOUND", "XPP", nullptr},
     0x000AEB14, 0, 0, kNg04DlRdtsc, sizeof kNg04DlRdtsc / sizeof kNg04DlRdtsc[0], 0x0003FBF1, "NG04DL", L"Ninja Gaiden",
     false, nullptr, 0, nullptr, &kPatchSitesNg04Downloader,
 };
@@ -318,6 +299,5 @@ inline const BuildProfile kProfileNg04Updater = {
     "NINJA GAIDEN (2004): update.xbe (Xbox Live title updater)",
     0x54430003, -1, Game::NinjaGaiden2004, Program::Updater,
     {{0x93CE0, 0x93CEC}, {0x93CF0, 0x93D30}, {0x93D34, 0x93D4C}},
-    {"D3D", "DSOUND", "XPP", nullptr},
     0x0008C5B4, 0, 0, kNg04UpQpc, 1, 0x00017F5A, "NG04UP", L"Ninja Gaiden",
 };

@@ -33,7 +33,6 @@ inline const BuildProfile kProfileDoa2 = {
     "DEAD OR ALIVE ULTIMATE: DOA2.xbe (Dead or Alive 2 Ultimate)",
     0x54430006, 46, Game::DeadOrAlive2, Program::Main,
     {{0x497580, 0x49758C}, {0x497590, 0x4976B0}, {0x4976B4, 0x4976CC}},
-    {"D3D", "DSOUND", "XPP", nullptr},
     0x003B845C, 0x002BB809, 0x00F2A4C0, kDoa2Qpc, 1, 0x002BAD6F, "DOA2", L"Dead or Alive 2 Ultimate",
     false, nullptr, 0, nullptr, &kPatchSitesDoa2,
     nullptr, true, &kVoiceDoa2, true,
@@ -44,7 +43,6 @@ inline const BuildProfile kProfileDoa1 = {
     "DEAD OR ALIVE ULTIMATE: Doa1.xbe (Dead or Alive 1 Ultimate)",
     0x54430006, 109, Game::DeadOrAlive1, Program::Main,
     {{0x2B2280, 0x2B228C}, {0x2B2290, 0x2B22D0}, {0x2B22D4, 0x2B22EC}},
-    {"D3D", "DSOUND", "XPP", nullptr},
     0x0022265C, 0x000ADB02, 0x0096FA28, kDoa1Qpc, 1, 0x000ADB82, "DOA1", L"Dead or Alive 1 Ultimate",
     false, nullptr, 0, nullptr, &kPatchSitesDoa1,
     nullptr, true, &kVoiceDoa1, true,
@@ -57,7 +55,6 @@ inline const BuildProfile kProfileDoa2Tu = {
     "DEAD OR ALIVE ULTIMATE: title update doa2.xbe (Dead or Alive 2 Ultimate)",
     0x54430006, 46, Game::DeadOrAlive2, Program::Main,
     {{0x49D500, 0x49D50C}, {0x49D510, 0x49D634}, {0x49D638, 0x49D650}},
-    {"D3D", "DSOUND", "XPP", nullptr},
     0x003BBE3C, 0x002BEFB7, 0x00F30900, kDoa2TuQpc, 1, 0x002BE54F, "DOA2TU", L"Dead or Alive 2 Ultimate",
     false, nullptr, 0, nullptr, &kPatchSitesDoa2Tu,
     nullptr, true, &kVoiceDoa2Tu, true,
@@ -68,7 +65,6 @@ inline const BuildProfile kProfileDoa1Tu = {
     "DEAD OR ALIVE ULTIMATE: title update doa1.xbe (Dead or Alive 1 Ultimate)",
     0x54430006, 109, Game::DeadOrAlive1, Program::Main,
     {{0x2B2580, 0x2B258C}, {0x2B2590, 0x2B25D0}, {0x2B25D4, 0x2B25EC}},
-    {"D3D", "DSOUND", "XPP", nullptr},
     0x0022295C, 0x000ADDE2, 0x0096FD20, kDoa1TuQpc, 1, 0x000ADE62, "DOA1TU", L"Dead or Alive 1 Ultimate",
     false, nullptr, 0, nullptr, &kPatchSitesDoa1Tu,
     nullptr, true, &kVoiceDoa1Tu, true,
@@ -80,7 +76,6 @@ inline const BuildProfile kProfileDoaBoot = {
     "DEAD OR ALIVE ULTIMATE: default.xbe (starts DOA2.xbe or Doa1.xbe)",
     0x54430006, 26, Game::DeadOrAlive2, Program::Boot,
     {{0, 0}, {0, 0}, {0, 0}},
-    {nullptr},
     0, 0, 0, nullptr, 0, 0, nullptr, L"Dead or Alive Ultimate",
     false, nullptr, 0, nullptr, nullptr, nullptr, true, nullptr, true,
 };
@@ -93,7 +88,6 @@ inline const BuildProfile kProfileDoaUpdater = {
     "DEAD OR ALIVE ULTIMATE: update.xbe (Xbox Live title updater)",
     0x54430006, 37, Game::DeadOrAlive2, Program::Updater,
     {{0x94160, 0x9416C}, {0x94170, 0x941B0}, {0x941B4, 0x941CC}},
-    {"D3D", "DSOUND", "XPP", nullptr},
     0x0008CA34, 0, 0, kDoaUpQpc, 1, 0x00017DF4, "DOAUP", L"Dead or Alive Ultimate",
     false, nullptr, 0, nullptr, nullptr, nullptr, true, nullptr, true,
 };
@@ -119,7 +113,6 @@ inline const BuildProfile kProfileDoa3 = {
     "DEAD OR ALIVE 3",
     0x54430001, 28, Game::DeadOrAlive3, Program::Main,
     {{0x219640, 0x21964C}, {0x219650, 0x2196F4}, {0x2196F8, 0x21970C}},
-    {"D3D", "DSOUND", "XPP", nullptr},
     0x001E59E0, 0x00164FEF, 0x00B228C8, nullptr, 0, 0, "DOA3", L"Dead or Alive 3",
     false, nullptr, 0, nullptr, nullptr, &kCriLockDoa3, true, nullptr, true,
 };
@@ -133,7 +126,6 @@ inline const BuildProfile kProfileDoa3Eu = {
     "DEAD OR ALIVE 3 (Europe)",
     0x4D53002D, 28, Game::DeadOrAlive3, Program::Main,
     {{0x252A60, 0x252A6C}, {0x252A70, 0x252B6C}, {0x252B70, 0x252B84}},
-    {"D3D", "DSOUND", "XPP", nullptr},
     0x00211140, 0x0018D343, 0x0040ABB8, kDoa3EuQpc, 1, 0x0018C0B8, "DOA3EU", L"Dead or Alive 3",
     false, nullptr, 0, nullptr, nullptr, &kCriLockDoa3Eu, true, nullptr, true,
 };
@@ -146,7 +138,6 @@ inline const BuildProfile kProfileDoa3Jp = {
     "DEAD OR ALIVE 3 (Japan)",
     0x54430001, 28, Game::DeadOrAlive3, Program::Main,
     {{0x252060, 0x25206C}, {0x252070, 0x25216C}, {0x252170, 0x252184}},
-    {"D3D", "DSOUND", "XPP", nullptr},
     0x00210800, 0x0018C9D3, 0x0040A178, kDoa3JpQpc, 1, 0x0018B748, "DOA3JP", L"Dead or Alive 3",
     false, nullptr, 0, nullptr, nullptr, &kCriLockDoa3Jp, true, nullptr, true,
 };
@@ -159,7 +150,6 @@ inline const BuildProfile kProfileDoa3As = {
     "DEAD OR ALIVE 3 (Asia)",
     0x54430001, 28, Game::DeadOrAlive3, Program::Main,
     {{0x24EA80, 0x24EA8C}, {0x24EA90, 0x24EB48}, {0x24EB4C, 0x24EB60}},
-    {"D3D", "DSOUND", "XPP", nullptr},
     0x0020D400, 0x00189D2B, 0x00406B18, kDoa3AsQpc, 1, 0x00188AA0, "DOA3AS", L"Dead or Alive 3",
     false, nullptr, 0, nullptr, nullptr, &kCriLockDoa3As, true, nullptr, true,
 };
@@ -171,7 +161,6 @@ inline const BuildProfile kProfileDoax = {
     "DEAD OR ALIVE XTREME BEACH VOLLEYBALL",
     0x54430007, 35, Game::DeadOrAliveXtreme, Program::Main,
     {{0x281A20, 0x281A2C}, {0x281A30, 0x281EA0}, {0x281EA4, 0x281EB8}},
-    {"D3D", "DSOUND", "XPP", nullptr},
     0x00231E54, 0x0018305A, 0x003B5258, kDoaxQpc, 1, 0x001830D3, "DOAX", L"Dead or Alive Xtreme Beach Volleyball",
     false, nullptr, 0, nullptr, nullptr, &kCriLockDoax, true, nullptr, true,
 };

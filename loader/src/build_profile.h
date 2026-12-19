@@ -1,6 +1,6 @@
 // Per-build facts the loader needs before it can run an XBE: which build it is (SHA-256 of default.xbe), how many
 // fs:[KPCR] accesses the fs patcher should find, where the CRT initializer tables are (their entries are library
-// code that must run natively), which XBE sections hold the libraries replaced by HLE, and which game and program it is.
+// code that must run natively), its HLE tables' name, and which game and program it is.
 // Everything else (section layout, kernel imports, entry point) is read from the XBE itself.
 //
 // The structures only: every build's values are its game's (games/<game>/profiles.h), gathered with the list of known
@@ -71,7 +71,6 @@ struct BuildProfile {
     Game game;
     Program program;
     InitTableRange init_tables[3]; // _rtinit, _cinit C and C++ tables (XAPI 5849 layout); unused = {0, 0}
-    const char *hooked_sections[8]; // library sections whose every function is HLE or stop-on-first-call; nullptr-terminated
     uint32_t xdevice_type_gamepad; // XAPI's g_DeviceType_Gamepad descriptor (XbSymbolDatabase), the XDEVICE_TYPE_GAMEPAD value
     uint32_t switch_to_fiber;      // XAPI SwitchToFiber, replaced so Windows knows the fiber stacks (fiber.cpp); 0 = no fibers
     uint32_t fiber_tls_index;      // the dword holding XAPI's fiber TLS index (read by SwitchToFiber's first instruction)

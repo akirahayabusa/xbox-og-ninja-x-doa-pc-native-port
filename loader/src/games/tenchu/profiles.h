@@ -25,7 +25,6 @@ inline const BuildProfile kProfileTenchu3Jp = {
     "TENCHU 3 (Japan)",
     0x46530005, 42, Game::Tenchu3, Program::Main,
     {{0x434E20, 0x434E2C}, {0x434E30, 0x434F40}, {0x434F44, 0x434F5C}},
-    {"D3D", "DSOUND", "XPP", nullptr},
     0x003F84DC, 0, 0, kTenchu3JpQpc, 1, 0x00304852, "T3JP", L"\u5929\u8A85 \u53C2",
     false, nullptr, 0, nullptr, nullptr, nullptr, false, nullptr, true,
 };
@@ -37,7 +36,6 @@ inline const BuildProfile kProfileTenchu3Us = {
     "TENCHU: RETURN FROM DARKNESS (USA)",
     0x41560026, 42, Game::Tenchu3, Program::Main,
     {{0x434BA0, 0x434BAC}, {0x434BB0, 0x434CC0}, {0x434CC4, 0x434CDC}},
-    {"D3D", "DSOUND", "XPP", nullptr},
     0x003F815C, 0, 0, kTenchu3UsQpc, 1, 0x00304222, "T3US", L"Tenchu: Return from Darkness",
     false, nullptr, 0, nullptr, nullptr, nullptr, false, nullptr, true,
 };
@@ -49,7 +47,6 @@ inline const BuildProfile kProfileTenchu3Uk = {
     "TENCHU: RETURN FROM DARKNESS (Europe): UK.xbe",
     0x41560036, 42, Game::Tenchu3, Program::Main,
     {{0x4349C0, 0x4349CC}, {0x4349D0, 0x434AE0}, {0x434AE4, 0x434AFC}},
-    {"D3D", "DSOUND", "XPP", nullptr},
     0x003F7F9C, 0, 0, kTenchu3UkQpc, 1, 0x00304052, "T3UK", L"Tenchu: Return from Darkness",
     false, nullptr, 0, nullptr, nullptr, nullptr, false, nullptr, true,
 };
@@ -59,7 +56,6 @@ inline const BuildProfile kProfileTenchu3Fr = {
     "TENCHU: RETURN FROM DARKNESS (Europe): France.xbe",
     0x41560036, 42, Game::Tenchu3, Program::Main,
     {{0x434880, 0x43488C}, {0x434890, 0x4349A0}, {0x4349A4, 0x4349BC}},
-    {"D3D", "DSOUND", "XPP", nullptr},
     0x003F7F1C, 0, 0, kTenchu3FrQpc, 1, 0x00303FD2, "T3FR", L"Tenchu: Return from Darkness",
     false, nullptr, 0, nullptr, nullptr, nullptr, false, nullptr, true,
 };
@@ -71,6 +67,5 @@ inline const BuildProfile kProfileTenchu3EuBoot = {
     "TENCHU: RETURN FROM DARKNESS (Europe): default.xbe (starts UK.xbe or France.xbe)",
     0x41560036, 20, Game::Tenchu3, Program::Boot,
     {{0x27D80, 0x27D88}, {0x27D8C, 0x27D94}, {0x27D98, 0x27DA0}},
-    {"D3D", nullptr},
     0, 0, 0, kTenchu3EuBootQpc, 1, 0x000116E1, "T3EU", L"Tenchu: Return from Darkness",
 };
