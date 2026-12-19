@@ -97,9 +97,9 @@ DWORD WINAPI xbox_thread_main(void *param)
 {
     XThread *t = (XThread *)param;
     xthread_bind(t);
-    host_part(t, false);
     logf("thread '%s' start: routine 0x%08x context 0x%08x system 0x%08x tls %u", t->name, t->start_routine, t->start_context,
-         t->system_routine, t->tls_size);
+         t->system_routine, t->tls_size); // (the log has a lock too: still at the top)
+    host_part(t, false);
     if (t->system_routine)
         ((XPKSYSTEM_ROUTINE)(uintptr_t)t->system_routine)((XPKSTART_ROUTINE)(uintptr_t)t->start_routine,
                                                           (void *)(uintptr_t)t->start_context);
@@ -107,9 +107,9 @@ DWORD WINAPI xbox_thread_main(void *param)
         ((void(__cdecl *)())(uintptr_t)t->start_routine)();
     else
         ((XPKSTART_ROUTINE)(uintptr_t)t->start_routine)((void *)(uintptr_t)t->start_context);
+    host_part(t, true);
     logf("thread '%s' returned", t->name);
     kthread_creator_waits();
-    host_part(t, true);
     xthread_mark_terminated(t, 0);
     return 0;
 }
@@ -125,8 +125,8 @@ DWORD WINAPI xbox_thread_main(void *param)
 // themselves: none interrupts another, they take turns. (The library's thread at 2 never runs: the port's lock replaces it.
 // The servers began 24 of some 86000 passes while the idle thread was at 16: each time that one was still in the middle of
 // raising itself, without the lock, as if they had woken just before; run/idle_probe/pass_*_strict_g*.) What the console
-// does in an interrupt is above them all (enter_interrupt_level). The other games' library has real locks there and no strict order here: read in their code, not
-// measured (project/docs/47). --loose-thread-order: nowhere.
+// does in an interrupt is above them all (enter_interrupt_level). The other games' library has real locks there and no strict
+// order here: read in their code, not measured (project/docs/47). --loose-thread-order: nowhere.
 bool strict_thread_order() // (xthread.h)
 {
     return g_cfg.strict_order && g_game_cpu && g_cfg.profile && g_cfg.profile->cri_lock;
@@ -318,10 +318,10 @@ NTSTATUS __stdcall PsCreateSystemThreadEx(HANDLE *ThreadHandle, uint32_t ThreadE
 void __stdcall PsTerminateSystemThread(NTSTATUS ExitStatus)
 {
     XThread *t = xthread_current();
+    host_part(t, true);
     logf("[k] PsTerminateSystemThread(0x%08x) thread '%s'", ExitStatus, t->name);
     if (t->holds_dispatch_lock) xthread_lower_irql(0);
     kthread_creator_waits();
-    host_part(t, true);
     xthread_mark_terminated(t, ExitStatus);
     ExitThread((DWORD)ExitStatus);
 }
@@ -338,8 +338,8 @@ int32_t __stdcall KeQueryBasePriorityThread(void *Thread)
 // most others (run/boostlist). On the host the thread keeps Windows' boosts all the same: they lift the game's threads
 // over other programs' on the shared CPU, which the console does not have, and without them Ninja Gaiden 2004 took 2.33
 // -> 2.92 ms a frame on the Iris Xe, Dead or Alive 3 4.6 -> 5.2 (run/ab_thr split4, doa3x). The order
-// the console gives the game's threads is kept by their host levels where a game relies on it (strict_thread_order). The call is
-// kept and logged; --honour-boost-off: the host thread gets no boosts either, as on the console.
+// the console gives the game's threads is kept by their host levels where a game relies on it (strict_thread_order). The
+// call is kept and logged; --honour-boost-off: the host thread gets no boosts either, as on the console.
 uint32_t __stdcall KeSetDisableBoostThread(void *Thread, BOOLEAN Disable)
 {
     KTRACE("%p, %u", Thread, Disable);
