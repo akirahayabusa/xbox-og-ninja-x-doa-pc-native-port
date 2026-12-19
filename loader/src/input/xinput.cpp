@@ -91,6 +91,7 @@ std::atomic<uint32_t> g_pc_present{0};               // bit i: XInput slot i has
 // box kicks stopped rumbling with 2.2.16.
 constexpr uint64_t kNoSpeeds = ~0ull;
 std::atomic<uint64_t> g_pc_motors[4] = {kNoSpeeds, kNoSpeeds, kNoSpeeds, kNoSpeeds}; // by XInput slot
+uint32_t g_port_motors[ports::kPorts]; // a port each: the game's latest speeds for it (game thread)
 HANDLE g_input_wake;                                 // set when the speeds change
 
 uint32_t probe_slots(uint32_t present)
@@ -411,12 +412,13 @@ void read_press_file(uint32_t now_ms)
     CloseHandle(h);
 }
 
-// The virtual pads' presses (--virtual-pads): "v1:a" .. "v8:a" hold that pad's button, whoever's pad it is
+// The virtual pads' presses (--virtual-pads): "v1:a" .. "v8:a" hold that pad's button, whoever's pad it is;
+// "v1:unplugged*3000" unplugs it for 3 s
 void hold_virtual(uint32_t ms, uint32_t f)
 {
     static const struct { const char *name; uint16_t x; } kButtons[] = {
         {"up", 0x1}, {"down", 0x2}, {"left", 0x4}, {"right", 0x8}, {"start", 0x10}, {"back", 0x20}, {"lthumb", 0x40}, {"rthumb", 0x80},
-        {"white", 0x100}, {"black", 0x200}, {"a", 0x1000}, {"b", 0x2000}, {"x", 0x4000}, {"y", 0x8000}};
+        {"white", 0x100}, {"black", 0x200}, {"unplugged", sdlpad::kUnplugged}, {"a", 0x1000}, {"b", 0x2000}, {"x", 0x4000}, {"y", 0x8000}};
     uint16_t held[sdlpad::kSlots] = {};
     for (const Press &p : g_presses) {
         if (p.button.size() < 4 || p.button[0] != 'v' || p.button[1] < '1' || p.button[1] > '8' || p.button[2] != ':') continue;
@@ -582,11 +584,20 @@ uint32_t scripted_pads()
     return pads;
 }
 
+// A source's motors (input/ports.h); true: the XInput thread has something to send
+bool set_motors(int source, uint32_t m)
+{
+    if (source < ports::kXInput) return g_pc_motors[source].exchange(m) != m;
+    sdlpad::rumble_slot(source - ports::kXInput, (uint16_t)(m >> 16), (uint16_t)m);
+    return false;
+}
+
 void update_ports()
 {
     const uint32_t real = g_cfg.scripted_input ? scripted_pads() : g_pc_present.load() | sdlpad::present() << ports::kXInput;
     ports::update(real, g_cfg.pad_ports, g_cfg.pad_swap, g_game_hooks.two_boards ? ports::kTwoBoards : ports::kOneBoard);
     static int8_t told[ports::kSources]; // player 1 .. 4; 0: none
+    bool wake = false;
     for (int s = 0; s < ports::kSources; s++) {
         const int8_t now = (int8_t)(ports::port_of(s) + 1);
         if (now == told[s]) continue;
@@ -594,7 +605,11 @@ void update_ports()
         if (now) logf("[input] %s pad %d is player %d", x ? "XInput" : "SDL", x ? s : s - ports::kXInput, now);
         else logf("[input] %s pad %d, player %d's, is gone", x ? "XInput" : "SDL", x ? s : s - ports::kXInput, told[s]);
         told[s] = now;
+        // A pad takes over the speeds its port has now: Tenchu 3 sends them only when they change, so one unplugged while
+        // it rumbled came back rumbling, the stop having gone to nobody
+        if (!g_cfg.scripted_input) wake |= set_motors(s, now ? g_port_motors[now - 1] : 0);
     }
+    if (wake && g_input_wake) SetEvent(g_input_wake);
 }
 
 // A game of more players: the pads given this port, its scripted presses, and the keys (players 1's and 2's, or player 1's)
@@ -618,13 +633,10 @@ void read_own_port(uint32_t port, XGamepad &g)
     note_input(port, g);
 }
 
-// Otherwise the game plays on Xbox port 0; every connected PC controller (any XInput user index) feeds it, so a
-// pad that Windows put on index 1-3 works without setup.
-void read_pad(uint32_t port, XGamepad &g)
+// Otherwise there is one controller: every connected PC controller (any XInput user index) feeds it, so a pad that
+// Windows put on index 1-3 works without setup.
+void read_every_pad(XGamepad &g)
 {
-    memset(&g, 0, sizeof g);
-    if (own_ports()) return read_own_port(port, g);
-    if (port != 0) return;
     const uint32_t present = g_cfg.scripted_input ? 0 : g_pc_present.load(); // empty slots are probed by xinput_thread
     for (DWORD i = 0; i < 4; i++)
         if (present & (1u << i)) add_slot(g, i);
@@ -643,6 +655,13 @@ void read_pad(uint32_t port, XGamepad &g)
     }
     from_keys(g, p);
     note_input(0, g);
+}
+
+void read_pad(uint32_t port, XGamepad &g)
+{
+    memset(&g, 0, sizeof g);
+    if (own_ports()) read_own_port(port, g);
+    else if (port == 0) read_every_pad(g);
 }
 
 } // namespace
@@ -726,6 +745,7 @@ HANDLE __stdcall XInputOpen(void *DeviceType, uint32_t dwPort, uint32_t dwSlot, 
         logf("[input] XInputOpen(port %u): no controller there", dwPort);
         return nullptr;
     }
+    if (dwPort < (uint32_t)ports::kPorts) g_port_motors[dwPort] = 0; // a controller just opened stands still
     auto *d = new Device();
     d->magic = DEV_MAGIC;
     d->port = dwPort;
@@ -794,13 +814,11 @@ uint32_t __stdcall XInputSetState(Device *h, uint8_t *pFeedback)
     if (g_cfg.scripted_input) {
         // a --scripted-input test window: the PC's pads belong to whoever is playing, not to the test
     } else if (own_ports()) { // to the pads on this port
-        const uint64_t m = (uint32_t)v.wLeftMotorSpeed << 16 | v.wRightMotorSpeed;
+        const uint32_t m = (uint32_t)v.wLeftMotorSpeed << 16 | v.wRightMotorSpeed;
         bool wake = false;
-        for (int s = 0; s < ports::kSources; s++) {
-            if (ports::port_of(s) != (int)h->port) continue;
-            if (s < ports::kXInput) wake |= g_pc_motors[s].exchange(m) != m;
-            else sdlpad::rumble_slot(s - ports::kXInput, v.wLeftMotorSpeed, v.wRightMotorSpeed);
-        }
+        if (h->port < (uint32_t)ports::kPorts) g_port_motors[h->port] = m;
+        for (int s = 0; s < ports::kSources; s++)
+            if (ports::port_of(s) == (int)h->port) wake |= set_motors(s, m);
         if (wake && g_input_wake) SetEvent(g_input_wake);
     } else if (h->port == 0) {
         uint32_t m = (uint32_t)v.wLeftMotorSpeed << 16 | v.wRightMotorSpeed;
@@ -843,15 +861,15 @@ static const xd3d::HleImpl kImpls[] = {
 };
 
 
-// The first pad as an Xbox XINPUT_GAMEPAD (18 bytes: buttons, 8 analog buttons, 4 stick axes): the USB controller
-// model's gamepad reports (usb_ohci.cpp)
+// The USB model's one controller as an Xbox XINPUT_GAMEPAD (18 bytes: buttons, 8 analog buttons, 4 stick axes): every pad
+// feeds it. Its programs never ask XAPI for the ports, which is what shares the pads out (update_ports)
 void pad_report(uint8_t out[18])
 {
     // The USB model's controller (nxdk programs: the Insignia Setup Assistant) is read without XInitDevices, which loads
     // the PC pads for the games: only scripted presses reached it (the user's pad did nothing, r969)
     load_xinput();
-    XGamepad g;
-    read_pad(0, g);
+    XGamepad g = {};
+    read_every_pad(g);
     memcpy(out, &g, 18);
 }
 

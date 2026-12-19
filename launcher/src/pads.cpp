@@ -15,6 +15,13 @@ void leave() {} // the launcher has no game CPU to keep off
 namespace pads {
 namespace {
 
+std::wstring wide(const std::string &s)
+{
+    std::wstring w(MultiByteToWideChar(CP_UTF8, 0, s.data(), (int)s.size(), nullptr, 0), L'\0');
+    if (!w.empty()) MultiByteToWideChar(CP_UTF8, 0, s.data(), (int)s.size(), &w[0], (int)w.size());
+    return w;
+}
+
 struct XGamepad { // XINPUT_GAMEPAD, XINPUT_STATE
     WORD buttons;
     BYTE lt, rt;
@@ -45,7 +52,7 @@ uint32_t held_of(uint16_t buttons, uint8_t lt, uint8_t rt, int lx, int ly, int r
 
 } // namespace
 
-void start(int virtual_pads)
+void start(int virtual_pads, int virtual_unknown)
 {
     static bool started;
     if (started) return;
@@ -53,7 +60,7 @@ void start(int virtual_pads)
     HMODULE m = LoadLibraryW(L"xinput1_4.dll");
     if (!m) m = LoadLibraryW(L"xinput9_1_0.dll");
     if (m) g_get = (GetState)GetProcAddress(m, "XInputGetState");
-    sdlpad::start(virtual_pads);
+    sdlpad::start(virtual_pads, virtual_unknown);
 }
 
 std::vector<Pad> poll(bool each, bool swap)
@@ -73,7 +80,7 @@ std::vector<Pad> poll(bool each, bool swap)
     std::vector<Pad> v;
     for (int s = 0; s < ports::kSources; s++) {
         if (!(present >> s & 1)) continue;
-        Pad p = {ports::port_of(s) + 1, s < ports::kXInput, s + 1, L"", 0};
+        Pad p = {ports::port_of(s) + 1, s < ports::kXInput, s + 1, L"", true, 0};
         if (p.xbox) {
             const XGamepad &g = x[s].pad;
             p.held = held_of(g.buttons, g.lt, g.rt, g.lx, g.ly, g.rx, g.ry);
@@ -82,14 +89,13 @@ std::vector<Pad> poll(bool each, bool swap)
             sdlpad::State st = {};
             sdlpad::read_slot(slot, st);
             p.held = held_of(st.buttons, st.lt, st.rt, st.lx, st.ly, st.rx, st.ry);
-            const std::string n = sdlpad::name_slot(slot);
-            p.name.resize(MultiByteToWideChar(CP_UTF8, 0, n.data(), (int)n.size(), nullptr, 0));
-            if (!p.name.empty()) MultiByteToWideChar(CP_UTF8, 0, n.data(), (int)n.size(), &p.name[0], (int)p.name.size());
+            p.name = wide(sdlpad::name_slot(slot));
             p.number = slot + 1;
         }
         v.push_back(p);
     }
     std::stable_sort(v.begin(), v.end(), [](const Pad &a, const Pad &b) { return (a.player ? a.player : 99) < (b.player ? b.player : 99); });
+    for (const std::string &n : sdlpad::unknown()) v.push_back({0, false, 0, wide(n), false, 0});
     return v;
 }
 

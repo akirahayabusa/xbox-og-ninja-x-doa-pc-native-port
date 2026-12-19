@@ -1501,13 +1501,15 @@ X(HelpPorts,
   L"怎么分：Xbox 类手柄在前，PS、Switch 和其他手柄在后，依次是 1P、2P、3P、4P。游戏中途接上的手柄拿空着的最小号码；拔掉的位置空出来，其他人不变，再插回来会补上。\n\n"
   L"「交换 1P / 2P」：第一个手柄当 2P，第二个当 1P。只有一个手柄时，它就是 2P，1P 用键盘。\n\n"
   L"「都控制玩家 1」：所有手柄都按玩家 1 的按钮。\n\n"
-  L"键盘的两位玩家（1P 和 2P）始终有效，不受这里影响，所以一个手柄加键盘也能两个人玩。",
+  L"键盘的两位玩家（1P 和 2P）始终有效，不受这里影响，所以一个手柄加键盘也能两个人玩。\n\n"
+  L"不要同时开着 DS4Windows 这类转换工具：它会再造出一个虚拟手柄，同一个手柄就占了两位玩家（按一个键，列表里亮两行）。",
   L"Below are the controllers connected now and whose they are; press a button and its line lights up.\n\n"
   L"The rule: Xbox-type controllers first, then PlayStation, Switch and others, as players 1, 2, 3 and 4. One plugged in during a game takes the lowest free number; "
   L"unplugged, its place is free and the others stay, and plugged in again it fills it.\n\n"
   L"“Swap 1P / 2P”: the first controller is player 2, the second player 1. A single controller is then player 2, with player 1 on the keyboard.\n\n"
   L"“All are player 1”: every controller presses player 1’s buttons.\n\n"
-  L"The keyboard’s two players are always there, whatever is chosen, so one controller and the keyboard are enough for two.")
+  L"The keyboard’s two players are always there, whatever is chosen, so one controller and the keyboard are enough for two.\n\n"
+  L"Leave out converters such as DS4Windows: they add a virtual controller, so one controller takes two players' places (one press lights two lines).")
 X(TabPad, L"%dP 手柄", L"%dP pad")
 X(PadHintOff,
   L"下面选了「都控制玩家 1」，玩家 %d 的手柄设置现在不起作用。",
@@ -1519,6 +1521,10 @@ X(PadsNone,
   L"No controller connected. One plugged in shows here and lights up when pressed.")
 X(PadXbox, L"Xbox 手柄", L"Xbox controller")
 X(PadExtra, L"超过四个，不用", L"more than four: not used")
+X(PadUnknown, L"认不出，用不了", L"not recognised: not used")
+X(PadUnknownNote,
+  L"认不出的手柄，游戏里也用不了。手柄上有 X / D 模式开关的，拨到 X（Xbox 模式）再重新插上。",
+  L"A controller that is not recognised does not work in the games either. If it has an X / D mode switch, set it to X (Xbox mode) and plug it in again.")
 X(PadTry, L"按一下试试", L"press a button")
 X(PadStick, L"摇杆", L"stick")
 X(VoiceSwitch, L"语音聊天", L"Voice chat")

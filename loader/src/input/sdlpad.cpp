@@ -22,7 +22,8 @@ State g_state;         // under g_mu: all pads merged
 State g_slot[kSlots];  // under g_mu
 uint32_t g_present;    // under g_mu: the slots with a pad
 std::string g_name[kSlots]; // under g_mu
-int g_virtual;                                  // virtual pads to make (start)
+std::vector<std::string> g_unknown; // under g_mu
+int g_virtual, g_virtual_unknown;               // virtual pads to make (start)
 std::atomic<uint16_t> g_virtual_hold[kSlots];   // by virtual pad
 std::atomic<uint32_t> g_rumble[kSlots]; // low << 16 | high, from the game thread
 std::atomic<bool> g_started;
@@ -80,6 +81,29 @@ void scan(std::vector<Pad> &pads)
     SDL_free(ids);
 }
 
+// The controllers SDL sees but has no button layout for: named in the launcher's list and once in the log
+void scan_unknown(std::vector<SDL_JoystickID> &logged)
+{
+    std::vector<std::string> names;
+    int n = 0;
+    SDL_JoystickID *ids = SDL_GetJoysticks(&n);
+    for (int i = 0; ids && i < n; i++) {
+        const SDL_JoystickID id = ids[i];
+        if (SDL_IsGamepad(id) || is_xinput(id)) continue;
+        const char *name = SDL_GetJoystickNameForID(id);
+        names.push_back(name ? name : "?");
+        if (std::find(logged.begin(), logged.end(), id) != logged.end()) continue;
+        logged.push_back(id);
+        char guid[33];
+        SDL_GUIDToString(SDL_GetJoystickGUIDForID(id), guid, sizeof guid);
+        logf("[input] SDL joystick %u: '%s' (%04x:%04x, %s) has no known button layout: not used", (unsigned)id, names.back().c_str(),
+             SDL_GetJoystickVendorForID(id), SDL_GetJoystickProductForID(id), guid);
+    }
+    SDL_free(ids);
+    std::lock_guard<std::mutex> lock(g_mu);
+    g_unknown.swap(names);
+}
+
 int16_t flip(int16_t v) { return v == -32768 ? 32767 : (int16_t)-v; } // SDL's y grows downwards, XInput's upwards
 
 // Keep whichever stick is pushed further (as with several XInput pads)
@@ -133,8 +157,10 @@ DWORD WINAPI pad_thread(void *)
          SDL_VERSIONNUM_MINOR(v), SDL_VERSIONNUM_MICRO(v));
     std::vector<Pad> pads;
     ULONGLONG next_scan = 0, rumble_ms = 0;
-    std::vector<SDL_JoystickID> made; // the virtual pads, in order
-    for (int i = 0; i < g_virtual && i < kSlots; i++) {
+    std::vector<SDL_JoystickID> made; // the virtual pads, in order; 0: unplugged
+    static uint32_t moving[kSlots + 1]; // the virtual pads' motors, by number; one plugged in stands still
+    auto plug_in = [&](int i) {
+        moving[i + 1] = 0;
         SDL_VirtualJoystickDesc d;
         SDL_INIT_INTERFACE(&d);
         d.type = SDL_JOYSTICK_TYPE_GAMEPAD;
@@ -142,10 +168,32 @@ DWORD WINAPI pad_thread(void *)
         d.nbuttons = SDL_GAMEPAD_BUTTON_COUNT;
         const std::string name = "Virtual pad " + std::to_string(i + 1);
         d.name = name.c_str();
-        made.push_back(SDL_AttachVirtualJoystick(&d));
-        logf("[input] virtual pad %d: SDL gamepad %u%s", i + 1, (unsigned)made.back(), made.back() ? "" : " (not made)");
+        d.userdata = (void *)(intptr_t)(i + 1);
+        d.Rumble = [](void *pad, Uint16 low, Uint16 high) {
+            const uint32_t now = (uint32_t)low << 16 | high;
+            if (moving[(intptr_t)pad] != now) logf("[input] virtual pad %d: motors %u %u", (int)(intptr_t)pad, low, high);
+            moving[(intptr_t)pad] = now;
+            return true;
+        };
+        made[i] = SDL_AttachVirtualJoystick(&d);
+        logf("[input] virtual pad %d: SDL gamepad %u%s", i + 1, (unsigned)made[i], made[i] ? "" : " (not made)");
+    };
+    made.resize(std::min(g_virtual, kSlots));
+    for (int i = 0; i < (int)made.size(); i++) plug_in(i);
+    for (int i = 0; i < g_virtual_unknown; i++) {
+        SDL_VirtualJoystickDesc d;
+        SDL_INIT_INTERFACE(&d);
+        d.naxes = 2, d.nbuttons = 8;
+        d.name = "Virtual unknown pad";
+        SDL_AttachVirtualJoystick(&d);
     }
+    std::vector<SDL_JoystickID> logged; // scan_unknown
     for (;;) {
+        for (int i = 0; i < (int)made.size(); i++) {
+            const bool out = g_virtual_hold[i] == kUnplugged;
+            if (out && made[i]) SDL_DetachVirtualJoystick(made[i]), made[i] = 0;
+            else if (!out && !made[i]) plug_in(i);
+        }
         for (const Pad &p : pads)
             for (size_t i = 0; i < made.size(); i++)
                 if (p.id == made[i])
@@ -156,6 +204,7 @@ DWORD WINAPI pad_thread(void *)
         ULONGLONG now = GetTickCount64();
         if (now >= next_scan) {
             scan(pads);
+            scan_unknown(logged);
             SDL_FlushEvents(SDL_EVENT_FIRST, SDL_EVENT_LAST); // nothing reads the queue
             next_scan = now + 500;
         }
@@ -187,10 +236,10 @@ DWORD WINAPI pad_thread(void *)
 
 } // namespace
 
-void start(int virtual_pads)
+void start(int virtual_pads, int virtual_unknown)
 {
     if (!g_cfg.sdl_pads || g_started.exchange(true)) return;
-    g_virtual = virtual_pads;
+    g_virtual = virtual_pads, g_virtual_unknown = virtual_unknown;
     if (HANDLE t = CreateThread(nullptr, 0, pad_thread, nullptr, 0, nullptr)) CloseHandle(t);
 }
 
@@ -218,6 +267,12 @@ std::string name_slot(int slot)
 {
     std::lock_guard<std::mutex> lock(g_mu);
     return slot >= 0 && slot < kSlots ? g_name[slot] : std::string();
+}
+
+std::vector<std::string> unknown()
+{
+    std::lock_guard<std::mutex> lock(g_mu);
+    return g_unknown;
 }
 
 void virtual_hold(int pad, uint16_t buttons)

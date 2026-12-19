@@ -112,7 +112,7 @@ struct App {
     bool snap_bottom = false; // --snap-bottom (tests, with --snap): the page drawn scrolled to its end
     int ctl_tab = 0;      // the Controls page's tab: the keyboards (1, or 2 with ports), then the pads (1, or 4); ctl_*()
     std::vector<pads::Pad> pads; // the controllers connected, read while a pad's tab is open (kTimerPads)
-    int virtual_pads = 0;        // --virtual-pads (tests: pads SDL makes up)
+    int virtual_pads = 0, virtual_unknown = 0; // --virtual-pads, --virtual-unknown (tests: pads SDL makes up)
     int capture = -1;     // a key box waiting for a key: input * 2 + slot
     int restore_index = -1;
     struct AudioDev {

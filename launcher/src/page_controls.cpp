@@ -73,7 +73,8 @@ void Painter::controls_page()
     // the controllers connected now, whose they are; the buttons held light up (with ports: who is who, and the swap)
     const int rows = std::max<int>(1, (int)g.pads.size());
     const float head = ports ? 42.0f : 0.0f;
-    D2D1_RECT_F c2 = {c.left, c.bottom + 36, c.right, c.bottom + 36 + 50 + head + rows * 36 + 10};
+    const bool unknown = !g.pads.empty() && !g.pads.back().known; // they are listed last
+    D2D1_RECT_F c2 = {c.left, c.bottom + 36, c.right, c.bottom + 36 + 50 + head + rows * 36 + 10 + (unknown ? 40 : 0)};
     const float y2 = ports ? card(c2, S(Str::PortsCard), help_id(Str::PortsCard)) : card(c2, S(Str::PadsNow));
     if (ports) {
         segmented(kHitPadPorts, c2.left + 26, y2, {S(Str::PortsEach), S(Str::PortsOne)}, one ? 1 : 0,
@@ -95,17 +96,19 @@ void Painter::controls_page()
              DWRITE_TEXT_ALIGNMENT_CENTER);
         std::wstring name = p.name;
         if (p.xbox) name = std::wstring(S(Str::PadXbox)) + L" " + std::to_wstring(p.number);
-        if (!p.player) name += std::wstring(L"  \x00B7  ") + S(Str::PadExtra);
+        if (!p.player && p.known) name += std::wstring(L"  \x00B7  ") + S(Str::PadExtra);
         text(name, {badge.right + 14, py, c2.left + 440, py + 32}, 13.5f, kBone, 1.0f, on ? DWRITE_FONT_WEIGHT_SEMI_BOLD : DWRITE_FONT_WEIGHT_NORMAL,
              nullptr, DWRITE_TEXT_ALIGNMENT_LEADING, 0.0f, true);
         std::wstring held;
         for (int i = 0; i < 16; i++)
             if (p.held >> i & 1) held += (held.empty() ? L"" : L"  +  ") + std::wstring(S((Str)((int)Str::InA + i)));
         if (held.empty() && on) held = S(Str::PadStick);
-        text(held.empty() ? std::wstring(S(Str::PadTry)) : held, {c2.left + 450, py, c2.right - 26, py + 32}, 12.5f, held.empty() ? kAsh : kGold,
-             held.empty() ? 0.6f : 1.0f, DWRITE_FONT_WEIGHT_NORMAL, nullptr, DWRITE_TEXT_ALIGNMENT_TRAILING, 0.0f, true);
+        if (held.empty()) held = S(p.known ? Str::PadTry : Str::PadUnknown);
+        text(held, {c2.left + 450, py, c2.right - 26, py + 32}, 12.5f, on || !p.known ? kGold : kAsh,
+             on || !p.known ? 1.0f : 0.6f, DWRITE_FONT_WEIGHT_NORMAL, nullptr, DWRITE_TEXT_ALIGNMENT_TRAILING, 0.0f, true);
         py += 36;
     }
+    if (unknown) text(S(Str::PadUnknownNote), {c2.left + 26, py + 2, c2.right - 26, py + 40}, 12, kAsh, 0.9f);
 }
 
 } // namespace launcher

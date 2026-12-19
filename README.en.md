@@ -130,13 +130,15 @@ tearing; a window or borderless fullscreen never tears anyway; measured at almos
 `padmap_<input> = <input>`. Keys do not reach the game while Alt is held.
 
 **Supported controllers**: Xbox and other XInput controllers are read through Windows' XInput; the rest through the
-built-in SDL3 (zlib licence, linked into `hayabusa.dll`), with no DS4Windows or similar needed: PS4 / PS5 controllers
+built-in SDL3 (zlib licence, linked into `hayabusa.dll`), with no DS4Windows or similar needed (running one adds a virtual controller: one pad then takes two players' places): PS4 / PS5 controllers
 (USB or Bluetooth), the Switch Pro Controller, Joy-Cons (a pair as one controller, or one held sideways), DirectInput pads
 and USB adapters for PS1 / PS2 pads (whether an adapter rumbles depends on the adapter). A PS3 controller needs its
 driver first (DsHidMini, for example). Buttons follow the Xbox layout by position: bottom A, right B, left X, top Y, so
 the button marked B on a Nintendo pad is A; a PlayStation pad's touchpad click is Back. Several controllers can be
 plugged in at once: in Ninja Gaiden they all drive the same character, in Dead or Alive and Tenchu 3 each is a
-player (see [README-DOA.en.md](README-DOA.en.md)). `--no-sdl-pads` keeps to XInput.
+player (see [README-DOA.en.md](README-DOA.en.md)). A controller the built-in library does not
+know cannot be used: the launcher's Controls page lists it as not recognised. If it has an X / D mode switch, set it to X
+(Xbox mode). `--no-sdl-pads` keeps to XInput.
 
 **Shader cache**: the first time the program meets a shader it compiles it on the spot, which can stutter; the result
 is kept in `cache\shaders\` next to the program (shared by all seven) and read into memory at the next start, so it stutters no more.
@@ -276,9 +278,9 @@ series:
   the Xbox system language itself. The launcher knows the image by its `default.xbe`, installs it to `game_tenchu3\`; the
   program is `Tenchu Return from Darkness.exe`.
 - **Picture**: 4:3 only, no widescreen, so the launcher's aspect list has only 4:3; no voice.
-- **Controllers**: a player each, for the local two-player versus; the keyboard is player 1's. With a single controller,
-  "Swap 1P / 2P" on the Controls page makes the keyboard player 1 and the controller player 2. All controllers can also
-  drive player 1.
+- **Controllers**: one each for two players: the one whose A picks the mode is player 1, START on another joins as player 2
+  in a two-player mode. To play as two with one controller and the keyboard, choose "Swap 1P / 2P" on the Controls page:
+  each then has a port of its own. All controllers can also drive player 1.
 - **Online**: tested by the author on the US disc: signing in to Insignia from XBOX LIVE on the title menu and the
   leaderboards work. The Japanese and European discs are untested.
 - **Not tested yet**: controllers and saving in a full playthrough; no comparison with xemu's pictures or sound; no

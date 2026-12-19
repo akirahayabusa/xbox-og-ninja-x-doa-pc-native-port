@@ -5,6 +5,7 @@
 
 #include <cstdint>
 #include <string>
+#include <vector>
 
 namespace sdlpad {
 
@@ -16,7 +17,7 @@ struct State {
     int16_t lx, ly, rx, ry;
 };
 
-void start(int virtual_pads = 0);      // once, when the game initializes its input (XInitDevices); virtual_pads: below
+void start(int virtual_pads = 0, int virtual_unknown = 0); // once, when the game initializes its input (XInitDevices); virtual_*: below
 bool read(State &s);                   // all pads merged; false while no SDL pad is open
 void rumble(uint16_t low, uint16_t high); // every pad's motors (left = low frequency), passed on by the pad thread
 
@@ -27,7 +28,12 @@ bool read_slot(int slot, State &s);
 void rumble_slot(int slot, uint16_t low, uint16_t high);
 std::string name_slot(int slot);       // the pad's name (UTF-8)
 
-// Tests: pads SDL makes up, which then go the way of real ones (found, opened, given a slot and read)
+// The controllers plugged in whose buttons SDL has no layout for, by name (UTF-8): nothing reads them
+std::vector<std::string> unknown();
+
+// Tests: pads SDL makes up, which then go the way of real ones (found, opened, given a slot and read); virtual_unknown:
+// as many more without a layout
+constexpr uint16_t kUnplugged = 0xFFFF; // held: the pad is unplugged meanwhile
 void virtual_hold(int pad, uint16_t buttons); // the buttons held on virtual pad 0 .. 7, as State::buttons
 
 } // namespace sdlpad

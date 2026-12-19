@@ -411,7 +411,7 @@ void watch_pads(HWND h)
         KillTimer(h, kTimerPads);
         return;
     }
-    pads::start(g.virtual_pads);
+    pads::start(g.virtual_pads, g.virtual_unknown);
     read_pads();
     SetTimer(h, kTimerPads, 33, nullptr);
 }

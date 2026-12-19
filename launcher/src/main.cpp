@@ -243,7 +243,7 @@ int snap(const wchar_t *out, int page)
     g.snapping = true;
     g.page = (Page)std::min(std::max(page, 0), kPageCount - 1);
     if (g.page == kControls && pad_tab() >= 0) { // tests: with --virtual-pads 2, virtual pad 2 holds A, so the page shows a press
-        pads::start(g.virtual_pads);
+        pads::start(g.virtual_pads, g.virtual_unknown);
         if (g.virtual_pads > 1) pads::hold_virtual(1, 0x1000);
         for (int i = 0; i < 30; i++) Sleep(50), read_pads();
     }
@@ -480,6 +480,7 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int show)
             return 0;
         }
         if (!wcscmp(argv[i], L"--virtual-pads") && i + 1 < argc) g.virtual_pads = _wtoi(argv[i + 1]); // tests: pads SDL makes up
+        if (!wcscmp(argv[i], L"--virtual-unknown") && i + 1 < argc) g.virtual_unknown = _wtoi(argv[i + 1]);
         if (!wcscmp(argv[i], L"--lang") && i + 1 < argc) g_lang = !wcscmp(argv[i + 1], L"en") ? Lang::En : Lang::Zh;
         if (!wcscmp(argv[i], L"--dup-pick") && i + 1 < argc) { // with --snap: row N's Remove pressed (its confirmation)
             refresh_saves();

@@ -132,13 +132,17 @@ X(HelpOnline,
   L"Tested: signing in and the leaderboards on the US disc; the Japanese and European discs\u2019 online play is not tested yet.")
 X(HelpPorts,
   L"本地双人对战每人一个手柄。下面列出现在接着的手柄和它们是几 P，按一下手柄上的键，对应的那一行会亮。\n\n"
+  L"谁是 1P 由游戏定：在菜单里按 A 选模式的手柄是 1P，选双人模式后，另一个手柄按 START 就是 2P。下面的号码是插在 Xbox 的第几个口。\n\n"
   L"怎么分：Xbox 类手柄在前，PS、Switch 和其他手柄在后，依次是 1P、2P、3P、4P。游戏中途接上的手柄拿空着的最小号码；拔掉的位置空出来，其他人不变，再插回来会补上。\n\n"
-  L"「交换 1P / 2P」：第一个手柄当 2P，第二个当 1P。只有一个手柄时，它就是 2P，1P 用键盘：一个手柄加键盘也能两个人玩。\n\n"
+  L"「交换 1P / 2P」：第一个手柄换到 2 号口。只有一个手柄、想和键盘两个人玩时要点它：键盘和手柄才各占一个口。\n\n"
   L"「都控制玩家 1」：所有手柄都按玩家 1 的按钮。\n\n"
-  L"键盘始终是 1P 的。按钮重映射对所有手柄都有效。",
+  L"键盘始终在 1 号口。按钮重映射对所有手柄都有效。\n\n"
+  L"不要同时开着 DS4Windows 这类转换工具：它会再造出一个虚拟手柄，同一个手柄就占了两位玩家（按一个键，列表里亮两行）。",
   L"In the game's two-player versus each player has a controller. Below are the controllers connected now and whose they are; press a button and its line lights up.\n\n"
+  L"The game decides who is player 1: the controller whose A picks the mode in the menu. In a two-player mode, another controller's START joins as player 2. The numbers below are the Xbox's ports.\n\n"
   L"The rule: Xbox-type controllers first, then PlayStation, Switch and others, as players 1, 2, 3 and 4. One plugged in during a game takes the lowest free number; "
   L"unplugged, its place is free and the others stay, and plugged in again it fills it.\n\n"
-  L"“Swap 1P / 2P”: the first controller is player 2, the second player 1. A single controller is then player 2, with player 1 on the keyboard: one controller and the keyboard are enough for two.\n\n"
+  L"“Swap 1P / 2P”: the first controller goes to port 2. Choose it to play as two with one controller and the keyboard: each then has a port of its own.\n\n"
   L"“All are player 1”: every controller presses player 1's buttons.\n\n"
-  L"The keyboard is always player 1's. Remapped buttons apply to every controller.")
+  L"The keyboard is always on port 1. Remapped buttons apply to every controller.\n\n"
+  L"Leave out converters such as DS4Windows: they add a virtual controller, so one controller takes two players' places (one press lights two lines).")
