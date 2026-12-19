@@ -29,6 +29,10 @@
 // like the lock's holder, and the thread goes back to its priority after it. Keeping Windows' boosts off the game's
 // threads instead (as the game asks: kernel/k_thread.cpp KeSetDisableBoostThread) also stopped it, at a cost of 12 % of
 // a frame (run/ab_thr). --cri-server-as-game: the pass at the server's priority.
+// The other games need none of this: Dead or Alive 3 has no such server, and the later library of Ninja Gaiden Black, Ninja
+// Gaiden 2004 and Dead or Alive 1 and 2 (ADXT 9.03 to 9.50) holds a critical section round the server's whole pass (Black
+// 0x333015 / 0x33301F), and the ring's reset takes the same lock itself (Black 0x330030, 2004 0x30CDA0, Dead or Alive 1
+// 0x109410, 2 0x2FBC20), which Xtreme's (0x1893D0) does not.
 //
 // The library's idle thread (DOAX 0x189DD0, Xbox priority -2) decodes movies. To stop one, the main thread asks for one
 // more pass (0x189CB0): flag = 1, then "idle to 16; resume it; until the flag is 0". The idle thread makes the pass,
