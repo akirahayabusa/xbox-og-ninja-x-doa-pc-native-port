@@ -285,20 +285,22 @@ X(HelpAboveNormal, L"默认关闭。关闭时和以前的版本完全一样。\n
     L"醒来时如果同一个处理器核上正好有别的程序在跑，就要排在它后面。开启后，游戏窗口在前台时，Windows 把游戏排在普通程序前面"
     L"（进程优先级「高于正常」）；游戏自己的各线程之间的先后不变，也仍然排在桌面合成和 Windows 声音服务后面。"
     L"切到别的窗口（或 Alt+Tab 离开全屏）就立即恢复正常，不拖慢你正在用的程序。\n\n"
-    L"收益：{GAIN}\n\n"
+    L"收益：我们的实测看不出。集显（Iris Xe）上的忍龙黑和沙滩排球，不管电脑空闲还是处理器的每个核都被别的程序占满，"
+    L"开和关的每帧用时都差不多，晚到的画面也没有变少。\n\n"
     L"代价：玩的时候，后台程序（下载、录屏 / 直播、浏览器视频）在游戏占着的那个核上要等游戏先跑，可能稍慢；"
     L"用同一台电脑录屏或直播时，如果录出来的画面掉帧，就关掉。\n\n"
-    L"建议：集显、笔记本、后台开着很多程序时开启；用同一台电脑直播时关闭。Wine / Steam Deck 下可能不起作用（日志里记有实际的优先级）。",
+    L"建议：平时保持关闭。只有后台开着别的程序时游戏才一顿一顿的，可以打开试试；没有改善就关掉。Wine / Steam Deck 下可能不起作用（日志里记有实际的优先级）。",
   L"Off by default; off, it is exactly as earlier versions.\n\n"
     L"On the console only the game uses the processor; a PC also runs a browser, downloads, chat, antivirus and more. Every frame the game's main thread "
     L"waits for the graphics card and the refresh, and when it wakes while another program runs on the same core, it waits behind that program. On, while "
     L"the game's window is in front Windows puts the game ahead of ordinary programs (the process priority \u201cabove normal\u201d); the game's own threads keep "
     L"their order among themselves and still come after the desktop's compositor and Windows' sound service. Switching to another window (or Alt+Tab out "
     L"of fullscreen) puts it back to normal at once, so the program you use is not slowed down.\n\n"
-    L"Gain: {GAIN}\n\n"
+    L"Gain: none that we could measure. In Ninja Gaiden Black and Xtreme Beach Volleyball on integrated graphics (Iris Xe), with the PC idle and with "
+    L"other programs keeping every core busy, the time per frame was about the same on and off, and no fewer frames came late.\n\n"
     L"Cost: while you play, background programs (downloads, recording or streaming, a video in the browser) wait for the game on the core it uses and may "
     L"run a little slower; if you record or stream on the same PC and the recording drops frames, turn it off.\n\n"
-    L"Recommended on integrated graphics, laptops, and with many programs in the background; off when streaming from the same PC. Under Wine / Steam Deck "
+    L"Recommended: leave it off. If the game stutters only while other programs run, try it, and turn it off again if nothing changes. Under Wine / Steam Deck "
     L"it may have no effect (the log records the priority Windows gave).")
 X(PerfHud, L"性能参数",
   L"Performance overlay")
