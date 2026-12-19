@@ -65,6 +65,7 @@ struct Config {
     bool cri_shared_counts = false; // --cri-shared-counts: the CRI lock's count wrappers as the game has them (kernel/cri_lock.cpp)
     bool honour_boost_off = false; // --honour-boost-off: a game's KeSetDisableBoostThread is done on the host too (kernel/k_thread.cpp)
     bool cri_idle_lowered = true; // --cri-idle-as-game: the CRI idle thread keeps a priority given too late (kernel/cri_lock.cpp)
+    bool starve_guard = true; // --no-starve-guard: kernel/starve_guard.cpp
     bool cri_server_raised = true; // --cri-server-as-game: the CRI server's pass at the priority the game gave it (kernel/cri_lock.cpp)
     bool dsound_spin = true;   // --no-dsound-spin: a game thread sleeps for the mixer's voice lock, as before (audio/dsound.cpp)
     bool ring_rotate = true;   // --ring-discard: one draw ring set renamed with D3DLOCK_DISCARD, made at the first draw, as

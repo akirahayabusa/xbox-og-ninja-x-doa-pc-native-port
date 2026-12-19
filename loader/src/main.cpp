@@ -4,6 +4,7 @@
 #include "common.h"
 #include "fiber.h"
 #include "kernel/cri_lock.h"
+#include "kernel/starve_guard.h"
 
 #include <algorithm>
 #include <vector>
@@ -85,6 +86,7 @@ void usage()
            "  --multicore       do not pin the process to one CPU\n"
            "  --honour-boost-off a game turning its threads' priority boosts off does it on the host too (default: not)\n"
            "  --cri-idle-as-game the CRI idle thread keeps a raise that came too late (as before)\n"
+           "  --no-starve-guard  a game thread at the highest priority may keep the game's CPU for good (as before)\n"
            "  --cri-server-as-game Xtreme's CRI sound server's pass is not raised above the game's threads (as before)\n"
            "  --no-dsound-spin  a game thread sleeps for the sound mixer's lock (as before; default: it waits on its CPU)\n"
            "  --original-load   the engine measures its load with the port's Direct3D time in it (it then sheds\n"
@@ -252,6 +254,7 @@ bool parse_args()
         else if (a == L"--cri-shared-counts") g_cfg.cri_shared_counts = true;
         else if (a == L"--honour-boost-off") g_cfg.honour_boost_off = true;
         else if (a == L"--cri-idle-as-game") g_cfg.cri_idle_lowered = false;
+        else if (a == L"--no-starve-guard") g_cfg.starve_guard = false;
         else if (a == L"--cri-server-as-game") g_cfg.cri_server_raised = false;
         else if (a == L"--no-dsound-spin") g_cfg.dsound_spin = false;
         else if (a == L"--ring-discard") g_cfg.ring_rotate = false;
@@ -559,6 +562,7 @@ void limit_to_performance_cores()
 
 // Threads that run game code share one CPU like the single-core Xbox (XAPI/DSound code assumes it); every
 // Xbox thread takes this mask in xthread_bind. Host threads (audio mixer and XAudio2, the graphics driver,
+// the window) stay free to use the other CPUs, so the game keeping its core busy at 60 fps does not starve
 // the sound.
 void pin_to_one_cpu()
 {
@@ -892,6 +896,7 @@ int run(void *reserve, unsigned reserve_size)
         logf("could not start the kernel DPC/timer thread");
         return 1;
     }
+    starve_guard_start();
 
     xk::set_image_file_name(g_cfg.xbe_path, g_cfg.game_dir);
     if (!g_cfg.launch_data.empty()) xk::load_launch_data(g_cfg.launch_data);

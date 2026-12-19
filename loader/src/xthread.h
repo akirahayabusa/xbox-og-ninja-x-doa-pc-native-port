@@ -65,6 +65,7 @@ XThread *xthread_from_kthread(const void *kthread);
 XThread *xthread_from_handle(HANDLE h);
 void xthread_register(XThread *t);
 std::vector<XThread *> xthread_all();
+int host_priority(int32_t xbox_increment); // the host's level for an Xbox base priority increment (kernel/k_thread.cpp)
 void xthread_set_dpc_active(bool active);
 inline void *xthread_kthread(XThread *t) { return t->ethread; }
 

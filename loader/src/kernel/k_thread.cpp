@@ -92,7 +92,8 @@ DWORD WINAPI xbox_thread_main(void *param)
     return 0;
 }
 
-int host_priority(int32_t xbox_increment)
+} // namespace
+int host_priority(int32_t xbox_increment) // (xthread.h)
 {
     if (xbox_increment >= 15) return THREAD_PRIORITY_TIME_CRITICAL;
     if (xbox_increment <= -15) return THREAD_PRIORITY_IDLE;
@@ -100,6 +101,7 @@ int host_priority(int32_t xbox_increment)
     if (xbox_increment < -2) return THREAD_PRIORITY_LOWEST;
     return xbox_increment; // -2..2 map 1:1 (THREAD_PRIORITY_LOWEST..HIGHEST)
 }
+namespace {
 
 std::atomic<int> g_thread_counter;
 
