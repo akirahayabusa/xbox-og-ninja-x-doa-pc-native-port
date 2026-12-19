@@ -255,6 +255,7 @@ bool parse_args()
         else if (a == L"--honour-boost-off") g_cfg.honour_boost_off = true;
         else if (a == L"--cri-idle-as-game") g_cfg.cri_idle_lowered = false;
         else if (a == L"--no-starve-guard") g_cfg.starve_guard = false;
+        else if (a == L"--loose-thread-order") g_cfg.strict_order = false;
         else if (a == L"--cri-server-as-game") g_cfg.cri_server_raised = false;
         else if (a == L"--no-dsound-spin") g_cfg.dsound_spin = false;
         else if (a == L"--ring-discard") g_cfg.ring_rotate = false;

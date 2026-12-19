@@ -93,8 +93,16 @@ DWORD WINAPI xbox_thread_main(void *param)
 }
 
 } // namespace
+// The console runs the highest of the game's threads and no other, and its libraries rely on that. Windows adds boosts of
+// its own (a satisfied wait, the foreground program, a starved thread) that lift a thread over one the game set above it:
+// Xtreme's main thread, at 0, ran in the middle of its sound server's pass, at 1 (kernel/cri_lock.cpp). Boosts cannot be
+// turned off for the main thread, which would lose the CPU to other programs (Ninja Gaiden 2004 on the Iris Xe: 2.21 ->
+// 2.94 ms a frame, run/boost_ab). So they cannot matter instead: what the game puts above 0 gets Windows' one level no
+// boost reaches, and what it puts below 0 gets no boosts (KeSetBasePriorityThread). Levels above 0 are then equal among
+// themselves: none interrupts another, they take turns. --loose-thread-order: the levels as before.
 int host_priority(int32_t xbox_increment) // (xthread.h)
 {
+    if (xbox_increment > 0 && g_cfg.strict_order && g_game_cpu) return THREAD_PRIORITY_TIME_CRITICAL;
     if (xbox_increment >= 15) return THREAD_PRIORITY_TIME_CRITICAL;
     if (xbox_increment <= -15) return THREAD_PRIORITY_IDLE;
     if (xbox_increment > 2) return THREAD_PRIORITY_HIGHEST;
@@ -257,7 +265,8 @@ uint32_t __stdcall KeSetDisableBoostThread(void *Thread, BOOLEAN Disable)
     if (old != t->boost_disabled)
         logf("[k] thread '%s' (base priority %d): priority boosts %s, from %08x", t->name, t->base_priority,
              t->boost_disabled ? "off" : "on", (uint32_t)(uintptr_t)_ReturnAddress());
-    if (t->host_handle && g_cfg.honour_boost_off) SetThreadPriorityBoost(t->host_handle, t->boost_disabled);
+    if (t->host_handle && g_cfg.honour_boost_off)
+        SetThreadPriorityBoost(t->host_handle, t->boost_disabled || (g_cfg.strict_order && t->base_priority < 0));
     return old;
 }
 
@@ -282,7 +291,12 @@ int32_t __stdcall KeSetBasePriorityThread(void *Thread, int32_t Increment)
         }
     }
     t->base_priority = Increment;
-    if (t->host_handle) SetThreadPriority(t->host_handle, host_priority(Increment));
+    if (t->host_handle) {
+        SetThreadPriority(t->host_handle, host_priority(Increment));
+        const bool below = Increment < 0;
+        if (g_cfg.strict_order && (below || old < 0)) // no boosts below 0 (host_priority)
+            SetThreadPriorityBoost(t->host_handle, below || (g_cfg.honour_boost_off && t->boost_disabled));
+    }
     {
         // a thread kept back given a higher priority than its creator's: on the console it takes the CPU now
         std::lock_guard<std::mutex> lk(g_hold_mu);

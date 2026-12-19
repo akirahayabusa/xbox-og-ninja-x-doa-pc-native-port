@@ -65,7 +65,7 @@ DWORD WINAPI guard(void *)
         const ULONGLONG now = GetTickCount64(), passed = now - last;
         last = now;
         for (XThread *t : xthread_all()) {
-            if (t->base_priority < 15 || !t->host_handle) {
+            if (host_priority(t->base_priority) != THREAD_PRIORITY_TIME_CRITICAL || !t->host_handle) {
                 seen.erase(t->host_tid);
                 continue;
             }
@@ -79,7 +79,7 @@ DWORD WINAPI guard(void *)
             it->second = {cpu, all_of_it ? it->second.looks + 1 : 0};
             if (it->second.looks > most) {
                 most = it->second.looks;
-                logf("[k] thread '%s' had the CPU for %d ms at priority 16", t->name, (int)(kEveryMs * most));
+                logf("[k] thread '%s' had the CPU for %d ms at priority %d", t->name, (int)(kEveryMs * most), t->base_priority);
             }
             if (it->second.looks < kStuckLooks) continue;
             it->second.looks = 0;
