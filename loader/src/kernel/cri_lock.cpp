@@ -30,6 +30,17 @@
 // threads instead (as the game asks: kernel/k_thread.cpp KeSetDisableBoostThread) also stopped it, at a cost of 12 % of
 // a frame (run/ab_thr). --cri-server-as-game: the pass at the server's priority.
 //
+// The library's idle thread (DOAX 0x189DD0, Xbox priority -2) decodes movies. To stop one, the main thread asks for one
+// more pass (0x189CB0): flag = 1, then "idle to 16; resume it; until the flag is 0". The idle thread makes the pass,
+// clears the flag and goes back to -2. On the console the main thread cannot read the flag between the raise and the
+// clearing: the idle thread, at 16, has the CPU. Here the idle thread can wait in the host in the middle of the pass, the
+// main thread reads the flag still 1, and its next "idle to 16" comes after the idle thread is done. Then the idle
+// thread loops at 16 with the flag 0: its pass says "more to do" (the stopped movie is skipped) until the main thread
+// goes on, which gets no CPU (run/prio_ab/r6 doax_on_r1: the game stood still at a movie's end; with that raise forced,
+// run/idle_probe: about 2.4 s each time until Windows helps the starved thread, for good while --perf-at records). So before each
+// pass the idle thread lowers itself if nobody waits for it (flag 0) and it is above its own priority.
+// --cri-idle-as-game: as before.
+//
 // From the DOA port (doa-v1.1.0-final kernel/cri_lock.cpp); the two functions' addresses are the build's
 // (BuildProfile::cri_lock).
 #include "kernel/cri_lock.h"
@@ -111,6 +122,21 @@ int __cdecl server_pass()
     return r;
 }
 
+const volatile uint32_t *g_idle_flag;   // 1: a thread waits for a pass
+const volatile int32_t *g_idle_priority; // the thread's own
+int(__cdecl *g_idle_pass)();
+
+int __cdecl idle_pass()
+{
+    XThread *t = xthread_current();
+    const int own = *g_idle_priority;
+    if (!*g_idle_flag && t->base_priority > own) {
+        KNOTE_ONCE("CRI idle thread: raised to %d after it was done, back to %d", t->base_priority, own);
+        xk::KeSetBasePriorityThread(xthread_kthread(t), own);
+    }
+    return g_idle_pass();
+}
+
 // The count wrappers (at most two a build): the lock on every entry, the game's count kept as it was and returned as
 // the stream joints' wrapper returns it (no caller found reads it). The game's own enter locks through the library's
 // callback slot (0x193A20 calls [0x3B7F70]), which the server's set-up and end leave empty (0x193E60): then it takes no
@@ -130,16 +156,18 @@ template <int I> int __cdecl counted_leave()
     return left;
 }
 
-void jump_to(uint32_t at, void *to)
+void patch_rel32(uint32_t at, uint8_t op, void *to) // a jmp (E9) or a call (E8)
 {
     uint8_t *p = (uint8_t *)(uintptr_t)at;
     DWORD old;
     VirtualProtect(p, 5, PAGE_EXECUTE_READWRITE, &old);
-    p[0] = 0xE9;
+    p[0] = op;
     *(int32_t *)(p + 1) = (int32_t)((uintptr_t)to - (uintptr_t)(p + 5));
     VirtualProtect(p, 5, old, &old);
     FlushInstructionCache(GetCurrentProcess(), p, 5);
 }
+
+void jump_to(uint32_t at, void *to) { patch_rel32(at, 0xE9, to); }
 
 bool bytes_at(uint32_t at, std::initializer_list<int> want, uint32_t count) // -1 in want: the count's 4 bytes
 {
@@ -220,4 +248,40 @@ bool install_cri_lock(const BuildProfile &profile)
              c.leave, c.count);
     }
     return true;
+}
+
+// The idle thread's loop, found by its bytes: the same in every CRI build of the games (Ninja Gaiden Black and 2004, Dead
+// or Alive 1 to 3, Xtreme), in two compilers' registers: "call pass; test eax, eax; je +8; cmp [flag], r; jne; cmp [flag],
+// r; jne", then, in either order, "mov [flag], 0" and "mov ecx, [its priority]; mov edx, [its handle]; push ecx; push edx"
+void install_cri_idle(uint32_t text, uint32_t size)
+{
+    if (!g_cfg.cri_idle_lowered || size < 128) return;
+    const uint8_t *const code = (const uint8_t *)(uintptr_t)text, *const end = code + size - 64;
+    const uint8_t *found = nullptr;
+    int hits = 0;
+    for (const uint8_t *p = code; p < end; p++) {
+        if (p[0] != 0xE8 || p[5] != 0x85 || p[6] != 0xC0 || p[7] != 0x74 || p[8] != 0x08 || p[9] != 0x39 || p[15] != 0x75 ||
+            memcmp(p + 17, p + 9, 6) || p[23] != 0x75) // 3D / 35: edi, esi
+            continue;
+        uint8_t clear[10] = {0xC7, 0x05};
+        memcpy(clear + 2, p + 11, 4);
+        const uint8_t *q = p + 25;
+        const bool first = !memcmp(q, clear, 10);
+        if (first) q += 10;
+        if (q[0] != 0x8B || q[1] != 0x0D || q[6] != 0x8B || q[7] != 0x15 || q[12] != 0x51 || q[13] != 0x52) continue;
+        if (!first && memcmp(q + 14, clear, 10)) continue;
+        const uint8_t *pass = p + 5 + *(const int32_t *)(p + 1);
+        if (pass < code || pass >= end || pass[0] != 0x6A || pass[2] != 0xE8) continue; // "push its lane; call exec"
+        hits++;
+        found = p;
+        g_idle_pass = (int(__cdecl *)())pass;
+        g_idle_flag = *(const volatile uint32_t *const *)(p + 11);
+        g_idle_priority = *(const volatile int32_t *const *)(q + 2);
+    }
+    if (hits != 1) {
+        if (hits) logf("kernel: the CRI idle thread's loop found %d times: left alone", hits);
+        return;
+    }
+    patch_rel32((uint32_t)(uintptr_t)found, 0xE8, (void *)&idle_pass);
+    logf("kernel: the CRI idle thread (its pass called at 0x%08x) gives back a priority given too late", (uint32_t)(uintptr_t)found);
 }

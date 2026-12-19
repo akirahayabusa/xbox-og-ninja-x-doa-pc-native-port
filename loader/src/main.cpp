@@ -84,6 +84,7 @@ void usage()
            "  --timeout <sec>   exit after this many seconds\n"
            "  --multicore       do not pin the process to one CPU\n"
            "  --honour-boost-off a game turning its threads' priority boosts off does it on the host too (default: not)\n"
+           "  --cri-idle-as-game the CRI idle thread keeps a raise that came too late (as before)\n"
            "  --cri-server-as-game Xtreme's CRI sound server's pass is not raised above the game's threads (as before)\n"
            "  --no-dsound-spin  a game thread sleeps for the sound mixer's lock (as before; default: it waits on its CPU)\n"
            "  --original-load   the engine measures its load with the port's Direct3D time in it (it then sheds\n"
@@ -250,6 +251,7 @@ bool parse_args()
         else if (a == L"--no-tex-pool") g_cfg.tex_pool = false;
         else if (a == L"--cri-shared-counts") g_cfg.cri_shared_counts = true;
         else if (a == L"--honour-boost-off") g_cfg.honour_boost_off = true;
+        else if (a == L"--cri-idle-as-game") g_cfg.cri_idle_lowered = false;
         else if (a == L"--cri-server-as-game") g_cfg.cri_server_raised = false;
         else if (a == L"--no-dsound-spin") g_cfg.dsound_spin = false;
         else if (a == L"--ring-discard") g_cfg.ring_rotate = false;
@@ -557,7 +559,6 @@ void limit_to_performance_cores()
 
 // Threads that run game code share one CPU like the single-core Xbox (XAPI/DSound code assumes it); every
 // Xbox thread takes this mask in xthread_bind. Host threads (audio mixer and XAudio2, the graphics driver,
-// the window) stay free to use the other CPUs, so the game keeping its core busy at 60 fps does not starve
 // the sound.
 void pin_to_one_cpu()
 {
@@ -868,6 +869,7 @@ int run(void *reserve, unsigned reserve_size)
     if (profile && !xd3d::install_d3d_hooks(*profile)) return 1;
     if (profile && !install_fiber_switch(*profile)) return 1;
     if (profile && !install_cri_lock(*profile)) return 1;
+    if (const XbeSection *text = g_xbe.section_named(".text")) install_cri_idle(text->vaddr, text->vsize);
     if (profile && !g_cfg.no_rdtsc && !install_rdtsc_emulation(*profile)) return 1;
     // The game's own patches and hooks, by the game whose build this is (games/games.cpp); Ⓐ in the Live boxes opens the
     // port's Xbox Live dashboard when it can run (dashboard.cpp), else the game cancels them as Ⓑ
