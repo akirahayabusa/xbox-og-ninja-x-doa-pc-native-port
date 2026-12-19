@@ -845,7 +845,20 @@ IDirect3DTexture9 *ramp_texture()
     return g_ramp.tex;
 }
 
+// A picture was copied into a target's texture, not drawn into the bound target: the memory holds colour from now on
+// (g_owner), and copies made of the target before are old (epoch).
+void note_picture_copied(const Surface *s, HostRT &h)
+{
+    uint32_t w, ht;
+    surface_size(s, &w, &ht);
+    g_owner[mem_key(s->Data, w, ht)] = Owner::Color;
+    h.epoch++;
+}
+
 // D3DSWAP_COPY: the presented frame becomes the front buffer's contents, which the game samples during the next frame.
+// Xtreme has two layouts of its frame buffers and changes between them with a Reset (0x179BE0): its front buffer in the
+// second one (back buffer 1440 wide) is where the first one has the depth buffer, at the same size. Without the note a
+// read of the last frame's picture found the first layout's depth there.
 void copy_to_frontbuffer()
 {
     if (!g_frontbuffer) return;
@@ -856,6 +869,7 @@ void copy_to_frontbuffer()
     if (bb.tex && fb.tex && SUCCEEDED(bb.tex->GetSurfaceLevel(0, &src)) && SUCCEEDED(fb.tex->GetSurfaceLevel(0, &dst))) {
         host3d::dev()->StretchRect(src, nullptr, dst, nullptr, D3DTEXF_POINT);
         ms_tex_written(fb);
+        if (g_cfg.front_written) note_picture_copied(g_frontbuffer, fb);
     }
     if (src) src->Release();
     if (dst) dst->Release();
@@ -4123,8 +4137,7 @@ HRESULT __stdcall D3DDevice_CopyRects(Surface *pSource, const RECT *pSourceRects
             });
             ms_tex_written(d);
         }
-        g_owner[mem_key(pDest->Data, dw, dh)] = Owner::Color;
-        d.epoch++;
+        note_picture_copied(pDest, d);
         return D3D_OK;
     }
     const uint32_t sf = (pSource->Format >> FMT_FORMAT_SHIFT) & 0xFF, df = (pDest->Format >> FMT_FORMAT_SHIFT) & 0xFF;

@@ -208,6 +208,8 @@ struct Config {
     bool draw_copy = true;     // press-file "cfg:drawcopy:0": scaled copies between host textures by StretchRect, not a draw
     bool rt_unbind_epoch = true; // press-file "cfg:rtunbind:0": a render target left for another does not count as changed, as
                                  // before 1.2.2: a copy made of it while it was bound stays in use (d3d/device.cpp bind_render_target)
+    bool front_written = true; // press-file "cfg:frontwritten:0": the presented picture's copy in the front buffer is not noted
+                               // as colour, nor as changed, as before 1.2.2 (d3d/device.cpp copy_to_frontbuffer)
     bool vs_divide_fix = true; // press-file "cfg:vsdivide:0": refraction coordinates divided per vertex, as the game does
     bool vs_tex_w = true;      // press-file "cfg:progw:0": a vertex program's texture coordinates not divided by their w when the
                                // pixels are the fixed pipeline's (d3d/vshader.cpp vs_tex_w_stages)
