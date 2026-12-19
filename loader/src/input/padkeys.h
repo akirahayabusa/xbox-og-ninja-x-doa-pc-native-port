@@ -3,7 +3,7 @@
 // trigger, a D-pad direction or a stick fully to one side. hayabusa.ini: kb_<input> = Key[,Key] (two keys at most),
 // padmap_<input> = <input> (that game input comes from this button of the PC pad; absent = the same button).
 // BLACK keeps its own action bindings (input/bindings.cpp).
-// A program with a port for each player (BuildProfile::pad_ports, input/ports.h) has two players on the one keyboard,
+// Dead or Alive's programs (GameHooks::two_boards, input/ports.h) have two players on the one keyboard,
 // each with keys of their own (kp1_<input>, kp2_<input>), and each of the four players' pads its own remapping
 // (pad1_<input> .. pad4_<input>, instead of padmap_<input>).
 #pragma once

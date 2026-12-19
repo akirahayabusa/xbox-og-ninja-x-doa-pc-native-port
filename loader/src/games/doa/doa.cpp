@@ -76,6 +76,7 @@ void install_save_address(uint32_t call)
 
 void install_dead_or_alive(const GameInstall &g)
 {
+    g_game_hooks.two_boards = true; // two can play on one keyboard (the user, 2026-12-04)
     install_disc_marker(g.profile);
     const PatchSites *s = g.profile.patch_sites; // Ultimate's: the call its saves ask the console's address with
     if (s && s->doa_save_xnaddr_call) install_save_address(s->doa_save_xnaddr_call);

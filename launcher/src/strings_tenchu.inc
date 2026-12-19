@@ -130,3 +130,15 @@ X(HelpOnline,
   L"online_eeprom.bin in the save folder is your console\u2019s identity: do not give it to anyone.\n\n"
   L"Off by default; off, the game sees a console with no network cable: XBOX LIVE says there is no account, and B goes back. With a console imported from xemu, the port stays offline while xemu runs, since one console cannot sign in twice.\n\n"
   L"Tested: signing in and the leaderboards on the US disc; the Japanese and European discs\u2019 online play is not tested yet.")
+X(HelpPorts,
+  L"本地双人对战每人一个手柄。下面列出现在接着的手柄和它们是几 P，按一下手柄上的键，对应的那一行会亮。\n\n"
+  L"怎么分：Xbox 类手柄在前，PS、Switch 和其他手柄在后，依次是 1P、2P、3P、4P。游戏中途接上的手柄拿空着的最小号码；拔掉的位置空出来，其他人不变，再插回来会补上。\n\n"
+  L"「交换 1P / 2P」：第一个手柄当 2P，第二个当 1P。只有一个手柄时，它就是 2P，1P 用键盘：一个手柄加键盘也能两个人玩。\n\n"
+  L"「都控制玩家 1」：所有手柄都按玩家 1 的按钮。\n\n"
+  L"键盘始终是 1P 的。按钮重映射对所有手柄都有效。",
+  L"In the game's two-player versus each player has a controller. Below are the controllers connected now and whose they are; press a button and its line lights up.\n\n"
+  L"The rule: Xbox-type controllers first, then PlayStation, Switch and others, as players 1, 2, 3 and 4. One plugged in during a game takes the lowest free number; "
+  L"unplugged, its place is free and the others stay, and plugged in again it fills it.\n\n"
+  L"“Swap 1P / 2P”: the first controller is player 2, the second player 1. A single controller is then player 2, with player 1 on the keyboard: one controller and the keyboard are enough for two.\n\n"
+  L"“All are player 1”: every controller presses player 1's buttons.\n\n"
+  L"The keyboard is always player 1's. Remapped buttons apply to every controller.")

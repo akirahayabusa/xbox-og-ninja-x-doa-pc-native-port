@@ -80,6 +80,27 @@ int main()
     update(0x3, false, true);
     check("pad_ports = 0 has no swap", port_of(0) + port_of(1), 0);
 
+    // one keyboard (every game but Dead or Alive's)
+    const bool each = true, swap = true;
+    update(0, each, !swap, kOneBoard);
+    check("one keyboard, no pad: port 0 only", get_devices(), 0x1);
+    update(1u << 1, each, !swap, kOneBoard);
+    check("one pad: beside the keyboard on port 0", connected(), 0x1);
+    update(1u << 1 | 1u << sdl0, each, !swap, kOneBoard);
+    check("a second pad is told", get_changes(&in, &out), 1);
+    check("in: port 1", in, 0x2);
+    update(1u << 1, each, !swap, kOneBoard);
+    check("gone again: told", get_changes(&in, &out), 1);
+    check("out: port 1", out, 0x2);
+    update(1u << sdl0, each, !swap, kOneBoard);
+    check("player 1's pad gone: the keyboard keeps port 0", connected() & 1, 1);
+    update(0, each, !swap, kOneBoard);
+    update(1u << 1, each, swap, kOneBoard);
+    check("swapped, one pad: keyboard 1, pad 2", port_of(1) * 16 + (long)connected(), 0x13);
+    update(0, each, !swap, kOneBoard);
+    update(0x3, !each, !swap, kOneBoard);
+    check("pad_ports = 0: one port, as before", connected(), 0x1);
+
     printf(g_failed ? "%d FAILED\n" : "all passed\n", g_failed);
     return g_failed != 0;
 }

@@ -86,8 +86,9 @@ struct Setting {
     void (*write)(FILE *f, const char *key);         // nullptr: read only (never written)
 };
 
-bool players() { return g_cfg.profile && g_cfg.profile->pad_ports; } // a port for each player (input/ports.h)
-bool communicator() { return g_cfg.profile && g_cfg.profile->voice; } // the Xbox Communicator (input/voice.cpp)
+// Whether this program's game has a setting (shared/known_games.inc, by the program's section): known when the file is read,
+// before the game's program is, so the base (take_base) has the same lines as a later save
+bool has(const char *key) { return hini::applies(g_section.c_str(), key, ""); }
 
 float num(const char *val) { return (float)atof(val); } // the C runtime's default "C" locale: '.' decimals
 
@@ -236,19 +237,19 @@ const Setting kSettings[] = {
     INT_SETTING("msaa", msaa, 0, 16),     // MSAA samples (0 off)
     // a port for each player (input/ports.h): written only by the programs that have them, so the others' files stay as they were
     {"pad_ports", [](const char *v, const char *) { g_cfg.pad_ports = num(v) != 0; },
-     [](FILE *f, const char *k) { if (players()) fprintf(f, "%s = %d\n", k, g_cfg.pad_ports ? 1 : 0); }},
+     [](FILE *f, const char *k) { if (has(k)) fprintf(f, "%s = %d\n", k, g_cfg.pad_ports ? 1 : 0); }},
     {"pad_swap", [](const char *v, const char *) { g_cfg.pad_swap = num(v) != 0; },
-     [](FILE *f, const char *k) { if (players()) fprintf(f, "%s = %d\n", k, g_cfg.pad_swap ? 1 : 0); }},
+     [](FILE *f, const char *k) { if (has(k)) fprintf(f, "%s = %d\n", k, g_cfg.pad_swap ? 1 : 0); }},
     // the communicator: written only by the programs that have one
     {"voice", [](const char *v, const char *) { g_cfg.voice = num(v) != 0; },
-     [](FILE *f, const char *k) { if (communicator()) fprintf(f, "%s = %d\n", k, g_cfg.voice ? 1 : 0); }},
+     [](FILE *f, const char *k) { if (has(k)) fprintf(f, "%s = %d\n", k, g_cfg.voice ? 1 : 0); }},
     {"voice_microphone", [](const char *v, const char *) { g_cfg.voice_microphone = widen(v); },
      [](FILE *f, const char *k) {
-         if (communicator() && !g_cfg.voice_microphone.empty()) fprintf(f, "%s = %s\n", k, narrow(g_cfg.voice_microphone).c_str());
+         if (has("voice") && !g_cfg.voice_microphone.empty()) fprintf(f, "%s = %s\n", k, narrow(g_cfg.voice_microphone).c_str());
      }},
     {"voice_speaker", [](const char *v, const char *) { g_cfg.voice_speaker = widen(v); },
      [](FILE *f, const char *k) {
-         if (communicator() && !g_cfg.voice_speaker.empty()) fprintf(f, "%s = %s\n", k, narrow(g_cfg.voice_speaker).c_str());
+         if (has("voice") && !g_cfg.voice_speaker.empty()) fprintf(f, "%s = %s\n", k, narrow(g_cfg.voice_speaker).c_str());
      }},
     // read only: wider than 16:9, the HUD about the middle, as before
     {"hud_centre", [](const char *v, const char *) { g_cfg.hud_centre = num(v) != 0; }, nullptr},
@@ -358,7 +359,7 @@ void write_all(FILE *f)
 {
     for (const Setting &st : kSettings)
         if (st.write) st.write(f, st.key);
-    padkeys::save_ini(f, players());
+    padkeys::save_ini(f, has("kp1_a"));
     for (const IniLines &l : game_lines()) l.write(f);
 }
 

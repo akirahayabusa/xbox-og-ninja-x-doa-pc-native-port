@@ -14,19 +14,22 @@
 #define LACKS_NINJA_GAIDEN "kp1_* kp2_* pad1_* pad2_* pad3_* pad4_* pad_ports pad_swap voice"
 // Dead or Alive (DOA docs/07): 16:9 or 4:3 only, no screen flashes, none of Ninja Gaiden's own keys and pad remapping
 #define LACKS_DEAD_OR_ALIVE "aspect!=16:9 move_flash kb_* padmap_*"
+// 3 and Xtreme: no communicator either (BuildProfile::voice)
+#define LACKS_DEAD_OR_ALIVE_3_X LACKS_DEAD_OR_ALIVE " voice"
 
 G("black", LACKS_NINJA_GAIDEN)
 G("ng04", LACKS_NINJA_GAIDEN)
 G("doa1u", LACKS_DEAD_OR_ALIVE)
 G("doa2u", LACKS_DEAD_OR_ALIVE)
-G("doa3", LACKS_DEAD_OR_ALIVE)
-G("doax", LACKS_DEAD_OR_ALIVE)
+G("doa3", LACKS_DEAD_OR_ALIVE_3_X)
+G("doax", LACKS_DEAD_OR_ALIVE_3_X)
 // Tenchu 3 (project/docs/40): 4:3 only (BuildProfile::widescreen_flag_43; run/t3_jp5: no widescreen setting read, no
-// widescreen picture asked for), no screen flashes, one keyboard and every pad player 1's (its profiles' pad_ports
-// false), no voice
-#define LACKS_TENCHU "widescreen aspect move_flash kp1_* kp2_* pad1_* pad2_* pad3_* pad4_* pad_ports pad_swap voice"
+// widescreen picture asked for), no screen flashes, a port for each pad but one keyboard player and one remapping
+// (the loader's default), no voice
+#define LACKS_TENCHU "widescreen aspect move_flash kp1_* kp2_* pad1_* pad2_* pad3_* pad4_* voice"
 G("tenchu3", LACKS_TENCHU)
 
 #undef LACKS_NINJA_GAIDEN
 #undef LACKS_DEAD_OR_ALIVE
+#undef LACKS_DEAD_OR_ALIVE_3_X
 #undef LACKS_TENCHU

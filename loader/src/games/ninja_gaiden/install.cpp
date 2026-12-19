@@ -2,6 +2,7 @@
 //
 //                         Ninja Gaiden Black          Ninja Gaiden (2004)
 //                         main  arcade SNES           main  SNES  downloader updater
+//  one controller port    x     x      x              x     x     x          x
 //  other screen shapes    x(1)                        x(1)
 //  EXIT GAME row          Ngb(2)                      Ng04(2)
 //  5.1 music fix          x
@@ -26,6 +27,7 @@ void install_ninja_gaiden(const GameInstall &g)
 {
     const BuildProfile &p = g.profile;
     const bool main = p.program == Program::Main;
+    g_game_hooks.one_port = true; // one player
     // The SNES trilogy (x2.1's NinjaFCJ / NinjaFCU, 2004's NinjaTomoe / NinjaTrilogy; one code, these tables) never calls
     // SetMixBinHeadroom, so its bins keep the library's 1 (6 dB down, also on the console: the library writes all 32 to
     // the APU at start, x2.1 0x37EAB4), and it sets its one voice to -443. Measured 2026-11-23 (WASAPI loopback, first

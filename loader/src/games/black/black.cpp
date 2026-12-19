@@ -85,6 +85,7 @@ DiscFile skip_videos(const std::string &name, const std::wstring &, std::wstring
 
 void install_black(const GameInstall &)
 {
+    g_game_hooks.one_port = true; // one player
     // The 1/8-pixel vertex snap (d3d/nv2a_vsh.cpp) came with BLACK's port for its destructible walls (163c55e); in
     // Ninja Gaiden it moved only the vertex-program path, and the shadow pass over fixed-function ground flickered
     g_cfg.vs_snap = true;

@@ -8,7 +8,7 @@ namespace {
 std::atomic<int8_t> g_port[kSources] = {}; // port + 1; 0: none
 
 // XAPI's device type record: the ports with a device, whether one changed, the ports the game was last told of
-uint32_t g_current = kKeyboardPorts, g_changed = kKeyboardPorts, g_told;
+uint32_t g_current, g_changed, g_told;
 
 } // namespace
 
@@ -16,7 +16,7 @@ int port_of(int source) { return source >= 0 && source < kSources ? g_port[sourc
 
 uint32_t connected() { return g_current; }
 
-void update(uint32_t present, bool each, bool swap)
+void update(uint32_t present, bool each, bool swap, uint32_t board)
 {
     uint32_t pads = 0; // ports with a pad
     for (int s = 0; s < kSources; s++) {
@@ -40,7 +40,7 @@ void update(uint32_t present, bool each, bool swap)
         }
     }
     // Under the keyboard's ports nothing is seen to change when a pad comes or goes: the controller there stays.
-    uint32_t now = pads | kKeyboardPorts;
+    uint32_t now = pads | board;
     g_changed |= now ^ g_current;
     g_current = now;
 }

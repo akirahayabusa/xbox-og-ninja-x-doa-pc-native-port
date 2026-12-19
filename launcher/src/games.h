@@ -64,8 +64,8 @@ struct GameInfo {
     bool tdata_saves;          // TDATA holds saves too (saves::set_title)
     const saves::Signing *resign; // the Saves page's re-sign: the kinds of file the game signs, how and where (saves::
                                // resign; games.cpp kSign*, from the game's code), ended by an empty one; nullptr: none
-    bool pad_ports;            // a port for each player (BuildProfile::pad_ports): two keyboard players, a pad page each
-                               // port, the ports card; else one keyboard and one pad page (every pad is player 1's)
+    bool pad_ports;            // a port for each pad (not the loader's GameHooks::one_port): the ports card; else every pad is player 1's
+    bool two_boards;           // and two keyboard players, a pad page each port (GameHooks::two_boards); else one of each
     bool online;               // has Xbox Live (XNET): the Online page's switch (docs/37 §4: not 3, not Xtreme; Tenchu 3 docs/40)
     bool voice;                // voice chat (BuildProfile::voice): its switch and the microphone / speaker lists
     bool upnp;                 // players connect to each other (matches): the UPnP switch (leaderboards alone need none)

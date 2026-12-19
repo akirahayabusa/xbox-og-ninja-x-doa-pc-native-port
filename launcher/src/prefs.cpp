@@ -322,20 +322,20 @@ std::function<void(int)> on_off(const char *key)
 
 // --- the Controls page ---------------------------------------------------------------------------------------------
 
-int kb_tabs() { return game().pad_ports ? 2 : 1; }
+int kb_tabs() { return game().two_boards ? 2 : 1; }
 int pad_tab()
 {
-    const int pads = game().pad_ports ? kPadPlayers : 1;
+    const int pads = game().two_boards ? kPadPlayers : 1;
     if (g.ctl_tab >= kb_tabs() + pads) g.ctl_tab = 0; // another game's tab (more players)
     return g.ctl_tab >= kb_tabs() ? g.ctl_tab - kb_tabs() : -1;
 }
 
-// A keyboard player's hayabusa.ini key for an input: kb_<input>, or with ports kp1_ / kp2_<input> (loader input/padkeys.h)
-static std::string kb_ini(bool ports, int player, int input)
+// A keyboard player's hayabusa.ini key for an input: kb_<input>, or with two keyboard players kp1_ / kp2_<input> (loader input/padkeys.h)
+static std::string kb_ini(bool two_boards, int player, int input)
 {
-    return std::string(ports ? (player ? "kp2_" : "kp1_") : "kb_") + padlayout::kIni[input];
+    return std::string(two_boards ? (player ? "kp2_" : "kp1_") : "kb_") + padlayout::kIni[input];
 }
-static std::string kb_ini(int player, int input) { return kb_ini(game().pad_ports, player, input); }
+static std::string kb_ini(int player, int input) { return kb_ini(game().two_boards, player, input); }
 // A key slot pair as hayabusa.ini writes it: "a,b", "a", or "none"
 static std::string kb_value(uint16_t k0, uint16_t k1)
 {
@@ -349,7 +349,7 @@ static std::string kb_value(uint16_t k0, uint16_t k1)
 uint16_t kb_key(int player, int input, int slot)
 {
     std::string v = game_ini(kb_ini(player, input).c_str());
-    if (v.empty()) return game().pad_ports ? padlayout::kPlayerKeys[player][input][slot] : padlayout::kDefaults[input][slot];
+    if (v.empty()) return game().two_boards ? padlayout::kPlayerKeys[player][input][slot] : padlayout::kDefaults[input][slot];
     size_t comma = v.find(',');
     return keynames::from_ini(slot == 0 ? v.substr(0, comma) : comma == std::string::npos ? "" : v.substr(comma + 1));
 }
@@ -370,12 +370,12 @@ void kb_set(int player, int input, int slot, uint16_t k)
     kb_write(player, input, a, b);
 }
 
-// A pad's hayabusa.ini key for a game button: padmap_<button>, or with ports pad1_ .. pad4_<button>
-static std::string pad_ini(bool ports, int player, int button)
+// A pad's hayabusa.ini key for a game button: padmap_<button>, or with two keyboard players pad1_ .. pad4_<button>
+static std::string pad_ini(bool two_boards, int player, int button)
 {
-    return (ports ? "pad" + std::to_string(player + 1) + "_" : std::string("padmap_")) + padlayout::kIni[button];
+    return (two_boards ? "pad" + std::to_string(player + 1) + "_" : std::string("padmap_")) + padlayout::kIni[button];
 }
-static std::string pad_ini(int player, int button) { return pad_ini(game().pad_ports, player, button); }
+static std::string pad_ini(int player, int button) { return pad_ini(game().two_boards, player, button); }
 
 // The PC pad button a game button comes from (its own by default)
 int pad_source(int player, int button)
@@ -480,18 +480,18 @@ static std::vector<KeyDefault> page_keys(Page p, const GameInfo &gi)
         return out;
     }
     if (p != kControls) return out;
-    const bool ports = gi.pad_ports;
-    for (int pl = 0; pl < (ports ? 2 : 1); pl++)
+    const bool two = gi.two_boards;
+    for (int pl = 0; pl < (two ? 2 : 1); pl++)
         for (int i = 0; i < padlayout::kInputs; i++)
-            out.push_back({kb_ini(ports, pl, i),
-                           ports ? kb_value(padlayout::kPlayerKeys[pl][i][0], padlayout::kPlayerKeys[pl][i][1])
+            out.push_back({kb_ini(two, pl, i),
+                           two ? kb_value(padlayout::kPlayerKeys[pl][i][0], padlayout::kPlayerKeys[pl][i][1])
                                  : kb_value(padlayout::kDefaults[i][0], padlayout::kDefaults[i][1]),
                            false, nullptr});
-    for (int pl = 0; pl < (ports ? kPadPlayers : 1); pl++)
-        for (int b = 0; b < padlayout::kButtons; b++) out.push_back({pad_ini(ports, pl, b), padlayout::kIni[b], false, nullptr});
-    if (ports) {
-        out.push_back({"pad_ports", "1", false, nullptr});
-        out.push_back({"pad_swap", "0", false, nullptr});
+    for (int pl = 0; pl < (two ? kPadPlayers : 1); pl++)
+        for (int b = 0; b < padlayout::kButtons; b++) out.push_back({pad_ini(two, pl, b), padlayout::kIni[b], false, nullptr});
+    if (gi.pad_ports) {
+        out.push_back({"pad_ports", "1", false, &GameInfo::pad_ports});
+        out.push_back({"pad_swap", "0", false, &GameInfo::pad_ports});
     }
     return out;
 }
@@ -520,7 +520,7 @@ void reset_page(Page p)
 bool can_copy(Page p, int from)
 {
     if (from < 0 || from >= kGameCount || from == g.module) return false;
-    return p == kDisplay || p == kGraphics || (p == kControls && kGames[from].pad_ports == game().pad_ports);
+    return p == kDisplay || p == kGraphics || (p == kControls && kGames[from].two_boards == game().two_boards);
 }
 
 // Copy from: another game's settings on page p (its page's values: changed or saved, the default where it has none)

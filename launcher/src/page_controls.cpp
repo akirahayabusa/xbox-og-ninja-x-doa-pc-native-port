@@ -2,17 +2,17 @@
 
 namespace launcher {
 
-// Controls: keys pressed into the Xbox pad, and the PC pads' buttons remapped (hayabusa.ini kb_*, padmap_*, or with a
-// port for each player kp1_* / kp2_*, pad1_* .. pad4_*, pad_ports, pad_swap; the game program's input/padkeys.cpp,
-// ports.cpp). Saved like the other settings pages. Each pad page lists the controllers connected now, live.
+// Controls: keys pressed into the Xbox pad, and the PC pads' buttons remapped (hayabusa.ini kb_*, padmap_*, or with two
+// keyboard players kp1_* / kp2_*, pad1_* .. pad4_*); with a port for each pad, whose each is (pad_ports, pad_swap). The
+// game program's input/padkeys.cpp, ports.cpp. Saved like the other settings pages. Each pad page lists the controllers connected now, live.
 void Painter::controls_page()
 {
     D2D1_RECT_F c;
     const int pad = pad_tab(), kbs = kb_tabs();
-    const bool ports = game().pad_ports;
+    const bool ports = game().pad_ports, two = game().two_boards;
     settings_page(Str::NavControls, pad >= 0 ? Str::PadCard : Str::KeyboardCard, pad >= 0 ? 8 : 10, &c);
     std::vector<std::wstring> tabs;
-    if (ports) {
+    if (two) {
         tabs = {S(Str::TabPlayer1), S(Str::TabPlayer2)};
         for (int p = 1; p <= kPadPlayers; p++) {
             wchar_t b[64];
@@ -22,7 +22,7 @@ void Painter::controls_page()
     } else {
         tabs = {S(Str::KeyboardCard), S(Str::PadCard)};
     }
-    const float tw = ports ? 88.0f : 110.0f;
+    const float tw = two ? 88.0f : 110.0f;
     segmented(kHitCtlTab, c.right - 26 - (int)tabs.size() * tw - 18, c.top + 12, tabs, g.ctl_tab, [](int i) { g.ctl_tab = i; }, tw);
     const float top = c.top + 52, rh = 32;
     if (pad < 0) {
@@ -65,7 +65,7 @@ void Painter::controls_page()
     const bool one = ports && game_ini("pad_ports") == "0"; // every pad is player 1's: the other players' pages do nothing
     const bool off = one && pad > 0;
     wchar_t hint[512];
-    if (!ports) wcscpy_s(hint, S(Str::PadHint));
+    if (!two) wcscpy_s(hint, S(Str::PadHint));
     else if (off) swprintf(hint, 512, S(Str::PadHintOff), pad + 1);
     else swprintf(hint, 512, S(Str::PadHintPlayer), pad + 1, pad + 1);
     text(hint, {c.left, c.bottom + 8, c.right, c.bottom + 30}, 12, off ? kGold : kAsh, 0.9f);
@@ -90,7 +90,7 @@ void Painter::controls_page()
         D2D1_RECT_F badge = {c2.left + 26, py + 3, c2.left + 26 + 52, py + 29};
         const bool on = p.held != 0;
         fill(badge, on ? kBlood : kInk3, on ? 1.0f : 0.8f, 4);
-        if (p.player == pad + 1) stroke(badge, kGold, 1.0f, 4); // the page's player
+        if (two && p.player == pad + 1) stroke(badge, kGold, 1.0f, 4); // the page's player
         text(p.player ? std::to_wstring(p.player) + L"P" : L"—", badge, 13.5f, kBone, 1.0f, DWRITE_FONT_WEIGHT_BOLD, L"Segoe UI",
              DWRITE_TEXT_ALIGNMENT_CENTER);
         std::wstring name = p.name;

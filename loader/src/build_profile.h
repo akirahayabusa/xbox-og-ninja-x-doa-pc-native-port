@@ -88,7 +88,6 @@ struct BuildProfile {
     // one set per build of the code; nullptr: none of them (game_features.cpp)
     const PatchSites *patch_sites = nullptr;
     const CriLockSites *cri_lock = nullptr; // the CRI middleware's lock (kernel/cri_lock.cpp); nullptr: none
-    bool pad_ports = false; // a controller port for each player, the keyboard two players (input/ports.h); false: every PC pad is port 0's
     const VoicePorts *voice = nullptr; // a communicator on player 1's port (input/voice.cpp); nullptr: none
     bool widescreen_flag_43 = false;   // shown 4:3 when the game asks for no widescreen picture (d3d/device.cpp CreateDevice)
 };

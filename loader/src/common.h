@@ -220,7 +220,7 @@ struct Config {
                               // (on: alpha 0 past the edge, d3d/draw.cpp apply_texture_stages)
     bool sdl_pads = true;     // --no-sdl-pads: XInput pads only (input/sdlpad.cpp)
     int virtual_pads = 0;     // --virtual-pads N (tests): N pads made by SDL, pressed by "v1:a" .. in --press / --press-file
-    bool pad_ports = true;    // hayabusa.ini pad_ports: in a program with a port for each player (BuildProfile::pad_ports), each PC pad is a player; 0: all are player 1's
+    bool pad_ports = true;    // hayabusa.ini pad_ports: each PC pad is a player (a game of one player: never, GameHooks::one_port); 0: all are player 1's
     bool pad_swap = false;    // hayabusa.ini pad_swap: there the first pad is player 2 and the second player 1 (input/ports.h)
     bool voice = true;        // hayabusa.ini voice: the Xbox Communicator from the PC's microphone and speakers, in programs
                               // that have one (BuildProfile::voice, input/voice.cpp)

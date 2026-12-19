@@ -135,8 +135,8 @@ built-in SDL3 (zlib licence, linked into `hayabusa.dll`), with no DS4Windows or 
 and USB adapters for PS1 / PS2 pads (whether an adapter rumbles depends on the adapter). A PS3 controller needs its
 driver first (DsHidMini, for example). Buttons follow the Xbox layout by position: bottom A, right B, left X, top Y, so
 the button marked B on a Nintendo pad is A; a PlayStation pad's touchpad click is Back. Several controllers can be
-plugged in at once: in Ninja Gaiden they all drive the same character, in Dead or Alive each is a player (see
-[README-DOA.en.md](README-DOA.en.md)). `--no-sdl-pads` keeps to XInput.
+plugged in at once: in Ninja Gaiden they all drive the same character, in Dead or Alive and Tenchu 3 each is a
+player (see [README-DOA.en.md](README-DOA.en.md)). `--no-sdl-pads` keeps to XInput.
 
 **Shader cache**: the first time the program meets a shader it compiles it on the spot, which can stutter; the result
 is kept in `cache\shaders\` next to the program (shared by all seven) and read into memory at the next start, so it stutters no more.
@@ -275,7 +275,10 @@ series:
 - **Releases**: the Japanese, US and European discs. The European one picks English (`UK.xbe`) or French (`France.xbe`) by
   the Xbox system language itself. The launcher knows the image by its `default.xbe`, installs it to `game_tenchu3\`; the
   program is `Tenchu Return from Darkness.exe`.
-- **Picture**: 4:3 only, no widescreen, so the launcher's aspect list has only 4:3; one controller port; no voice.
+- **Picture**: 4:3 only, no widescreen, so the launcher's aspect list has only 4:3; no voice.
+- **Controllers**: a player each, for the local two-player versus; the keyboard is player 1's. With a single controller,
+  "Swap 1P / 2P" on the Controls page makes the keyboard player 1 and the controller player 2. All controllers can also
+  drive player 1.
 - **Online**: tested by the author on the US disc: signing in to Insignia from XBOX LIVE on the title menu and the
   leaderboards work. The Japanese and European discs are untested.
 - **Not tested yet**: controllers and saving in a full playthrough; no comparison with xemu's pictures or sound; no

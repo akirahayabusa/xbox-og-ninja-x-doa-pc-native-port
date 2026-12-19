@@ -26,7 +26,7 @@ inline const BuildProfile kProfileTenchu3Jp = {
     0x46530005, 42, Game::Tenchu3, Program::Main,
     {{0x434E20, 0x434E2C}, {0x434E30, 0x434F40}, {0x434F44, 0x434F5C}},
     0x003F84DC, 0, 0, kTenchu3JpQpc, 1, 0x00304852, "T3JP", L"\u5929\u8A85 \u53C2",
-    false, nullptr, 0, nullptr, nullptr, nullptr, false, nullptr, true,
+    false, nullptr, 0, nullptr, nullptr, nullptr, nullptr, true,
 };
 // The American disc ("Tenchu: Return From Darkness", title 41560026, Activision): the Japanese game built again, its
 // libraries 0x380 further back (tools/gen_aux_tables.py, Tenchu's row)
@@ -37,7 +37,7 @@ inline const BuildProfile kProfileTenchu3Us = {
     0x41560026, 42, Game::Tenchu3, Program::Main,
     {{0x434BA0, 0x434BAC}, {0x434BB0, 0x434CC0}, {0x434CC4, 0x434CDC}},
     0x003F815C, 0, 0, kTenchu3UsQpc, 1, 0x00304222, "T3US", L"Tenchu: Return from Darkness",
-    false, nullptr, 0, nullptr, nullptr, nullptr, false, nullptr, true,
+    false, nullptr, 0, nullptr, nullptr, nullptr, nullptr, true,
 };
 // The European disc (title 41560036): its default.xbe starts UK.xbe or France.xbe, each the game built again for its
 // language, the libraries 0x540 / 0x5C0 further back than the Japanese one's
@@ -48,7 +48,7 @@ inline const BuildProfile kProfileTenchu3Uk = {
     0x41560036, 42, Game::Tenchu3, Program::Main,
     {{0x4349C0, 0x4349CC}, {0x4349D0, 0x434AE0}, {0x434AE4, 0x434AFC}},
     0x003F7F9C, 0, 0, kTenchu3UkQpc, 1, 0x00304052, "T3UK", L"Tenchu: Return from Darkness",
-    false, nullptr, 0, nullptr, nullptr, nullptr, false, nullptr, true,
+    false, nullptr, 0, nullptr, nullptr, nullptr, nullptr, true,
 };
 // France.xbe: 5018d036a11f2f29b0f1877f08990ae7f176cb5577b5e17f6bf27831cd883600
 inline const uint32_t kTenchu3FrQpc[] = {0x00303FD2};
@@ -57,7 +57,7 @@ inline const BuildProfile kProfileTenchu3Fr = {
     0x41560036, 42, Game::Tenchu3, Program::Main,
     {{0x434880, 0x43488C}, {0x434890, 0x4349A0}, {0x4349A4, 0x4349BC}},
     0x003F7F1C, 0, 0, kTenchu3FrQpc, 1, 0x00303FD2, "T3FR", L"Tenchu: Return from Darkness",
-    false, nullptr, 0, nullptr, nullptr, nullptr, false, nullptr, true,
+    false, nullptr, 0, nullptr, nullptr, nullptr, nullptr, true,
 };
 // default.xbe: c837f74f64ff919dd40a0964588e67b8980d009056312d9faba089c9d7576ec0
 // Only D3D8 and XAPI (no DSOUND, no XPP: no controller); which game it starts, and how it chooses, is to be seen at its

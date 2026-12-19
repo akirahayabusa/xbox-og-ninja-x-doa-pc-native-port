@@ -71,7 +71,7 @@ const GameInfo kGames[kGameCount] = {
         g.title = Str::TitleDoa1; g.subtitle = Str::SubDoa1; g.is_this = Str::GameIsDoaU;
         g.help_from_image = Str::HelpFromImage; g.hero = IDR_HERO_DOA1; g.hero_h = 506; g.extra = Extra::TitleUpdate;
         g.aspects = kAspectsDoa; g.aspect_count = 2; g.aspect_note = Str::AspectNote; g.tdata_saves = true;
-        g.pad_ports = true; g.online = true; g.voice = true; g.upnp = true;
+        g.pad_ports = g.two_boards = true; g.online = true; g.voice = true; g.upnp = true;
         return g;
     }(),
     [] { // Dead or Alive 2 Ultimate
@@ -83,7 +83,7 @@ const GameInfo kGames[kGameCount] = {
         g.title = Str::TitleDoa2; g.subtitle = Str::SubDoa2; g.is_this = Str::GameIsDoaU;
         g.help_from_image = Str::HelpFromImage; g.hero = IDR_HERO_DOA2; g.hero_h = 506; g.extra = Extra::TitleUpdate;
         g.aspects = kAspectsDoa; g.aspect_count = 2; g.aspect_note = Str::AspectNote; g.tdata_saves = true;
-        g.resign = kSignDoa2; g.pad_ports = true; g.online = true; g.voice = true; g.upnp = true;
+        g.resign = kSignDoa2; g.pad_ports = g.two_boards = true; g.online = true; g.voice = true; g.upnp = true;
         g.english_for = 1u << 7 | 1u << 8 | 1u << 9; // Korean, Chinese, Portuguese
         return g;
     }(),
@@ -96,7 +96,7 @@ const GameInfo kGames[kGameCount] = {
         g.title = Str::TitleDoa3; g.subtitle = Str::SubDoa3; g.is_this = Str::GameIsDoa3;
         g.help_from_image = Str::HelpFromImage; g.hero = IDR_HERO_DOA3; g.hero_h = 506; g.extra = Extra::None;
         g.aspects = kAspectsDoa; g.aspect_count = 2; g.aspect_note = Str::AspectNote; g.tdata_saves = true;
-        g.pad_ports = true;
+        g.pad_ports = g.two_boards = true;
         return g;
     }(),
     [] { // Dead or Alive Xtreme Beach Volleyball
@@ -108,14 +108,14 @@ const GameInfo kGames[kGameCount] = {
         g.title = Str::TitleDoax; g.subtitle = Str::SubDoax; g.is_this = Str::GameIsDoax;
         g.help_from_image = Str::HelpFromImage; g.hero = IDR_HERO_DOAX; g.hero_h = 506; g.extra = Extra::None;
         g.aspects = kAspectsDoa; g.aspect_count = 2; g.aspect_note = Str::AspectNote; g.tdata_saves = true;
-        g.resign = kSignDoax; g.pad_ports = true; g.soundtracks = true;
+        g.resign = kSignDoax; g.pad_ports = g.two_boards = true; g.soundtracks = true;
         g.english_for = 1u << 7 | 1u << 8 | 1u << 9; // Korean, Chinese, Portuguese
         return g;
     }(),
     [] { // Tenchu 3 (project/docs/40): its Japanese, US and European discs. As its program (loader games/tenchu/programs.cpp):
          // launcher.ini game_tenchu3 holds the folder, the program its default.xbe (the European one starts UK.xbe or
-         // France.xbe by the console's language). One port, one keyboard and every pad player 1's (its profile's
-         // pad_ports false), no communicator; Xbox Live: the Online switch (the user signed in to Insignia and saw the
+         // France.xbe by the console's language). A port for each pad (its versus play), the keyboard player 1's
+         // (the loader's default), no communicator; Xbox Live: the Online switch (the user signed in to Insignia and saw the
          // leaderboards on the US disc, 2026-12-13, run/t3_online), no UPnP (no matches between players known);
          // nothing known to sign its saves, so no re-sign; no key art of its own yet (the user's pictures to come)
         GameInfo g = {};
@@ -127,7 +127,7 @@ const GameInfo kGames[kGameCount] = {
         g.help_from_image = Str::HelpFromImageTenchu3; g.hero = 0; g.hero_h = 450; g.extra = Extra::None;
         g.buffer_w = 640; // all four programs, the European disc's (PAL) too: run/t3_snd7, t3_us1, t3_eu2, t3_fr2
         g.aspects = kAspectsTenchu; g.aspect_count = 1; g.aspect_note = Str::AspectNoteTenchu3;
-        g.online = true;
+        g.pad_ports = true; g.online = true;
         return g;
     }(),
 };

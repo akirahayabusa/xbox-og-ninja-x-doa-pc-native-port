@@ -29,6 +29,11 @@ struct GameHooks {
     // case, without folders; folder: the host folder holding it. DiscFile::Other: `other` is the file's name instead.
     DiscFile (*disc_file)(const std::string &name, const std::wstring &folder, std::wstring &other) = nullptr;
     // The shared code's ways a game changes
+    // The PC's pads are the console's: a port each, the keyboard player 1's beside the first (input/ports.h). A game of one
+    // player: every pad port 0's, whichever is picked up
+    bool one_port = false;
+    // The keyboard is two players' (kp1_*, kp2_*: the D-pad, no sticks), and each port's pad has a remapping of its own
+    bool two_boards = false;
     bool interval_two_every_vblank = false; // the presentation interval TWO shown at every vblank (d3d/device.cpp)
     float screen_offset_base = 0.53125f;    // the library's screen-space offset under the game's own (d3d/device.cpp)
     bool other_shapes = false; // widescreen shapes other than 16:9 (hayabusa.ini aspect); false: 16:9 whatever is chosen

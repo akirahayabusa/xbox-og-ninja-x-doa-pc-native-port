@@ -394,7 +394,7 @@ int gpu_choice_index(bool saved = false);
 std::wstring gpu_label(const GpuChoice &ch);
 std::function<void(int)> on_off(const char *key);
 void read_audio_devices();
-int kb_tabs();                         // the Controls page: keyboard players (2 with ports, else 1)
+int kb_tabs();                         // the Controls page: keyboard players (GameInfo::two_boards: 2, else 1)
 int pad_tab();                         // the pad page open: its player 0-3; -1 a keyboard's
 uint16_t kb_key(int player, int input, int slot);
 void kb_set(int player, int input, int slot, uint16_t k);

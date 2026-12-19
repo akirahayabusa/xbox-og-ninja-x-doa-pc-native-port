@@ -2,8 +2,8 @@
 // Xbox port 0 is fed by every PC XInput controller and the pads SDL3 reads (input/sdlpad.cpp), merged with keyboard
 // and mouse while the game window has focus: keys pressed into the pad (input/padkeys.cpp), or the game's own PC input
 // where it has one (games.h GameHooks::pc_input: BLACK's mouse look and key bindings).
-// A program with a port for each player (BuildProfile::pad_ports: Dead or Alive) has each PC pad on a port of its own
-// and the keyboard as two players (input/ports.h), and the game is told when pads come and go.
+// That is a game of one player (GameHooks::one_port: Ninja Gaiden, BLACK). Any other has each PC pad on a port of its own,
+// as on the console (input/ports.h), and is told when pads come and go.
 #include "audio/output.h"
 #include "game_features.h"
 #include "game_cpu.h"
@@ -569,12 +569,23 @@ void note_input(uint32_t port, const XGamepad &g)
 }
 
 // Each player's own port (input/ports.h)
-bool own_ports() { return g_cfg.profile && g_cfg.profile->pad_ports; }
+bool own_ports() { return !g_game_hooks.one_port; }
+
+// --scripted-input: the pads are those the presses name, "p2:a" one for player 1 and one for player 2
+uint32_t scripted_pads()
+{
+    parse_presses();
+    uint32_t pads = 0;
+    for (const Press &p : g_presses)
+        if (p.button.size() > 3 && p.button[0] == 'p' && p.button[1] >= '2' && p.button[1] <= '4' && p.button[2] == ':')
+            pads |= (2u << (p.button[1] - '1')) - 1;
+    return pads;
+}
 
 void update_ports()
 {
-    const uint32_t real = g_cfg.scripted_input ? 0 : g_pc_present.load() | sdlpad::present() << ports::kXInput;
-    ports::update(real, g_cfg.pad_ports, g_cfg.pad_swap);
+    const uint32_t real = g_cfg.scripted_input ? scripted_pads() : g_pc_present.load() | sdlpad::present() << ports::kXInput;
+    ports::update(real, g_cfg.pad_ports, g_cfg.pad_swap, g_game_hooks.two_boards ? ports::kTwoBoards : ports::kOneBoard);
     static int8_t told[ports::kSources]; // player 1 .. 4; 0: none
     for (int s = 0; s < ports::kSources; s++) {
         const int8_t now = (int8_t)(ports::port_of(s) + 1);
@@ -586,7 +597,7 @@ void update_ports()
     }
 }
 
-// A program with a port for each player: the pads given this port, its scripted presses, and players 1's and 2's keys
+// A game of more players: the pads given this port, its scripted presses, and the keys (players 1's and 2's, or player 1's)
 void read_own_port(uint32_t port, XGamepad &g)
 {
     if (port >= (uint32_t)ports::kPorts) return;
@@ -600,7 +611,8 @@ void read_own_port(uint32_t port, XGamepad &g)
     apply_presses(g, port);
     padkeys::Pad p = to_keys(g);
     const bool front = keyboard_front();
-    padkeys::apply_player((int)port, p, front);
+    if (g_game_hooks.two_boards) padkeys::apply_player((int)port, p, front);
+    else padkeys::apply(p, front && port == 0);
     if (port == 0) release_mouse(front);
     from_keys(g, p);
     note_input(port, g);
