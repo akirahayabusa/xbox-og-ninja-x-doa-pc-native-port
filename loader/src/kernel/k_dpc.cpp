@@ -22,8 +22,7 @@ void remove_timer(XKTIMER *t) // caller holds g_q
 
 void __stdcall dpc_worker(void *)
 {
-    xthread_current()->base_priority = 15;
-    SetThreadPriority(GetCurrentThread(), THREAD_PRIORITY_TIME_CRITICAL);
+    enter_interrupt_level();
     for (;;) {
         std::vector<std::pair<XKDPC *, int64_t>> run;
         DWORD wait_ms = 4; // KeTickCount (k_ngb.cpp) is refreshed on every pass: never sleep for long

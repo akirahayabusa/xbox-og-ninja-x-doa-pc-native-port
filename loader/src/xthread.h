@@ -72,6 +72,7 @@ void xthread_register(XThread *t);
 std::vector<XThread *> xthread_all();
 int host_priority(int32_t xbox_increment); // the host's level for an Xbox base priority increment (kernel/k_thread.cpp)
 void restore_host_priority(XThread *t);    // back to the level of its base priority
+void enter_interrupt_level();              // the calling thread does a console interrupt's work: above every game thread
 // A lock of the port's own (the console has none there) held by a game thread of a low priority: waiting for it must not
 // let the threads between the two run. The waiter calls lend_priority(holder) before it sleeps and give_back_priority of the
 // same holder once it has the lock; every holder calls give_back_priority for itself after it left the lock.

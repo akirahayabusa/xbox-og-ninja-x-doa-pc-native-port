@@ -6,6 +6,7 @@
 #include "xthread.h"
 
 #include <algorithm>
+#include <avrt.h>
 #include <intrin.h>
 #include <mutex>
 #include <vector>
@@ -100,6 +101,7 @@ DWORD WINAPI xbox_thread_main(void *param)
 // 2.94 ms a frame, run/boost_ab). So they cannot matter instead: what the game puts above 0 gets Windows' one level no
 // boost reaches, and what it puts below 0 gets no boosts (KeSetBasePriorityThread). Levels above 0 are then equal among
 // themselves: none interrupts another, they take turns. --loose-thread-order: the levels as before.
+// What the console does in an interrupt is above them all (enter_interrupt_level).
 int host_priority(int32_t xbox_increment) // (xthread.h)
 {
     if (xbox_increment > 0 && g_cfg.strict_order && g_game_cpu) return THREAD_PRIORITY_TIME_CRITICAL;
@@ -108,6 +110,21 @@ int host_priority(int32_t xbox_increment) // (xthread.h)
     if (xbox_increment > 2) return THREAD_PRIORITY_HIGHEST;
     if (xbox_increment < -2) return THREAD_PRIORITY_LOWEST;
     return xbox_increment; // -2..2 map 1:1 (THREAD_PRIORITY_LOWEST..HIGHEST)
+}
+
+// On the console the vertical blank and the DPCs interrupt whatever thread runs. At Windows' level for the threads above 0
+// they would wait for the running one's time slice to end: Black's thread at 2 opens its archives for 36 ms at the start,
+// and the tick came 15-28 ms late in 20 starts of 20 (run/idle_probe/boot_strict_*). The levels over it are Windows'
+// multimedia scheduler's, the ones audio threads use; no administrator needed. Where it cannot be had: equal, as said.
+void enter_interrupt_level() // (xthread.h)
+{
+    xthread_current()->base_priority = 15;
+    SetThreadPriority(GetCurrentThread(), THREAD_PRIORITY_TIME_CRITICAL);
+    if (!g_cfg.strict_order || !g_game_cpu) return; // no thread of the game's is at this level
+    DWORD task = 0; // (the registration lasts as long as the thread)
+    if (!AvSetMmThreadCharacteristicsW(L"Pro Audio", &task))
+        logf("[k] thread '%s': no multimedia scheduling (error %lu); a game thread above 0 can hold it up",
+             xthread_current()->name, GetLastError());
 }
 
 void restore_host_priority(XThread *t) // (xthread.h)
