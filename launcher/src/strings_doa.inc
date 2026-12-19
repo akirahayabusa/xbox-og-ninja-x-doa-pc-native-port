@@ -244,10 +244,10 @@ X(ShadowNote,
   L"The shadow map\u2019s size, the Xbox\u2019s being 1\u00D7. Of the four games only Xtreme Beach Volleyball uses one.")
 X(ShadowSoft, L"影子柔化", L"Soft shadows")
 X(SeamFill, L"填补模型接缝", L"Fill model seams")
-X(CompileBudget, L"编译预算（实验性）", L"Compile budget (experimental)")
+X(CompileBudget, L"编译预算（实验性）", L"Compile budget")
 X(CompileBudgetNote,
   L"未收录的着色器改到后台编译，期间可能短暂缺画面",
-  L"shaders not made ahead compile in the background; things may be missing briefly")
+  L"Experimental: shaders not made ahead compile in the background; things may be missing briefly")
 X(HelpShadowQuality,
   L"阴影贴图的大小。四作里只有《死或生 沙滩排球》用阴影贴图画角色在沙滩上的影子，其他三作不用，这一项对它们没有作用。\n\n低 = Xbox 原版大小，影子边缘较粗；中（默认）为 4 倍，高、极高再细一些。\n\n性能：影响很小（在忍者龙剑传上实测，差别在测量误差之内）。",
   L"The shadow map\u2019s size. Of the four games only Dead or Alive Xtreme Beach Volleyball draws one (the characters\u2019 shadows on the sand); for the other three this setting does nothing.\n\nLow is the Xbox\u2019s size, with coarser edges; Medium (the default) is 4 times it, High and Ultra finer still.\n\nPerformance: very little (measured on Ninja Gaiden: within the measurement\u2019s noise).")
