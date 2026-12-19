@@ -13,6 +13,7 @@
 
 #include "common.h"
 
+#include <atomic>
 #include <vector>
 
 class Xbe;
@@ -41,6 +42,9 @@ struct XThread {
     bool cdecl_entry = false; // start_routine is the XBE entry point (cdecl, no arguments)
     int base_priority = 0; // Xbox priority increment
     bool boost_disabled = false; // KeSetDisableBoostThread: the game turned its priority boosts off
+    std::atomic<bool> lent{false}; // it runs at a waiter's priority until it leaves the lock (lend_priority)
+    std::atomic<uint64_t> priorities_logged{0}; // a bit for each base priority the log named (KeSetBasePriorityThread)
+    XThread *next = nullptr; // the list of all of them, newest first (xthread.cpp)
     // A new thread kept suspended behind its creator until the creator waits (kernel/k_thread.cpp creator_first): the
     // creator (held_by) and its count of such threads (held), under k_thread.cpp's lock; held is read unlocked by its own
     // thread, which alone adds to it.
@@ -66,6 +70,12 @@ XThread *xthread_from_handle(HANDLE h);
 void xthread_register(XThread *t);
 std::vector<XThread *> xthread_all();
 int host_priority(int32_t xbox_increment); // the host's level for an Xbox base priority increment (kernel/k_thread.cpp)
+void restore_host_priority(XThread *t);    // back to the level of its base priority
+// A lock of the port's own (the console has none there) held by a game thread of a low priority: waiting for it must not
+// let the threads between the two run. The waiter calls lend_priority(holder) before it sleeps and give_back_priority of the
+// same holder once it has the lock; every holder calls give_back_priority for itself after it left the lock.
+void lend_priority(XThread *holder);
+void give_back_priority(XThread *holder);
 void xthread_set_dpc_active(bool active);
 inline void *xthread_kthread(XThread *t) { return t->ethread; }
 

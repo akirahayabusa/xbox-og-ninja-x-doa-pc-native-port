@@ -7,7 +7,6 @@
 #include <cstring>
 #include <map>
 #include <mutex>
-#include <set>
 
 namespace {
 
@@ -29,8 +28,9 @@ const Remap kRemaps[] = {
 thread_local XThread *t_current;
 std::mutex g_reg_mutex;
 std::map<DWORD, XThread *> g_by_tid;
-std::set<const void *> g_valid;
+std::atomic<XThread *> g_all; // every one made, newest first; none is ever freed
 CRITICAL_SECTION g_dispatch_lock;
+std::atomic<XThread *> g_dispatch_owner;
 
 } // namespace
 
@@ -71,8 +71,8 @@ XThread *xthread_create_context(uint32_t tls_size)
     }
     *(uint32_t *)(t->ethread + KTHREAD_TLS_DATA) = (uint32_t)(uintptr_t)t->tls_data;
     *(uint32_t *)(t->prcb + 0) = (uint32_t)(uintptr_t)t->ethread;
-    std::lock_guard<std::mutex> g(g_reg_mutex);
-    g_valid.insert(t->ethread);
+    t->next = g_all.load();
+    while (!g_all.compare_exchange_weak(t->next, t)) {}
     return t;
 }
 
@@ -80,7 +80,6 @@ void xthread_register(XThread *t)
 {
     std::lock_guard<std::mutex> g(g_reg_mutex);
     g_by_tid[t->host_tid] = t;
-    g_valid.insert(t->ethread);
 }
 
 void xthread_bind(XThread *t)
@@ -137,8 +136,11 @@ XThread *xthread_current()
 
 XThread *xthread_from_kthread(const void *kthread)
 {
-    std::lock_guard<std::mutex> g(g_reg_mutex);
-    if (g_valid.count(kthread)) return (XThread *)kthread; // ethread is the first member
+    // ethread is the first member. No lock: KeSetBasePriorityThread comes here in the sound servers' passes, and a lower
+    // thread holding one would keep them waiting while the threads between them run.
+    if (t_current && kthread == t_current->ethread) return t_current;
+    for (XThread *t = g_all.load(); t; t = t->next)
+        if (kthread == t->ethread) return t;
     return nullptr;
 }
 
@@ -165,7 +167,13 @@ uint8_t xthread_raise_irql(uint8_t new_irql)
     XThread *t = xthread_current();
     uint8_t old = t->irql;
     if (new_irql >= 2 && !t->holds_dispatch_lock) {
-        EnterCriticalSection(&g_dispatch_lock);
+        if (!TryEnterCriticalSection(&g_dispatch_lock)) {
+            XThread *holder = g_dispatch_owner.load();
+            lend_priority(holder);
+            EnterCriticalSection(&g_dispatch_lock);
+            give_back_priority(holder);
+        }
+        g_dispatch_owner.store(t, std::memory_order_relaxed);
         t->holds_dispatch_lock = true;
     }
     t->irql = new_irql;
@@ -180,7 +188,9 @@ void xthread_lower_irql(uint8_t new_irql)
     TlsSetValue(g_slot[XSLOT_IRQL], (void *)(uintptr_t)new_irql);
     if (new_irql < 2 && t->holds_dispatch_lock) {
         t->holds_dispatch_lock = false;
+        g_dispatch_owner.store(nullptr, std::memory_order_relaxed);
         LeaveCriticalSection(&g_dispatch_lock);
+        give_back_priority(t);
     }
 }
 

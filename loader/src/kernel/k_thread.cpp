@@ -109,6 +109,33 @@ int host_priority(int32_t xbox_increment) // (xthread.h)
     if (xbox_increment < -2) return THREAD_PRIORITY_LOWEST;
     return xbox_increment; // -2..2 map 1:1 (THREAD_PRIORITY_LOWEST..HIGHEST)
 }
+
+void restore_host_priority(XThread *t) // (xthread.h)
+{
+    // The game may give it another one meanwhile: KeSetBasePriorityThread writes base_priority before the host's level, so
+    // a level this puts over a newer one is seen here and put right. (An XThread and its host_handle are never freed.)
+    int given;
+    do {
+        given = t->base_priority;
+        SetThreadPriority(t->host_handle, host_priority(given));
+    } while (given != t->base_priority);
+}
+
+void lend_priority(XThread *holder) // (xthread.h)
+{
+    if (!holder || !holder->host_handle || !g_cfg.strict_order || !g_game_cpu) return;
+    const XThread *me = xthread_current_or_null();
+    if (!me || host_priority(me->base_priority) != THREAD_PRIORITY_TIME_CRITICAL ||
+        host_priority(holder->base_priority) == THREAD_PRIORITY_TIME_CRITICAL)
+        return;
+    SetThreadPriority(holder->host_handle, THREAD_PRIORITY_TIME_CRITICAL);
+    holder->lent.store(true); // after the level: a holder that left the lock in between gets it taken back by the waiter
+}
+
+void give_back_priority(XThread *holder)
+{
+    if (holder && holder->lent.load(std::memory_order_relaxed) && holder->lent.exchange(false)) restore_host_priority(holder);
+}
 namespace {
 
 std::atomic<int> g_thread_counter;
@@ -280,16 +307,12 @@ int32_t __stdcall KeSetBasePriorityThread(void *Thread, int32_t Increment)
     }
     int32_t old = t->base_priority;
     // which priorities the game asks for (docs/07 #7): each thread and value once
-    static std::mutex mu;
-    static std::vector<std::pair<XThread *, int32_t>> seen;
-    {
-        std::lock_guard<std::mutex> lk(mu);
-        if (seen.size() < 64 && std::find(seen.begin(), seen.end(), std::make_pair(t, Increment)) == seen.end()) {
-            seen.push_back({t, Increment});
-            logf("[k] thread '%s' base priority %d -> %d (host %d), from %08x", t->name, old, Increment, host_priority(Increment),
-                 (uint32_t)(uintptr_t)_ReturnAddress());
-        }
-    }
+    // (no lock here or below that a thread of a low priority could hold: the sound servers come here in their passes)
+    static std::atomic<int> logged{0};
+    const uint64_t bit = 1ull << (std::clamp(Increment, -31, 31) + 31);
+    if (!(t->priorities_logged.load(std::memory_order_relaxed) & bit) && !(t->priorities_logged.fetch_or(bit) & bit) && logged++ < 64)
+        logf("[k] thread '%s' base priority %d -> %d (host %d), from %08x", t->name, old, Increment, host_priority(Increment),
+             (uint32_t)(uintptr_t)_ReturnAddress());
     t->base_priority = Increment;
     if (t->host_handle) {
         SetThreadPriority(t->host_handle, host_priority(Increment));
@@ -297,7 +320,7 @@ int32_t __stdcall KeSetBasePriorityThread(void *Thread, int32_t Increment)
         if (g_cfg.strict_order && (below || old < 0)) // no boosts below 0 (host_priority)
             SetThreadPriorityBoost(t->host_handle, below || (g_cfg.honour_boost_off && t->boost_disabled));
     }
-    {
+    if (t->held_by) {
         // a thread kept back given a higher priority than its creator's: on the console it takes the CPU now
         std::lock_guard<std::mutex> lk(g_hold_mu);
         if (t->held_by && Increment > t->held_by->base_priority) let_go_locked(t, "given a priority above its creator's");

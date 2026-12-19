@@ -199,6 +199,7 @@ struct VoiceLock {
     std::recursive_mutex m;
     int depth = 0;                       // the owner's nesting; only the owner touches it
     std::atomic<bool> mixer_owns{false}; // the owner is the mixer (a host thread on another CPU)
+    std::atomic<XThread *> owner{nullptr}; // the owner, a game thread: one of a low priority gets its waiter's (xthread.h)
     void lock()
     {
         if (!m.try_lock()) {
@@ -215,14 +216,23 @@ struct VoiceLock {
     }
     void unlock()
     {
-        if (--depth == 0) mixer_owns.store(false, std::memory_order_relaxed);
+        XThread *done = nullptr;
+        if (--depth == 0) {
+            mixer_owns.store(false, std::memory_order_relaxed);
+            done = owner.load(std::memory_order_relaxed);
+            owner.store(nullptr, std::memory_order_relaxed);
+        }
         m.unlock();
+        if (done) give_back_priority(done);
     }
 
   private:
     void took()
     {
-        if (depth++ == 0) mixer_owns.store(t_mixer, std::memory_order_relaxed);
+        if (depth++ == 0) {
+            mixer_owns.store(t_mixer, std::memory_order_relaxed);
+            owner.store(t_mixer ? nullptr : xthread_current_or_null(), std::memory_order_relaxed);
+        }
     }
     void wait()
     {
@@ -234,7 +244,8 @@ struct VoiceLock {
         LARGE_INTEGER a, b;
         QueryPerformanceCounter(&a);
         bool got = false;
-        if (g_cfg.dsound_spin && mixer_owns.load(std::memory_order_relaxed)) {
+        // no owner named: one is just taking or leaving it, as likely the mixer as not
+        if (g_cfg.dsound_spin && !owner.load(std::memory_order_relaxed)) {
             for (unsigned i = 1;; i++) {
                 _mm_pause();
                 if (m.try_lock()) {
@@ -243,7 +254,7 @@ struct VoiceLock {
                     break;
                 }
                 if (!(i & 63)) {
-                    if (!mixer_owns.load(std::memory_order_relaxed)) break; // a game thread took it after the mixer: sleep
+                    if (owner.load(std::memory_order_relaxed)) break; // a game thread took it after the mixer: sleep
                     QueryPerformanceCounter(&b);
                     if (b.QuadPart - a.QuadPart > kSpinTicks) {
                         g_spin_out.fetch_add(1, std::memory_order_relaxed);
@@ -254,7 +265,10 @@ struct VoiceLock {
         }
         if (!got) {
             if (!mixer_owns.load(std::memory_order_relaxed)) g_slept_game.fetch_add(1, std::memory_order_relaxed);
+            XThread *holder = owner.load(std::memory_order_relaxed);
+            lend_priority(holder);
             m.lock();
+            give_back_priority(holder);
         }
         QueryPerformanceCounter(&b);
         uint64_t d = (uint64_t)(b.QuadPart - a.QuadPart), mx = g_wait_max.load(std::memory_order_relaxed);

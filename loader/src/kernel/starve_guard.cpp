@@ -7,6 +7,7 @@
 // cause). On the console such a thread ends its work in milliseconds. So one that used the CPU for two whole seconds is
 // taken as stuck: it goes to the lowest priority for a moment, the others run and can finish what it waits for, and it gets
 // its priority back. A game that runs never comes here; the log says when one did, and where the thread was.
+// Every thread at the host's top level is watched: with the console's thread order (host_priority) those above 0.
 #include "kernel/starve_guard.h"
 
 #include "common.h"
@@ -38,15 +39,9 @@ void let_others_run(XThread *t)
     }
     SetThreadPriority(t->host_handle, THREAD_PRIORITY_LOWEST);
     Sleep(kOthersMs);
-    int given;
-    // The game may give it another one meanwhile: KeSetBasePriorityThread writes base_priority before the host's level, so
-    // a level this puts over a newer one is seen here and put right. (An XThread and its host_handle are never freed.)
-    do {
-        given = t->base_priority;
-        SetThreadPriority(t->host_handle, host_priority(given));
-    } while (given != t->base_priority);
-    logf("[k] thread '%s' kept the game's CPU for %d ms at priority 16 (at 0x%08lx): the others ran for a moment, now %d", t->name,
-         (int)(kEveryMs * kStuckLooks), c.Eip, given);
+    restore_host_priority(t);
+    logf("[k] thread '%s' kept the game's CPU for %d ms (at 0x%08lx): the others ran for a moment; priority %d", t->name,
+         (int)(kEveryMs * kStuckLooks), c.Eip, t->base_priority);
 }
 
 DWORD WINAPI guard(void *)
