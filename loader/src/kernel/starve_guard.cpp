@@ -7,7 +7,9 @@
 // cause). On the console such a thread ends its work in milliseconds. So one that used the CPU for two whole seconds is
 // taken as stuck: it goes to the lowest priority for a moment, the others run and can finish what it waits for, and it gets
 // its priority back. A game that runs never comes here; the log says when one did, and where the thread was.
-// Every thread at the host's top level is watched: with the console's thread order (host_priority) those above 0.
+// Every thread the game has at the host's top level is watched: those at 16, and where the console's order is strict
+// (strict_thread_order) all above 0. Not covered: a thread below 0 that has a lock of Windows' and gets no CPU (k_thread.cpp
+// host_part is for the case seen).
 #include "kernel/starve_guard.h"
 
 #include "common.h"

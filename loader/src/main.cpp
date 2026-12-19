@@ -87,6 +87,10 @@ void usage()
            "  --honour-boost-off a game turning its threads' priority boosts off does it on the host too (default: not)\n"
            "  --cri-idle-as-game the CRI idle thread keeps a raise that came too late (as before)\n"
            "  --no-starve-guard  a game thread at the highest priority may keep the game's CPU for good (as before)\n"
+           "  --loose-thread-order Dead or Alive 3 and Xtreme: Windows' boosts may lift a thread over one the game set above\n"
+           "                    it (as before; default: the console's order)\n"
+           "  --thread-start-own-level a thread starts and ends at the game's priority for it, so a low one can keep the others\n"
+           "                    from starting while the game waits for them (as before)\n"
            "  --no-dsound-spin  a game thread sleeps for the sound mixer's lock (as before; default: it waits on its CPU)\n"
            "  --original-load   the engine measures its load with the port's Direct3D time in it (it then sheds\n"
            "                    the shadow and HUD on a slower PC; comparing)\n"
@@ -255,6 +259,7 @@ bool parse_args()
         else if (a == L"--cri-idle-as-game") g_cfg.cri_idle_lowered = false;
         else if (a == L"--no-starve-guard") g_cfg.starve_guard = false;
         else if (a == L"--loose-thread-order") g_cfg.strict_order = false;
+        else if (a == L"--thread-start-own-level") g_cfg.thread_start_raised = false;
         else if (a == L"--no-dsound-spin") g_cfg.dsound_spin = false;
         else if (a == L"--ring-discard") g_cfg.ring_rotate = false;
         else if (a == L"--trace-d3d") g_trace_d3d = true;

@@ -27,8 +27,8 @@
 // the servers: it stopped a stream in such a pass, the ring's check failed and the library stopped in its error callback
 // (Xtreme 0x1896DB, then jmp $ at 0x189310; run/cri_hunt2 fix_r7, run/cri_hunt3 r6). What keeps the order now is not here:
 // the threads' host levels (host_priority, kernel/k_thread.cpp) and the port's own locks (lend_priority, xthread.h). With
-// them the main thread ran in 0 or 1 of some 5200 passes of a server in 95 s, without the levels in 7 to 20 (run/idle_probe
-// pass_*; the one or two seen in Xtreme lasted under 1 ms).
+// them the main thread ran in 8 of some 173000 passes of the servers (16 runs of 95 s, 1.2 ms at most), without the levels in
+// 7 to 20 of 5200 of each server in one run, up to 8.9 ms (run/idle_probe/pass_*).
 // The later library of Ninja Gaiden Black, Ninja Gaiden 2004 and Dead or Alive 1 and 2 (ADXT 9.03 to 9.50) holds a critical
 // section round the server's whole pass (Black 0x333015 / 0x33301F), and the ring's reset takes the same lock itself (Black
 // 0x330030, 2004 0x30CDA0, Dead or Alive 1 0x109410, 2 0x2FBC20).

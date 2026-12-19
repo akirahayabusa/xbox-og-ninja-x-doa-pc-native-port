@@ -1,6 +1,7 @@
 // Threads. Every Xbox thread is a real Windows thread with an XThread context bound to it.
 #include "kernel/kexports.h"
 #include "kernel/nt.h"
+#include "build_profile.h"
 #include "image.h"
 #include "xbe.h"
 #include "xthread.h"
@@ -74,10 +75,29 @@ bool hold_for_creator(XThread *t)
     return true;
 }
 
+// ---- Windows' part of a thread's life: its start and its end ----------------------------------------------------------
+// Windows starts and ends a thread under locks of its own (the loader's, for every DLL's thread attach and detach), which the
+// console does not have. At the game's priorities a thread below 0 could lose the CPU to the busy main thread while it held
+// one, and a thread above 0 the main thread was waiting for could not start: Ninja Gaiden 2004 stood still for 2.8 and 19 s
+// at its start (run/guard_long/strict/ng04, blk_strict_1/ng04; in 2000 forced rounds up to 23 s at the levels of 1.2.1 too,
+// run/idle_probe/start_*: the thread at -2 had the loader's lock). Windows' help for a starved thread came after up to 22 s.
+// So a thread is at the top until just before the game's first instruction and from just after its last one; the priority
+// the game gives it meanwhile is kept and counts from there (host_level). --thread-start-own-level: as before.
+void host_part(XThread *t, bool begins)
+{
+    if (!g_cfg.thread_start_raised || !g_game_cpu) return;
+    t->in_host = begins;
+    restore_host_priority(t);
+    // Into the game: behind the ready threads of its level, its creator for one, as if it had only been made ready now. One
+    // above 0 goes on at once, as on the console (Sleep(0) can let a lower one run); so do the loader's own.
+    if (!begins && in_xbe_image(t->start_routine) && t->base_priority <= 0) Sleep(0);
+}
+
 DWORD WINAPI xbox_thread_main(void *param)
 {
     XThread *t = (XThread *)param;
     xthread_bind(t);
+    host_part(t, false);
     logf("thread '%s' start: routine 0x%08x context 0x%08x system 0x%08x tls %u", t->name, t->start_routine, t->start_context,
          t->system_routine, t->tls_size);
     if (t->system_routine)
@@ -89,22 +109,32 @@ DWORD WINAPI xbox_thread_main(void *param)
         ((XPKSTART_ROUTINE)(uintptr_t)t->start_routine)((void *)(uintptr_t)t->start_context);
     logf("thread '%s' returned", t->name);
     kthread_creator_waits();
+    host_part(t, true);
     xthread_mark_terminated(t, 0);
     return 0;
 }
 
 } // namespace
-// The console runs the highest of the game's threads and no other, and its libraries rely on that. Windows adds boosts of
-// its own (a satisfied wait, the foreground program, a starved thread) that lift a thread over one the game set above it:
-// Xtreme's main thread, at 0, ran in the middle of its sound server's pass, at 1 (kernel/cri_lock.cpp). Boosts cannot be
-// turned off for the main thread, which would lose the CPU to other programs (Ninja Gaiden 2004 on the Iris Xe: 2.21 ->
-// 2.94 ms a frame, run/boost_ab). So they cannot matter instead: what the game puts above 0 gets Windows' one level no
-// boost reaches, and what it puts below 0 gets no boosts (KeSetBasePriorityThread). Levels above 0 are then equal among
-// themselves: none interrupts another, they take turns. --loose-thread-order: the levels as before.
-// What the console does in an interrupt is above them all (enter_interrupt_level).
+
+// The console runs the highest of the game's threads and no other, and the CRI library of Dead or Alive 3 and Xtreme relies
+// on that: its lock is a priority and its sound servers' passes are partly without one (kernel/cri_lock.cpp). Windows adds
+// boosts of its own (a satisfied wait, the foreground program) that lift a thread over one the game set above it: Xtreme's
+// main thread, at 0, ran in the middle of a server's pass, at 1. Boosts cannot be turned off for the main thread, which would
+// lose the CPU to other programs (Ninja Gaiden 2004 on the Iris Xe: 2.21 -> 2.94 ms a frame, run/boost_ab). So they cannot
+// matter instead: what these games put above 0 gets Windows' one level no boost reaches. Levels above 0 are then equal among
+// themselves: none interrupts another, they take turns. (The library's thread at 2 never runs: the port's lock replaces it.
+// The servers began 24 of some 86000 passes while the idle thread was at 16: each time that one was still in the middle of
+// raising itself, without the lock, as if they had woken just before; run/idle_probe/pass_*_strict_g*.) What the console
+// does in an interrupt is above them all (enter_interrupt_level). The other games' library has real locks there and no strict order here: read in their code, not
+// measured (project/docs/47). --loose-thread-order: nowhere.
+bool strict_thread_order() // (xthread.h)
+{
+    return g_cfg.strict_order && g_game_cpu && g_cfg.profile && g_cfg.profile->cri_lock;
+}
+
 int host_priority(int32_t xbox_increment) // (xthread.h)
 {
-    if (xbox_increment > 0 && g_cfg.strict_order && g_game_cpu) return THREAD_PRIORITY_TIME_CRITICAL;
+    if (xbox_increment > 0 && strict_thread_order()) return THREAD_PRIORITY_TIME_CRITICAL;
     if (xbox_increment >= 15) return THREAD_PRIORITY_TIME_CRITICAL;
     if (xbox_increment <= -15) return THREAD_PRIORITY_IDLE;
     if (xbox_increment > 2) return THREAD_PRIORITY_HIGHEST;
@@ -112,44 +142,52 @@ int host_priority(int32_t xbox_increment) // (xthread.h)
     return xbox_increment; // -2..2 map 1:1 (THREAD_PRIORITY_LOWEST..HIGHEST)
 }
 
-// On the console the vertical blank and the DPCs interrupt whatever thread runs. At Windows' level for the threads above 0
-// they would wait for the running one's time slice to end: Black's thread at 2 opens its archives for 36 ms at the start,
-// and the tick came 15-28 ms late in 20 starts of 20 (run/idle_probe/boot_strict_*). The levels over it are Windows'
-// multimedia scheduler's, the ones audio threads use; no administrator needed. Where it cannot be had: equal, as said.
+// On the console the vertical blank and the DPCs interrupt whatever thread runs. With the strict order the threads above 0
+// are at the level these had, and they would wait for the running one's time slice to end: with the order in every game
+// Black's thread at 2 opened its archives for 36 ms at the start, and the tick came 15-28 ms late in 20 starts of 20
+// (run/idle_probe/boot_strict_*). The levels over it are Windows' multimedia scheduler's, the ones audio threads use; no
+// administrator needed. Where it cannot be had: equal, as said. On Wine the call succeeds and does nothing (a stub, its
+// dlls/avrt/main.c), so there they stay equal too, and nothing logs it.
 void enter_interrupt_level() // (xthread.h)
 {
     xthread_current()->base_priority = 15;
     SetThreadPriority(GetCurrentThread(), THREAD_PRIORITY_TIME_CRITICAL);
-    if (!g_cfg.strict_order || !g_game_cpu) return; // no thread of the game's is at this level
+    if (!strict_thread_order()) return; // only a game thread at 16 is at this level, as before
     DWORD task = 0; // (the registration lasts as long as the thread)
     if (!AvSetMmThreadCharacteristicsW(L"Pro Audio", &task))
         logf("[k] thread '%s': no multimedia scheduling (error %lu); a game thread above 0 can hold it up",
              xthread_current()->name, GetLastError());
 }
 
+// The level a thread should have now: the top while it starts or ends (host_part) and while a thread at the top waits for a
+// lock it holds (lend_priority), else the game's
+static int host_level(const XThread *t)
+{
+    return t->in_host || t->lent.load() ? THREAD_PRIORITY_TIME_CRITICAL : host_priority(t->base_priority);
+}
+
 void restore_host_priority(XThread *t) // (xthread.h)
 {
-    // The game may give it another one meanwhile: KeSetBasePriorityThread writes base_priority before the host's level, so
-    // a level this puts over a newer one is seen here and put right. (An XThread and its host_handle are never freed.)
-    int given;
+    // What the level depends on is always written before this is called. So if it changes meanwhile, whoever puts a level last
+    // sees that here and puts it right. (An XThread and its host_handle are never freed.)
+    int level;
     do {
-        given = t->base_priority;
-        SetThreadPriority(t->host_handle, host_priority(given));
-    } while (given != t->base_priority);
+        level = host_level(t);
+        SetThreadPriority(t->host_handle, level);
+    } while (level != host_level(t));
 }
 
 void lend_priority(XThread *holder, Lent lock) // (xthread.h)
 {
     // Only between threads of the game's CPU: one beside it (the mixer) keeps none of them off it, and what it lends could
     // reach a holder that has left the lock and runs on
-    if (!holder || holder->off_game_cpu || !holder->host_handle || !g_cfg.strict_order || !g_game_cpu) return;
+    if (!holder || holder->off_game_cpu || !holder->host_handle || !strict_thread_order()) return;
     const XThread *me = xthread_current_or_null();
     if (!me || me->off_game_cpu || host_priority(me->base_priority) != THREAD_PRIORITY_TIME_CRITICAL ||
         host_priority(holder->base_priority) == THREAD_PRIORITY_TIME_CRITICAL)
         return;
     holder->lent.fetch_or(lock);
-    SetThreadPriority(holder->host_handle, THREAD_PRIORITY_TIME_CRITICAL);
-    if (!holder->lent.load()) restore_host_priority(holder); // it left the lock in between
+    restore_host_priority(holder);
 }
 
 void give_back_priority(XThread *holder, Lent lock)
@@ -223,6 +261,7 @@ NTSTATUS kthread_create(HANDLE *out_handle, DWORD *out_tid, uint32_t stack_size,
     }
     t->host_handle = h;
     t->host_tid = tid;
+    host_part(t, true); // until xbox_thread_main
     // On the game's CPU from its first instruction (xthread_bind sets the same mask once it runs): never beside its
     // creator on another core, as on the single-CPU console (--thread-resume-first: as before, set by the thread itself)
     DWORD_PTR m = g_game_cpu ? g_game_cpu : g_game_threads_mask;
@@ -282,6 +321,7 @@ void __stdcall PsTerminateSystemThread(NTSTATUS ExitStatus)
     logf("[k] PsTerminateSystemThread(0x%08x) thread '%s'", ExitStatus, t->name);
     if (t->holds_dispatch_lock) xthread_lower_irql(0);
     kthread_creator_waits();
+    host_part(t, true);
     xthread_mark_terminated(t, ExitStatus);
     ExitThread((DWORD)ExitStatus);
 }
@@ -298,7 +338,7 @@ int32_t __stdcall KeQueryBasePriorityThread(void *Thread)
 // most others (run/boostlist). On the host the thread keeps Windows' boosts all the same: they lift the game's threads
 // over other programs' on the shared CPU, which the console does not have, and without them Ninja Gaiden 2004 took 2.33
 // -> 2.92 ms a frame on the Iris Xe, Dead or Alive 3 4.6 -> 5.2 (run/ab_thr split4, doa3x). The order
-// the console gives the game's threads is kept by their host levels, which no boost gets over (host_priority). The call is
+// the console gives the game's threads is kept by their host levels where a game relies on it (strict_thread_order). The call is
 // kept and logged; --honour-boost-off: the host thread gets no boosts either, as on the console.
 uint32_t __stdcall KeSetDisableBoostThread(void *Thread, BOOLEAN Disable)
 {
@@ -313,8 +353,7 @@ uint32_t __stdcall KeSetDisableBoostThread(void *Thread, BOOLEAN Disable)
     if (old != t->boost_disabled)
         logf("[k] thread '%s' (base priority %d): priority boosts %s, from %08x", t->name, t->base_priority,
              t->boost_disabled ? "off" : "on", (uint32_t)(uintptr_t)_ReturnAddress());
-    if (t->host_handle && g_cfg.honour_boost_off)
-        SetThreadPriorityBoost(t->host_handle, t->boost_disabled || (g_cfg.strict_order && t->base_priority < 0));
+    if (t->host_handle && g_cfg.honour_boost_off) SetThreadPriorityBoost(t->host_handle, t->boost_disabled);
     return old;
 }
 
@@ -335,12 +374,7 @@ int32_t __stdcall KeSetBasePriorityThread(void *Thread, int32_t Increment)
         logf("[k] thread '%s' base priority %d -> %d (host %d), from %08x", t->name, old, Increment, host_priority(Increment),
              (uint32_t)(uintptr_t)_ReturnAddress());
     t->base_priority = Increment;
-    if (t->host_handle) {
-        SetThreadPriority(t->host_handle, host_priority(Increment));
-        const bool below = Increment < 0;
-        if (g_cfg.strict_order && (below || old < 0)) // no boosts below 0 (host_priority)
-            SetThreadPriorityBoost(t->host_handle, below || (g_cfg.honour_boost_off && t->boost_disabled));
-    }
+    if (t->host_handle) restore_host_priority(t);
     if (t->held_by) {
         // a thread kept back given a higher priority than its creator's: on the console it takes the CPU now
         std::lock_guard<std::mutex> lk(g_hold_mu);

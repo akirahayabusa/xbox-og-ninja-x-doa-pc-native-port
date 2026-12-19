@@ -43,6 +43,7 @@ struct XThread {
     int base_priority = 0; // Xbox priority increment
     bool boost_disabled = false; // KeSetDisableBoostThread: the game turned its priority boosts off
     bool off_game_cpu = false;   // a thread of the port's beside the game's CPU (game_cpu::leave): the order is not its
+    std::atomic<bool> in_host{false}; // it starts or ends: Windows' work, at the top level (k_thread.cpp host_part)
     std::atomic<uint8_t> lent{0}; // it runs at a waiter's priority until it leaves these locks (Lent bits, lend_priority)
     std::atomic<uint64_t> priorities_logged{0}; // a bit for each base priority the log named (KeSetBasePriorityThread)
     XThread *next = nullptr; // the list of all of them, newest first (xthread.cpp)
@@ -70,8 +71,9 @@ XThread *xthread_from_kthread(const void *kthread);
 XThread *xthread_from_handle(HANDLE h);
 void xthread_register(XThread *t);
 std::vector<XThread *> xthread_all();
+bool strict_thread_order(); // the game relies on the console's thread order and has it here (kernel/k_thread.cpp)
 int host_priority(int32_t xbox_increment); // the host's level for an Xbox base priority increment (kernel/k_thread.cpp)
-void restore_host_priority(XThread *t);    // back to the level of its base priority
+void restore_host_priority(XThread *t);    // the host's level it should have now
 void enter_interrupt_level();              // the calling thread does a console interrupt's work: above every game thread
 // A lock of the port's own (the console has none there) held by a game thread of a low priority: waiting for it must not
 // let the threads between the two run. The waiter calls lend_priority(holder) before it sleeps and give_back_priority of the

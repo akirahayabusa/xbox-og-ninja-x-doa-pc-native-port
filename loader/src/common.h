@@ -66,7 +66,10 @@ struct Config {
     bool honour_boost_off = false; // --honour-boost-off: a game's KeSetDisableBoostThread is done on the host too (kernel/k_thread.cpp)
     bool cri_idle_lowered = true; // --cri-idle-as-game: the CRI idle thread keeps a priority given too late (kernel/cri_lock.cpp)
     bool starve_guard = true; // --no-starve-guard: kernel/starve_guard.cpp
-    bool strict_order = true; // --loose-thread-order: a boosted game thread may outrank a higher one (host_priority, k_thread.cpp)
+    bool strict_order = true; // --loose-thread-order: a boosted game thread may outrank a higher one, where the game relies on
+                              // the order (strict_thread_order, kernel/k_thread.cpp)
+    bool thread_start_raised = true; // --thread-start-own-level: Windows starts and ends a game thread at the game's level for
+                                     // it (host_part, kernel/k_thread.cpp)
     bool dsound_spin = true;   // --no-dsound-spin: a game thread sleeps for the mixer's voice lock, as before (audio/dsound.cpp)
     bool ring_rotate = true;   // --ring-discard: one draw ring set renamed with D3DLOCK_DISCARD, made at the first draw, as
                                // before 2.2.31 (comparisons; d3d/draw.cpp)
