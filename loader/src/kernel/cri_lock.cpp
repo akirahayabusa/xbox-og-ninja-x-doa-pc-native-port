@@ -57,6 +57,7 @@
 #include "kernel/nt.h"
 #include "xthread.h"
 
+#include <atomic>
 #include <chrono>
 #include <condition_variable>
 #include <initializer_list>
@@ -66,45 +67,54 @@ namespace {
 
 std::mutex g_m;
 std::condition_variable g_free;
-DWORD g_owner;
-int g_depth;
+std::atomic<DWORD> g_owner; // set and cleared under g_m
+int g_depth;                 // only the owner touches it
 int g_priority;              // the owner's, before it entered
 thread_local int t_passed;   // entered without owning it (below)
 
+// As the library's own: first above every other thread, then the lock. The other way round a thread of the lowest priority
+// could have the lock and not yet the priority, lose the CPU to the main thread, and leave the sound servers waiting here
+// in the middle of their passes while the main thread ran (run/idle_probe/pass_doa3_strictw: 9 such passes of 5270).
 void __cdecl cri_lock(void *)
 {
     const DWORD me = GetCurrentThreadId();
-    {
-        std::unique_lock<std::mutex> lk(g_m);
-        if (g_owner == me) {
-            g_depth++;
-            return;
-        }
-        // The original lets a thread in whenever it runs at all. One the holder waits for would hang here, so it passes too
-        if (t_passed || !g_free.wait_for(lk, std::chrono::seconds(1), [] { return !g_owner; })) {
-            if (!t_passed++) KNOTE_ONCE("CRI lock: held for a second by thread %lu, thread %lu goes on without it", g_owner, me);
-            return;
-        }
-        g_owner = me;
-        g_depth = 1;
+    if (g_owner == me) { // only this thread makes it so, or ends it
+        g_depth++;
+        return;
+    }
+    if (t_passed) {
+        t_passed++;
+        return;
     }
     XThread *t = xthread_current();
-    g_priority = t->base_priority; // ours alone while we own it
+    const int was = t->base_priority;
     xk::KeSetBasePriorityThread(xthread_kthread(t), 16);
+    {
+        std::unique_lock<std::mutex> lk(g_m);
+        // The original lets a thread in whenever it runs at all. One the holder waits for would hang here, so it passes too
+        if (g_free.wait_for(lk, std::chrono::seconds(1), [] { return !g_owner; })) {
+            g_owner = me;
+            g_depth = 1;
+            g_priority = was;
+            return;
+        }
+        t_passed = 1;
+        KNOTE_ONCE("CRI lock: held for a second by thread %lu, thread %lu goes on without it", g_owner.load(), me);
+    }
+    xk::KeSetBasePriorityThread(xthread_kthread(t), was);
 }
 
 void __cdecl cri_unlock(void *)
 {
-    int priority;
+    if (g_owner != GetCurrentThreadId()) {
+        if (t_passed) t_passed--;
+        else KNOTE_ONCE("CRI lock: left by thread %lu, which does not hold it", GetCurrentThreadId());
+        return;
+    }
+    if (--g_depth) return;
+    const int priority = g_priority;
     {
         std::lock_guard<std::mutex> lk(g_m);
-        if (g_owner != GetCurrentThreadId()) {
-            if (t_passed) t_passed--;
-            else KNOTE_ONCE("CRI lock: left by thread %lu, which does not hold it", GetCurrentThreadId());
-            return;
-        }
-        if (--g_depth) return;
-        priority = g_priority;
         g_owner = 0;
     }
     g_free.notify_one();
