@@ -207,6 +207,8 @@ function(ngb_game_program target game name desc icon)
     /INCREMENTAL:NO)
 endfunction()
 # Each game: its sources, HLE tables and programs (games/<game>/game.cmake; a new game is a folder with one, docs/43 stage 4)
+# The glob is sorted (black, doa, ninja_gaiden, tenchu); nothing depends on that order: a name two games' tables
+# register stops reach_test (xd3d::hle_registered_twice), so no table overrides another's.
 file(GLOB NGB_GAME_CMAKES CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/src/games/*/game.cmake")
 foreach(game_cmake ${NGB_GAME_CMAKES})
   include("${game_cmake}")
