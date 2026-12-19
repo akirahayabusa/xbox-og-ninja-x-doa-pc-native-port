@@ -39,9 +39,6 @@ struct CriCountedLock {
 struct CriLockSites {
     uint32_t lock, unlock;
     CriCountedLock counted[2]; // {0, 0, 0}: none
-    // The library's server thread's pass ("push 2; call exec; add esp, 4; ret"), raised above the game's threads while
-    // it runs (kernel/cri_lock.cpp); 0: no server thread (Dead or Alive 3 decodes on its main thread)
-    uint32_t server_pass = 0;
 };
 
 // The Xbox Communicator (voice headset, input/voice.cpp): XPP's device types of its microphone and headphone, each

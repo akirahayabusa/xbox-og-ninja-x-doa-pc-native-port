@@ -67,7 +67,6 @@ struct Config {
     bool cri_idle_lowered = true; // --cri-idle-as-game: the CRI idle thread keeps a priority given too late (kernel/cri_lock.cpp)
     bool starve_guard = true; // --no-starve-guard: kernel/starve_guard.cpp
     bool strict_order = true; // --loose-thread-order: a boosted game thread may outrank a higher one (host_priority, k_thread.cpp)
-    bool cri_server_raised = true; // --cri-server-as-game: the CRI server's pass at the priority the game gave it (kernel/cri_lock.cpp)
     bool dsound_spin = true;   // --no-dsound-spin: a game thread sleeps for the mixer's voice lock, as before (audio/dsound.cpp)
     bool ring_rotate = true;   // --ring-discard: one draw ring set renamed with D3DLOCK_DISCARD, made at the first draw, as
                                // before 2.2.31 (comparisons; d3d/draw.cpp)

@@ -95,15 +95,13 @@ inline const BuildProfile kProfileDoaUpdater = {
 // The CRI middleware's lock in Dead or Alive 3 and Xtreme (BuildProfile::cri_lock, kernel/cri_lock.cpp), with the
 // library's count wrappers of it (Dead or Alive 3: the stream joints'; Xtreme: the stream reader's 0x18B610 and the
 // stream joints' 0x1931D0, which Get / Put / Unget of every ring buffer take). Found by their bytes in each build
-// (2026-12-16); Xtreme's third such pair, 0x193EB0, counts the server's set-up, not the lock. Xtreme's server thread
-// (0x189D60) runs its pass through 0x193E30; Dead or Alive 3 has no server thread (lanes 4 and 5 only).
+// (2026-12-16); Xtreme's third such pair, 0x193EB0, counts the server's set-up, not the lock.
 inline const CriLockSites kCriLockDoa3 = {0x0016A450, 0x0016A490, {{0x0016C080, 0x0016C0A0, 0x00B24FD8}}};
 inline const CriLockSites kCriLockDoa3Eu = {0x00192F40, 0x00192F80, {{0x001947D0, 0x001947F0, 0x0040D2D4}}};
 inline const CriLockSites kCriLockDoa3Jp = {0x001925D0, 0x00192610, {{0x00193E60, 0x00193E80, 0x0040C894}}};
 inline const CriLockSites kCriLockDoa3As = {0x0018F920, 0x0018F960, {{0x00191190, 0x001911B0, 0x00409234}}};
 inline const CriLockSites kCriLockDoax = {0x00189C40, 0x00189C80,
-                                          {{0x0018B610, 0x0018B630, 0x003B77A8}, {0x001931D0, 0x001931F0, 0x003B7F60}},
-                                          0x00193E30};
+                                          {{0x0018B610, 0x0018B630, 0x003B77A8}, {0x001931D0, 0x001931F0, 0x003B7F60}}};
 
 // DEAD OR ALIVE 3 (title 54430001, XBE of 2001-10-26; D3D8 1.0.3925, DSOUND 3936, XAPI 3911, plain, not LTCG; xdk/3925).
 // default.xbe: e523dd15d0765899a43a1824c023e0219d129e9a8b41e8213e4e645755d2bfa3

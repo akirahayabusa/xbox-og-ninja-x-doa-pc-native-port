@@ -20,19 +20,18 @@
 // error callback's jmp $, 0x189310) had another cause, the game's threads run out of their priority order on the host
 // (below). --cri-shared-counts: the wrappers as they were.
 //
-// Xtreme's sound server (thread 0x189D60, Xbox priority 1) runs a pass of the library's decoders each time it wakes,
-// and the main thread (0) stops a stream without the lock (ADXT stop 0x1884E0 resets its ring: the library's own callers
-// stop before they lock, 0x189B01, 0x189BD3). On the console that is safe: the main thread cannot run while the server
-// is ready. On the host Windows raises the main thread for a while after its waits (NORMAL to 10, above the server's
-// ABOVE_NORMAL 9), and it stopped a stream in the middle of a pass: the ring's check failed and the library stopped in
-// its error callback (0x1896DB, then jmp $ at 0x189310; run/cri_hunt2 fix_r7, run/cri_hunt3 r6). So the pass runs at 16,
-// like the lock's holder, and the thread goes back to its priority after it. Keeping Windows' boosts off the game's
-// threads instead (as the game asks: kernel/k_thread.cpp KeSetDisableBoostThread) also stopped it, at a cost of 12 % of
-// a frame (run/ab_thr). --cri-server-as-game: the pass at the server's priority.
-// The other games need none of this: Dead or Alive 3 has no such server, and the later library of Ninja Gaiden Black, Ninja
-// Gaiden 2004 and Dead or Alive 1 and 2 (ADXT 9.03 to 9.50) holds a critical section round the server's whole pass (Black
-// 0x333015 / 0x33301F), and the ring's reset takes the same lock itself (Black 0x330030, 2004 0x30CDA0, Dead or Alive 1
-// 0x109410, 2 0x2FBC20), which Xtreme's (0x1893D0) does not.
+// Both games have two sound servers at Xbox priority 1 (Xtreme's threads 0x189D60 and 0x18A180, Dead or Alive 3's 0x16A570
+// and 0x16A5E0) that run the library's decoders and streams each vblank, partly without the lock, and the main thread (0)
+// stops a stream without it (Xtreme's ADXT stop 0x1884E0, stream stop 0x18AF60 and release 0x18B5B0, ring reset 0x1893D0).
+// On the console the main thread cannot run in the middle of a server's pass. On the host Windows' boosts lifted it over
+// the servers: it stopped a stream in such a pass, the ring's check failed and the library stopped in its error callback
+// (Xtreme 0x1896DB, then jmp $ at 0x189310; run/cri_hunt2 fix_r7, run/cri_hunt3 r6). What keeps the order now is not here:
+// the threads' host levels (host_priority, kernel/k_thread.cpp) and the port's own locks (lend_priority, xthread.h). With
+// them the main thread ran in 0 or 1 of some 5200 passes of a server in 95 s, without the levels in 7 to 20 (run/idle_probe
+// pass_*; the one or two seen in Xtreme lasted under 1 ms).
+// The later library of Ninja Gaiden Black, Ninja Gaiden 2004 and Dead or Alive 1 and 2 (ADXT 9.03 to 9.50) holds a critical
+// section round the server's whole pass (Black 0x333015 / 0x33301F), and the ring's reset takes the same lock itself (Black
+// 0x330030, 2004 0x30CDA0, Dead or Alive 1 0x109410, 2 0x2FBC20).
 //
 // The library's idle thread (DOAX 0x189DD0, Xbox priority -2) decodes movies. To stop one, the main thread asks for one
 // more pass (0x189CB0): flag = 1, then "idle to 16; resume it; until the flag is 0". The idle thread makes the pass,
@@ -119,23 +118,6 @@ void __cdecl cri_unlock(void *)
     }
     g_free.notify_one();
     xk::KeSetBasePriorityThread(xthread_kthread(xthread_current()), priority);
-}
-
-uint32_t g_exec;          // the library's exec of one lane of decoders: int __cdecl exec(int lane)
-
-int __cdecl server_pass()
-{
-    XThread *t = xthread_current();
-    const int was = t->base_priority;
-    xk::KeSetBasePriorityThread(xthread_kthread(t), 16);
-    const int r = ((int(__cdecl *)(int))(uintptr_t)g_exec)(2);
-    {
-        std::lock_guard<std::mutex> lk(g_m);
-        if (g_owner == GetCurrentThreadId()) // its unlock would put it back at 16
-            KNOTE_ONCE("CRI server: a pass ended holding the CRI lock");
-    }
-    xk::KeSetBasePriorityThread(xthread_kthread(t), was);
-    return r;
 }
 
 const volatile uint32_t *g_idle_flag;   // 1: a thread waits for a pass
@@ -231,21 +213,7 @@ bool install_cri_lock(const BuildProfile &profile)
             logf("kernel: the CRI lock's count wrapper is not at 0x%08x / 0x%08x (count 0x%08x)", c.enter, c.leave, c.count);
             return false;
         }
-    // The pass "push 2; call exec", and the exec's start "push ebx; push ebp; push esi; mov esi, [esp+10h]; xor ebx, ebx;
-    // shl esi, 2" (the same in every CRI build)
-    const uint8_t *pass = (const uint8_t *)(uintptr_t)sites->server_pass;
-    const uint32_t exec = pass ? sites->server_pass + 7 + *(const int32_t *)(pass + 3) : 0;
-    if (pass && !(bytes_at(sites->server_pass, {0x6A, 0x02, 0xE8}, 0) &&
-                  bytes_at(exec, {0x53, 0x55, 0x56, 0x8B, 0x74, 0x24, 0x10, 0x33, 0xDB, 0xC1, 0xE6, 0x02}, 0))) {
-        logf("kernel: the CRI server's pass is not at 0x%08x", sites->server_pass);
-        return false;
-    }
     for (const auto &h : hooks) jump_to(h.at, h.to);
-    if (pass && g_cfg.cri_server_raised) {
-        g_exec = exec;
-        jump_to(sites->server_pass, (void *)&server_pass);
-        logf("kernel: the CRI server's pass (0x%08x, exec 0x%08x) runs above the game's threads", sites->server_pass, g_exec);
-    }
     logf("kernel: the CRI library's lock (0x%08x, 0x%08x) is the port's", sites->lock, sites->unlock);
     if (g_cfg.cri_shared_counts) {
         logf("kernel: --cri-shared-counts: the CRI lock's count wrappers as the game has them (one count for all threads)");
