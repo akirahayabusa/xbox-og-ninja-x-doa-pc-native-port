@@ -1,2 +1,2 @@
-7be20995881e8ab6
-2026-12-13: 105 + 5 of 58dd11b's doa2_more4 run (new fixed-function draw states, make_shader_seed.py --base); then a run of it again without a seed: 55 of 55 (100%)
+e5b669faadf51eda
+restamped 2026-12-21: 337e311 and 13fa771 changed only when vshader.cpp sends a program to the compile threads (compile_if_seeded, vs_create, vsh_seed_prewarm's log); vsh_to_hlsl and every other HLSL writer unchanged since abf5294; shader_seed.bin unchanged; runs of 81e58b3's build without a seed: doa1 11 of 11, doa2 43 of 45 in the seed; the ones not in it are device.cpp's fixed kCopyPS / kZFillPS (unchanged, not the generator's), each compiled at its first use in 1-2 ms

@@ -1,2 +1,2 @@
-7be20995881e8ab6
-restamped 2026-12-13: 0c968c0 took one statement perf::add_compile(); out of ffp_ps.cpp, pshader.cpp, vshader.cpp; code_of of the generator's files 96f730953305af7e..58dd11b differs in those 3 statements only (no HLSL text); shader_seed.bin unchanged; 58dd11b doax_ex2 48/48 (100%), the same 48 entry names as c27745d's run of it
+e5b669faadf51eda
+restamped 2026-12-21: 337e311 and 13fa771 changed only when vshader.cpp sends a program to the compile threads (compile_if_seeded, vs_create, vsh_seed_prewarm's log); vsh_to_hlsl and every other HLSL writer unchanged since abf5294; shader_seed.bin unchanged; runs of 81e58b3's build without a seed: doax 39 of 40 in the seed; the ones not in it are device.cpp's fixed kCopyPS / kZFillPS (unchanged, not the generator's), each compiled at its first use in 1-2 ms
