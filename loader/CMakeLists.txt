@@ -162,7 +162,9 @@ target_sources(hayabusa PRIVATE src/input/sdlpad.cpp)
 target_link_libraries(hayabusa PRIVATE SDL3::SDL3-static)
 # Xbox SEH handlers run through the same fs:[0] chain; no SafeSEH tables anywhere in the process.
 ngb_version_info(hayabusa VFT_DLL "Ninja Gaiden / Dead or Alive PC port runtime" "hayabusa.dll")
-target_link_options(hayabusa PRIVATE /SAFESEH:NO /MAP) # hayabusa.map: port addresses in crash logs -> functions
+# hayabusa.map: port addresses in crash logs -> functions. /INCREMENTAL:NO: the RelWithDebInfo default (/INCREMENTAL) sent
+# every call between objects through a jump (25218 of them) and hid the functions' names from --perf-at (docs/46 R7).
+target_link_options(hayabusa PRIVATE /SAFESEH:NO /MAP /INCREMENTAL:NO)
 
 # black.exe: tiny stub with no CRT. Linked at 0x10000 with a large BSS so its own image owns the
 # XBE's address range (0x10000-0x587a40) before Windows can place heaps or stacks there.
