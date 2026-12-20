@@ -171,6 +171,10 @@ try {
         & python -I "$root\tools\device_checks.py" $out "$stage-device" $GameFolder ($DoaGameFolder -join ',')
         if ($LASTEXITCODE) { throw "a game does not survive its device made anew (logs and pictures in $stage-device)" }
         Remove-Item -Recurse -Force -LiteralPath "$stage-device"
+        # the sound library's HRTF tables as the mixer reads them are the game's own (about two minutes)
+        & python -I "$root\tools\hrtf_tables_check.py" $out "$stage-hrtf" $GameFolder ($DoaGameFolder -join ',')
+        if ($LASTEXITCODE) { throw "a program's HRTF tables are not the game's own (logs in $stage-hrtf)" }
+        Remove-Item -Recurse -Force -LiteralPath "$stage-hrtf"
     }
 } catch { Remove-Item -Recurse -Force $stage, $sym; throw "not packed: $($_.Exception.Message)" }
 

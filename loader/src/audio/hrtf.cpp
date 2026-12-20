@@ -14,6 +14,7 @@ constexpr int AZ_STEPS = 61, EL_STEPS = 31; // 0..180 in 3-degree steps, -90..90
 const uint16_t *g_index; // [azimuth step * 31 + elevation step] -> the far ear's 32-byte block; the near ear's follows
 const uint8_t *g_blocks; // per block 31 taps and the delay in samples (byte 31)
 uint32_t g_nblocks;
+uint32_t g_choice;         // where the code that reads them is
 std::vector<float> g_taps; // the blocks' taps decoded
 
 // A tap: sign-magnitude minifloat, 1 sign, 3 exponent, 4 mantissa bits, in 2048ths (0x40 = 1/16, 0x7F = 31/32): the
@@ -39,13 +40,13 @@ const float *g_centre, *g_front_share;
 // <= 0 silent (-10000), >= 1 unity; cvttss2si truncates.
 int32_t amp_mb(float x) { return x <= 0 ? -10000 : x >= 1 ? 0 : (int32_t)(2000.0f * log10f(x)); }
 
-} // namespace
-
-bool loaded() { return g_index != nullptr; }
-
-bool load()
+// Finds the index and the blocks by the code that reads them. First asked before the hooks are written, which keep out of
+// what is found here (in_tables). The image is searched once.
+bool find()
 {
-    if (g_index) return true;
+    static bool s_looked;
+    if (s_looked) return g_index != nullptr;
+    s_looked = true;
     const uint8_t *img = (const uint8_t *)(uintptr_t)0x10000; // the XBE as mapped (its header first)
     uint32_t size = *(const uint32_t *)(img + 0x10C);           // SizeOfImage
     for (uint32_t i = 0; i + sizeof kPattern + 4 <= size; i++) {
@@ -65,33 +66,63 @@ bool load()
         g_index = idx;
         g_blocks = (const uint8_t *)(uintptr_t)blocks;
         g_nblocks = top + 2;
-        g_taps.resize(g_nblocks * TAPS);
-        for (uint32_t b = 0; b < g_nblocks; b++)
-            for (int t = 0; t < TAPS; t++) g_taps[b * TAPS + t] = tap(g_blocks[b * 32 + t]);
-        logf("[dsound] HRTF: the library's tables at 0x%08x (index) and 0x%08x (%u filters of 31 taps a ear), from its "
-             "filter choice at 0x%08x", index, blocks, g_nblocks / 2, 0x10000 + i);
-        for (uint32_t j = 0; j + 40 <= size; j++) { // the centre / front shares of GetCenterVolume
-            bool c = true;
-            for (uint32_t k = 0; k < sizeof kCentrePattern && c; k++) c = (k >= 5 && k < 9) || img[j + k] == kCentrePattern[k];
-            if (!c || *(const uint32_t *)(img + j + 5) != *(const uint32_t *)(img + j + 14)) continue;
-            for (uint32_t k = j + 18; k + 12 <= j + 60 && k + 12 <= size; k++) // fld [edi + front] (D9 87), fmul [esi + front] (D8 8E)
-                if (img[k] == 0xD9 && img[k + 1] == 0x87 && img[k + 6] == 0xD8 && img[k + 7] == 0x8E &&
-                    *(const uint32_t *)(img + k + 2) == *(const uint32_t *)(img + k + 8)) {
-                    g_centre = (const float *)(uintptr_t) * (const uint32_t *)(img + j + 5);
-                    g_front_share = (const float *)(uintptr_t) * (const uint32_t *)(img + k + 2);
-                    logf("[dsound] HRTF: the centre shares at 0x%08x and the front shares at 0x%08x (GetCenterVolume at 0x%08x); "
-                         "straight ahead: centre %.3f, HRTF front %.3f", (uint32_t)(uintptr_t)g_centre,
-                         (uint32_t)(uintptr_t)g_front_share, 0x10000 + j, g_centre[0] * g_centre[0],
-                         1 - g_front_share[0] * g_front_share[0]);
-                    break;
-                }
-            if (g_centre) break;
-        }
-        if (!g_centre) logf("[dsound] HRTF: GetCenterVolume's tables were not found; 3D voices feed no dry centre");
+        g_choice = 0x10000 + i;
         return true;
     }
-    logf("[dsound] HRTF: the library's tables were not found; 3D voices are panned as before");
     return false;
+}
+
+// FNV-1a over the tables as they stand, in the log: tools/hrtf_tables_check.py holds it against the game's file
+uint32_t checksum(uint32_t h, const void *p, uint32_t n)
+{
+    for (uint32_t i = 0; i < n; i++) h = (h ^ ((const uint8_t *)p)[i]) * 16777619u;
+    return h;
+}
+
+} // namespace
+
+bool loaded() { return !g_taps.empty(); }
+
+bool in_tables(uint32_t addr)
+{
+    if (!find()) return false;
+    return addr - (uint32_t)(uintptr_t)g_index < AZ_STEPS * EL_STEPS * 2 || addr - (uint32_t)(uintptr_t)g_blocks < g_nblocks * 32;
+}
+
+bool load()
+{
+    if (loaded()) return true;
+    if (!find()) {
+        logf("[dsound] HRTF: the library's tables were not found; 3D voices are panned as before");
+        return false;
+    }
+    g_taps.resize(g_nblocks * TAPS);
+    for (uint32_t b = 0; b < g_nblocks; b++)
+        for (int t = 0; t < TAPS; t++) g_taps[b * TAPS + t] = tap(g_blocks[b * 32 + t]);
+    logf("[dsound] HRTF: the library's tables at 0x%08x (index) and 0x%08x (%u filters of 31 taps a ear), from its "
+         "filter choice at 0x%08x; checksum %08x", (uint32_t)(uintptr_t)g_index, (uint32_t)(uintptr_t)g_blocks, g_nblocks / 2,
+         g_choice, checksum(checksum(2166136261u, g_index, AZ_STEPS * EL_STEPS * 2), g_blocks, g_nblocks * 32));
+    const uint8_t *img = (const uint8_t *)(uintptr_t)0x10000; // the XBE as mapped (its header first)
+    uint32_t size = *(const uint32_t *)(img + 0x10C);           // SizeOfImage
+    for (uint32_t j = 0; j + 40 <= size; j++) { // the centre / front shares of GetCenterVolume
+        bool c = true;
+        for (uint32_t k = 0; k < sizeof kCentrePattern && c; k++) c = (k >= 5 && k < 9) || img[j + k] == kCentrePattern[k];
+        if (!c || *(const uint32_t *)(img + j + 5) != *(const uint32_t *)(img + j + 14)) continue;
+        for (uint32_t k = j + 18; k + 12 <= j + 60 && k + 12 <= size; k++) // fld [edi + front] (D9 87), fmul [esi + front] (D8 8E)
+            if (img[k] == 0xD9 && img[k + 1] == 0x87 && img[k + 6] == 0xD8 && img[k + 7] == 0x8E &&
+                *(const uint32_t *)(img + k + 2) == *(const uint32_t *)(img + k + 8)) {
+                g_centre = (const float *)(uintptr_t) * (const uint32_t *)(img + j + 5);
+                g_front_share = (const float *)(uintptr_t) * (const uint32_t *)(img + k + 2);
+                logf("[dsound] HRTF: the centre shares at 0x%08x and the front shares at 0x%08x (GetCenterVolume at 0x%08x); "
+                     "straight ahead: centre %.3f, HRTF front %.3f", (uint32_t)(uintptr_t)g_centre,
+                     (uint32_t)(uintptr_t)g_front_share, 0x10000 + j, g_centre[0] * g_centre[0],
+                     1 - g_front_share[0] * g_front_share[0]);
+                break;
+            }
+        if (g_centre) break;
+    }
+    if (!g_centre) logf("[dsound] HRTF: GetCenterVolume's tables were not found; 3D voices feed no dry centre");
+    return true;
 }
 
 void angles(const float rel[3], const float front[3], const float top[3], const float right[3], float &az, float &el)
@@ -113,7 +144,7 @@ void angles(const float rel[3], const float front[3], const float top[3], const 
 
 void pick(float az, float el, bool fold, Filter &out)
 {
-    if (!g_index) return;
+    if (!loaded()) return;
     int q = (int)(el >= 0 ? el + 3.0f : el - 3.0f) / 6 * 6; // truncations, as cvttss2si and idiv
     int aq = abs(q), a;
     float aa = fabsf(az);

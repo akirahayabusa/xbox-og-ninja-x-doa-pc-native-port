@@ -1,5 +1,6 @@
 #include "d3d/dispatch.h"
 
+#include "audio/hrtf.h"
 #include "dashboard.h"
 
 #include "build_profile.h"
@@ -211,6 +212,16 @@ bool install_d3d_hooks(const BuildProfile &profile)
     for (size_t i = 0; i < g_funcs.size(); i++) {
         const LibFunc &f = g_funcs[i];
         uint8_t *fn = (uint8_t *)(uintptr_t)f.addr;
+        // The sound library's filters, which the mixer reads: a wrong "function". Its first byte is enough to ask for: a
+        // function that ends before the tables has the 5 bytes of its jump, or gets the one byte of an int3 (room, below).
+        if (hrtf::in_tables(f.addr)) {
+            for (const Hle &r : all) // (our own table's mistake: said, and the game goes on)
+                if (r.addr == f.addr && r.impl)
+                    logf("hooks: ERROR: %s (0x%08x) is to be replaced, but lies in the HRTF tables: its address is wrong", r.name, f.addr);
+            logf("hooks: %s (0x%08x) lies in the HRTF tables: data, left as it is", f.name, f.addr);
+            if (dumping) dump.push_back({f.addr, f.name, 'W'});
+            continue;
+        }
         if (f.addr < jump_end) {
             logf("hooks: %s (0x%08x) starts inside %s's jump: a wrong split, left to it", f.name, f.addr, jump_of);
             if (dumping) dump.push_back({f.addr, f.name, 'W'});

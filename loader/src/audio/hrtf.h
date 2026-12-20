@@ -28,6 +28,10 @@ struct State {
 bool load();
 bool loaded();
 
+// Whether addr lies in those tables: data in the middle of the library's code, which its lists of functions take for code
+// in places. Nothing may be written there. Asked before the hooks are (false too where the tables are not found).
+bool in_tables(uint32_t addr);
+
 // The library's angles in degrees (0x37D2C0): azimuth -180..180, > 0 to the right; elevation -90..90, > 0 up.
 // rel: the source from the listener; front, top, right: the listener's axes (right = top x front).
 void angles(const float rel[3], const float front[3], const float top[3], const float right[3], float &az, float &el);
