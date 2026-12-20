@@ -1,54 +1,45 @@
-# BLACK (Xbox, NTSC-U) native PC port
+# XBOX OG NINJA x DOA: seven original-Xbox games as native Windows programs
 
-Read `NOTES.md` (findings, build facts, environment) and `docs/ROADMAP.md` (7-phase plan) first. This file is the short version plus rules.
+32-bit Windows programs that load the player's own `default.xbe`, map it at its own address and run its original x86 code;
+the Xbox kernel, Direct3D 8, DirectSound, XAPI input and the network card are replaced (HLE). One runtime (`hayabusa.dll`),
+seven game programs, one launcher. Games: Ninja Gaiden Black, Ninja Gaiden (2004), Dead or Alive 1 Ultimate, 2 Ultimate, 3,
+Xtreme Beach Volleyball, Tenchu: Return from Darkness. The project began as a port of Criterion's BLACK, whose code is kept
+(`loader/src/games/black/`) but not released; `NOTES.md`, `TODO.md`, `docs/ROADMAP.md` and `PC_SETUP.md` are its history (2026-10).
 
-## What this project is
+## Read first
 
-A 32-bit Windows program that loads the user's own `game/default.xbe` and runs the original x86 code natively, with the Xbox kernel,
-D3D8, DSound and XAPI replaced by PC code (HLE, like Cxbx-Reloaded). Decompiling to C++ is incremental and secondary: first get the
-original code running, then replace subsystems with decompiled C++ in priority order. Decomp = functionally equivalent C++, not
-byte-matching (no XDK compiler). The work was started on a Mac and is being continued on a Windows PC.
+| For | Read |
+|---|---|
+| What a player gets, the build commands, the switches | `README.md` (`README.en.md`), `README-Ninja-Gaiden.md`, `README-DOA.md` |
+| What is still open: the one list | `project/docs/48_待办总表.md` |
+| The order of work, what was done and the evidence | `project/docs/46_优化路线图.md` |
+| Adding a game or an edition, the checks, the release list | `project/docs/44_新增游戏指南.md` |
+| The runtime, its options and folders | `loader/README.md` |
+| Findings by subject (graphics, sound, files, online...) | `project/docs/`, numbered |
 
-## State (2026-10-04)
+## Where things go
 
-Done on the Mac: disc extracted to `game/`; Phase 1 gate passed; Ghidra analysis done (7,595 functions in memory); push-buffer risk assessed.
-Done on the PC: **Phase 4 gate passed**. `loader/` (CMake, Win32) builds `black.exe` + `hayabusa.dll`. Build/run: `loader/README.md`; design and boot sequence: NOTES.md.
-Phase 5 (evening): D3D, DSound and input are HLE (Direct3D 9, NV2A vertex programs and register combiners translated to HLSL, XAudio2 mixer).
-The game runs through logos, title, menus and videos into the **first mission, which renders and plays with sound** at 30 fps.
-Fast test loop: `--skip-videos --press "20s:start,50s:a,56s:a,62s:a"` reaches gameplay in ~75 s. Findings and next steps: "Phase 5 progress" in NOTES.md.
-Setup for this machine: `PC_SETUP.md` (CMake is bundled with VS 18 Build Tools, not on PATH; see NOTES.md environment notes).
+- Dependencies go down only: `loader/src/games/<game>/` > `loader/src/xdk/` > the shared code. The shared code names no game
+  and holds no game address: `tools/check_layers.py` stops the build otherwise, `tools/check_addresses.py` the release checks and the
+  GitHub build.
+- The shared code does what the console does. A game's exception is in its own folder: data in its `BuildProfile`
+  (`games/<game>/profiles.h`), behaviour in `GameHooks` (`games/games.h`), with the evidence.
+- What both the launcher and the game programs know (settings, known programs by SHA-256, names of files) is in `shared/`.
+- Generated tables (`*functions.inc`, `*_tables.inc`, `tests/reach/`) are made by the scripts named at their top, not edited.
 
-## Hard rules
+## Rules
 
-- **Never commit, upload or share**: `game/`, `*.xbe`, `*.iso`, `work/` (decompiler output), `ghidra/` (analysed binary), `notes/ghidra-strings.txt`.
-  They are in `.gitignore`; check it still is before any `git add`. No Microsoft XDK headers/libs/code in the repo.
-- Do not run `git commit`/`push` or `git init` without the user asking. Publishing is the user's call.
-- The user supplies the dump; the loader reads `default.xbe` and assets from a path at runtime. Nothing game-derived is embedded in the loader.
-- Cxbx-Reloaded and xemu are GPL: read them as reference; do not paste their code into this project without the user deciding the license first.
-- Everything under `tools/` third-party clones and `tools/bin/` is local only (also git-ignored). macOS binaries in `tools/bin/` do not run on Windows.
+- Never commit game data: discs, `*.xbe`, saves, disassembly, pictures of the games beyond the decided exceptions (README,
+  Legal). The repository holds addresses, sizes and names. No Microsoft XDK code.
+- A change of behaviour has evidence (address, log, picture) and a switch back to the old way; say what was not tested.
+- Nothing added may slow a game. Speed is compared at high quality: integrated graphics `--scale 4 --aniso 16`, dedicated
+  `--scale 8 --aniso 16`; the quality is named with every number.
+- A test run gets a hard disk folder of its own (`--hdd`), never the player's saves. Release packages hold no test code.
+- Help in the launcher changes with the behaviour it describes, in both languages.
+- Commits, pushes and releases are the maintainer's decision.
 
-## Known facts that shape the design (details and addresses in NOTES.md)
+## Checks
 
-- Image base `0x10000`, image size `0x577a40` (occupies `0x10000-0x587a40`), entry `0x25a3f`, 115 kernel imports (`notes/phase1-xbe-report.txt`).
-- Reserve the XBE's address range **at link time** if possible (a linker-reserved section at that base), not only with `VirtualAlloc` at startup:
-  Windows may already have put stacks/heaps low. Also plan for Xbox contiguous-memory/physical aliases (`0x80000000`, `0xF0000000`);
-  the game imports `MmAllocateContiguousMemoryEx`, `MmClaimGpuInstanceMemory`, `MmGetPhysicalAddress`. Cxbx-Reloaded's approach is the reference.
-- D3D is statically linked, LTCG-compiled (`D3D8LTCG`), and talks to hardware, so it is replaced **per function** (hook the entry address with a jump).
-  Many LTCG functions take args in registers (XbSymbolDatabase names encode them: `_4__LTCG_eax1` etc.), so hooks need naked asm thunks.
-- The game calls 70 distinct D3D functions (`notes/ghidra-summary.txt`); 9 of them are unnamed (listed in NOTES.md).
-- The game **writes into the D3D library's data** (render-state shadow array `0x27c1xx-0x27c2xx`, dirty flags `0x27c000`): keep that memory in place, read it at draw time.
-- Only 3 callers use raw push buffers (`0x2bac0`, `0x37e90`, `0x3e1b0`), always `NV097_SET_BEGIN_END` (`0x17fc`) + `NV097_INLINE_ARRAY` (`0x1818`).
-  A mini interpreter for those 2 methods is enough.
-- Audio needs more than DSound: `WMADEC` (WMA decoder) and `DOLBY` sections are linked in, videos are `.xmv`. None of those have symbols.
-- Ghidra's decompiler output is analysis input, not compilable source.
-
-## Tools on this side
-
-`python tools/xbeinfo.py game/default.xbe` prints the XBE structure. Ghidra project: import `ghidra/default.xbe.gzf` (File > Import File);
-it already contains all analysis and labels. `notes/functions.csv` lists every function (address, name, size, section, refs).
-`ghidra_scripts/*.java` are headless-capable report/decompile scripts (`BlackSummary`, `DumpDecomp`, `ExportForPc`).
-
-## Working style
-
-Gate each phase with a concrete check and say plainly when a gate is not met. Log every unimplemented kernel/D3D call on first use rather than guessing.
-Keep `NOTES.md` updated with findings (addresses, structures) so the next session does not rediscover them.
+The build runs its own tests and stops when one fails (`loader/CMakeLists.txt`, `tests/`). With the games at hand:
+`tools/ngb_checks.ps1`, `tools/doa_checks.ps1`, `tools/device_checks.py`, `tools/hrtf_tables_check.py`; `tools/make_release.ps1`
+runs them all before it packs.

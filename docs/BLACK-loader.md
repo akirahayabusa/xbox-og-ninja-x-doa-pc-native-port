@@ -1,4 +1,6 @@
-# BLACK loader
+# BLACK loader (history, 2026-10)
+
+The loader when it ran Criterion's BLACK alone; moved here on 2026-12-20. The seven games' runtime: `loader/README.md`.
 
 Runs the original `default.xbe` natively as a 32-bit Windows process with an HLE Xbox kernel, D3D (on
 Direct3D 9), DirectSound (XAudio2) and input (XInput, keyboard and mouse). The game is playable.

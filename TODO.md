@@ -1,6 +1,6 @@
-# TODO
+# The BLACK port's old list (history, 2026-10)
 
-Open work on the BLACK PC port. Findings and addresses live in `NOTES.md`; this is the short list.
+**Not the list of this project's open work: that is `project/docs/48_待办总表.md`.** This one is Criterion's BLACK alone, as it stood on 2026-10-14. Open work on the BLACK PC port. Findings and addresses live in `NOTES.md`; this is the short list.
 
 ## Verify (fixed, waiting for a playtest)
 

@@ -1,5 +1,8 @@
 # CLAUDE.md
 
+> **历史文件（停在 2026-11-10，2.2.15）**：只讲忍者龙剑传那一段的工作目录。七个游戏的现状、代码该放哪里、规矩和检查见仓库根目录的 `CLAUDE.md`，
+> 待办只看 `docs/48_待办总表.md`。下面的目录、构建命令和约束按当时情况写。
+
 This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
 
 ## 本目录是什么
@@ -13,7 +16,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 现状（2026-11-10）：已远超计划阶段，发布到 2.2.15（`dist\`），支持黑之章四个镜像与 2004 版；工作分支 `native`（远端 `github`），
 `release-2.1` 等是发布线，`backup/*` 是备份分支不要动。逐项现状与证据看 `docs/06_功能验证矩阵.md`、`docs/07_证据盘点.md`，
 用户可见的功能与命令行开关看 `ngb-recomp-native/README.md` 和 `loader/README.md`。
-`ngb-recomp-native/CLAUDE.md`、`NOTES.md` 是上游 black-pc（BLACK 原版）的，事实以本文件和 `docs/` 为准。
+`NOTES.md`、`TODO.md`、`docs/BLACK-loader.md` 是上游 black-pc（BLACK 原版）的，事实以本文件和 `docs/` 为准。
 
 ## 布局
 
