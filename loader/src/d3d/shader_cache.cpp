@@ -288,6 +288,7 @@ struct Job {
     std::string hlsl, name;
     std::vector<std::string> profiles; // those not known to fail, in order
     UINT flags;
+    bool ahead; // sent by compile_ahead: no draw is left out for it yet
 };
 std::mutex g_jobs_lock;
 std::condition_variable g_jobs_cv, g_done_cv; // a job came; one is done
@@ -386,7 +387,7 @@ void compile_ahead(const std::string &hlsl, const char *name, const char *const 
     else if (!unknown.empty()) {
         std::string id = job_id(hlsl, flags);
         std::lock_guard<std::mutex> g(g_jobs_lock);
-        if (!g_queued.count(id)) queue_job(id, Job{hlsl, name, std::move(unknown), flags});
+        if (!g_queued.count(id)) queue_job(id, Job{hlsl, name, std::move(unknown), flags, true});
     }
 }
 
@@ -407,12 +408,16 @@ Compiled compile_now_or_later(const std::string &hlsl, const char *name, const c
     if (unknown.empty()) return Compiled::kFailed; // every profile known not to compile it
     std::string id = job_id(hlsl, flags);
     const double budget = g_cfg.compile_budget_ms;
+    uint32_t frame = g_frame_count.load(std::memory_order_relaxed);
+    if (frame != g_budget_frame) g_budget_frame = frame, g_budget_spent = 0;
+    const bool now = budget < 0 || g_budget_spent < budget;
     {
         std::unique_lock<std::mutex> g(g_jobs_lock);
         if (g_queued.count(id)) { // compiling already
-            if (budget >= 0) return Compiled::kLater;
-            // without a budget no draw is left out: one sent ahead is taken back if no thread has it yet, else waited for
+            // one sent ahead that no thread has yet is taken back and compiled as any other, now or later; one begun is
+            // waited for, or with a budget its draw left out
             auto j = std::find_if(g_jobs.begin(), g_jobs.end(), [&](const Job &x) { return x.flags == flags && x.hlsl == hlsl; });
+            if (budget >= 0 && (j == g_jobs.end() || !j->ahead || !now)) return Compiled::kLater;
             if (j == g_jobs.end()) {
                 g_done_cv.wait(g, [&] { return !g_queued.count(id); });
                 g.unlock();
@@ -420,11 +425,10 @@ Compiled compile_now_or_later(const std::string &hlsl, const char *name, const c
             }
             g_jobs.erase(j);
             g_queued.erase(id);
+            if (g_later_jobs) g_later_jobs--; // (0 after a report)
         }
     }
-    uint32_t frame = g_frame_count.load(std::memory_order_relaxed);
-    if (frame != g_budget_frame) g_budget_frame = frame, g_budget_spent = 0;
-    if (budget < 0 || g_budget_spent < budget) { // now, as before
+    if (now) {
         LARGE_INTEGER t0, t1, f;
         QueryPerformanceCounter(&t0);
         Compiled result = Compiled::kFailed;
@@ -445,7 +449,7 @@ Compiled compile_now_or_later(const std::string &hlsl, const char *name, const c
         return result;
     }
     std::lock_guard<std::mutex> g(g_jobs_lock);
-    queue_job(id, Job{hlsl, name, std::move(unknown), flags});
+    queue_job(id, Job{hlsl, name, std::move(unknown), flags, false});
     return Compiled::kLater;
 }
 
