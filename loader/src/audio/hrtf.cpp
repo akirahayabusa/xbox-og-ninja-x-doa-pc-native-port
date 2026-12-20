@@ -2,8 +2,10 @@
 
 #include "common.h"
 
+#include <algorithm>
 #include <cmath>
 #include <cstring>
+#include <emmintrin.h>
 #include <vector>
 
 namespace hrtf {
@@ -194,35 +196,62 @@ bool centre(float az, float el, int32_t &front_mb, int32_t &centre_mb)
     return true;
 }
 
+// Samples i .. i + count - 1 of one ear with a filter and a whole delay that stand still: four samples at a time, each
+// summed over the taps in the same order as one by one, so the result is the same to the bit.
+static void run_ear(const float *c, const float *x, int delay, float *out, uint32_t count)
+{
+    uint32_t i = 0;
+    for (; i + 4 <= count; i += 4) {
+        const float *p = x + i - delay;
+        __m128 acc = _mm_setzero_ps();
+        for (int k = 0; k < TAPS; k++) acc = _mm_add_ps(acc, _mm_mul_ps(_mm_set1_ps(c[k]), _mm_loadu_ps(p - k)));
+        _mm_storeu_ps(out + i, acc);
+    }
+    for (; i < count; i++) {
+        float acc = 0;
+        for (int k = 0; k < TAPS; k++) acc += c[k] * x[(int)i - delay - k];
+        out[i] = acc;
+    }
+}
+
 void process(State &s, const Filter &target, const float *in, float *left, float *right, uint32_t n)
 {
+    constexpr uint32_t RAMP = 32, MOST = 512;
+    for (; n > MOST; in += MOST, left += MOST, right += MOST, n -= MOST) process(s, target, in, left, right, MOST);
     if (!s.valid) {
         s.cur = target;
         s.valid = true;
     }
+    float line[HISTORY + MOST]; // the samples before these, then these
+    memcpy(line, s.hist, sizeof s.hist);
+    memcpy(line + HISTORY, in, n * sizeof *in);
+    const float *x = line + HISTORY;
     // to a new target over one 32-sample frame of the voice processor, as its taps and delay ramp (hakuX-lr #166)
-    bool moving = memcmp(&s.cur, &target, sizeof target) != 0;
-    for (uint32_t i = 0; i < n; i++) {
-        s.hist[s.pos] = in[i];
-        float t = moving ? (i < 32 ? (i + 1) / 32.0f : 1.0f) : 0.0f;
-        float itd = s.cur.itd + (target.itd - s.cur.itd) * t;
-        for (int ch = 0; ch < 2; ch++) {
+    const bool moving = memcmp(&s.cur, &target, sizeof target) != 0;
+    const uint32_t ramp = moving ? std::min(n, RAMP) : 0;
+    float *ears[2] = {left, right};
+    for (int ch = 0; ch < 2; ch++) {
+        const float *c0 = s.cur.c[ch], *c1 = target.c[ch];
+        for (uint32_t i = 0; i < ramp; i++) {
+            float t = (i + 1) / (float)RAMP;
+            float itd = s.cur.itd + (target.itd - s.cur.itd) * t;
             float delay = ch == 0 ? (itd > 0 ? itd : 0) : (itd < 0 ? -itd : 0);
             int di = (int)delay;
-            float fr = delay - di;
-            const float *c0 = s.cur.c[ch], *c1 = target.c[ch];
-            float acc = 0;
+            float fr = delay - di, acc = 0;
             for (int k = 0; k < TAPS; k++) {
-                uint32_t p = (s.pos - di - k) & (HISTORY - 1);
-                float x = s.hist[p];
-                if (fr > 0) x = x * (1 - fr) + s.hist[(p - 1) & (HISTORY - 1)] * fr;
-                acc += (moving ? c0[k] + (c1[k] - c0[k]) * t : c0[k]) * x;
+                const float *p = x + (int)i - di - k;
+                float v = p[0];
+                if (fr > 0) v = v * (1 - fr) + p[-1] * fr;
+                acc += (c0[k] + (c1[k] - c0[k]) * t) * v;
             }
-            (ch == 0 ? left : right)[i] = acc;
+            ears[ch][i] = acc;
         }
-        s.pos = (s.pos + 1) & (HISTORY - 1);
+        // a delay is a table's byte: whole samples once it stands
+        const int delay = (int)(ch == 0 ? std::max(target.itd, 0.0f) : std::max(-target.itd, 0.0f));
+        run_ear(c1, x + ramp, delay, ears[ch] + ramp, n - ramp);
     }
     if (moving) s.cur = target;
+    memcpy(s.hist, line + n, sizeof s.hist);
 }
 
 } // namespace hrtf

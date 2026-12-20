@@ -10,7 +10,7 @@
 namespace hrtf {
 
 constexpr int TAPS = 31;
-constexpr int HISTORY = 128; // power of two above TAPS + the largest delay (42 samples) + 1
+constexpr int HISTORY = 128; // above TAPS + the largest delay (42 samples) + 1
 
 struct Filter {
     float c[2][TAPS] = {}; // left, right ear coefficients
@@ -18,8 +18,7 @@ struct Filter {
 };
 
 struct State {
-    float hist[HISTORY] = {};
-    uint32_t pos = 0;
+    float hist[HISTORY] = {}; // the last samples in, oldest first
     Filter cur;
     bool valid = false; // cur set (the first block takes its target at once)
 };
