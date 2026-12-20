@@ -25,8 +25,8 @@
 # Every edition the port supports must be in those folders (tools\release_games.py, the first thing checked here).
 # Nothing is zipped before both series' checks have passed on the package's own files: tools\ngb_checks.ps1 (the
 # launcher's click areas and pages, each Ninja Gaiden program on the player's own unpacked games) and
-# tools\doa_checks.ps1 (each Dead or Alive program). -NoGames leaves the game runs out, with a warning; never for a
-# release. The iGPU before / after comparison (tools\ab_igpu.ps1) is run by hand before this.
+# tools\doa_checks.ps1 (each Dead or Alive program), then tools\device_checks.py (the device reset and made anew, in play).
+# -NoGames leaves the game runs out, with a warning; never for a release. The iGPU before / after comparison (tools\ab_igpu.ps1) is run by hand before this.
 param([string]$Bin = '', [string]$Config = 'RelWithDebInfo', [string]$GameFolder, [string[]]$Ng04UpdateHdd,
       [string]$OnlineHdd, [string[]]$DoaGameFolder, [switch]$NoGames)
 $ErrorActionPreference = 'Stop'
@@ -166,6 +166,12 @@ try {
     & "$PSScriptRoot\ngb_checks.ps1" @check
     if (-not (Test-Path "$PSScriptRoot\doa_checks.ps1")) { throw 'tools\doa_checks.ps1 is missing: Dead or Alive''s programs are not checked' }
     & "$PSScriptRoot\doa_checks.ps1" @doaCheck
+    # every game goes on after its Direct3D device is reset and made anew, in play (about 20 minutes)
+    if (-not $NoGames) {
+        & python -I "$root\tools\device_checks.py" $out "$stage-device" $GameFolder ($DoaGameFolder -join ',')
+        if ($LASTEXITCODE) { throw "a game does not survive its device made anew (logs and pictures in $stage-device)" }
+        Remove-Item -Recurse -Force -LiteralPath "$stage-device"
+    }
 } catch { Remove-Item -Recurse -Force $stage, $sym; throw "not packed: $($_.Exception.Message)" }
 
 # Entry names with '/', as the zip format says: Windows PowerShell 5.1's Compress-Archive writes '\', which unzip on

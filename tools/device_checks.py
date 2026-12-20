@@ -1,0 +1,234 @@
+r"""Does every game go on after its Direct3D device is reset, and after it is made anew?
+
+A player's driver hung in Xtreme, the port made a new device, and the picture stood while the music played on: an object
+kept in a static of its own held the old device (ca22cbd). It showed only in a match, so each game here is driven into
+play first; a title screen would have passed. In play, through --press-file: the device made anew twice (what is made on
+demand after the first must be let go by the second), then a visibility test left open and a Reset (as after sleep).
+
+A game passes when, each time:
+  - the Reset succeeds, and the old device is released with 0 references left;
+  - the new device draws, and is not refused what the old one had (no failed CreateDeviceEx, no fall back to COPY);
+  - afterwards the game goes on: two pictures some seconds apart are not black and not the same;
+and the run has no unimplemented function, no unhandled exception, and ends at its timeout.
+
+  python -I tools/device_checks.py BIN OUT NG_GAMES DOA_GAMES[,FOLDER...] [--only black,doax] [--gpu 1|2]
+BIN: the programs' folder. NG_GAMES holds x21\ and ng04\; the DOA folders hold dou\, doa3\, doax\ and tenchu3\disc_us\
+(as tools\doa_checks.ps1). OUT gets each game's log and pictures: look at them once when a game's keys change, a run that
+never reached play proves little. A missing game stops the check. Exit status 1 if any game fails.
+
+Shown to catch that fault (2026-12-20): with ca22cbd's line taken out of today's code again (cpu_rt_sys's keep_for_drop),
+Xtreme fails with 1 reference left and the flip chain refused, the player's case; as one object left out counts as one,
+no release too many hides it. The published 1.2.1, which has the fault in its source, passes; why is not known.
+"""
+import glob
+import os
+import re
+import shutil
+import struct
+import subprocess
+import sys
+import time
+import winreg
+import zlib
+
+PREFS = r'Software\Microsoft\DirectX\UserGpuPreferences'
+
+
+def fight(a, b):
+    return ''.join(',%ds:x*130,%ds:right*400,%ds:a*130' % (t, t + 1, t + 2) for t in range(a, b, 3))
+
+
+# name, program, game, keys into play, the second play is reached
+GAMES = [
+    ('black', 'Ninja Gaiden Black.exe', r'x21\default.xbe', '', 130),  # its attract demo is play
+    ('ng04', 'Ninja Gaiden.exe', r'ng04\default.xbe',
+     '4220:start*1200,4460:a*600,4700:start*80,4940:a,5180:a,' + ','.join('%d:a' % (9480 + i * 360) for i in range(15)), 285),
+    ('doa1', 'Dead or Alive 1 Ultimate.exe', r'dou\Doa1.xbe',
+     '14s:start*130,18s:start*130,22s:a*130,26s:a*130,30s:a*130' + fight(34, 110), 60),
+    ('doa2', 'Dead or Alive 2 Ultimate.exe', r'dou\default.xbe',  # installs first, about a minute
+     '92s:start*130,95s:start*130,98s:start*130,101s:a*130,104s:a*130,107s:a*130,110s:a*130,113s:a*130' + fight(117, 190), 140),
+    ('doa3', 'Dead or Alive 3.exe', r'doa3\default.xbe',
+     '42s:start*130,46s:start*130,50s:start*130,53s:a*130,56s:a*130,59s:a*130' + fight(63, 130), 80),
+    ('doax', 'Dead or Alive Xtreme Beach Volleyball.exe', r'doax\default.xbe',
+     '40s:start*130,45s:start*130,49s:start*130,52s:down*130,55s:a*130,58s:a*130' + fight(61, 160), 108),
+    ('tenchu', 'Tenchu Return from Darkness.exe', r'tenchu3\disc_us\default.xbe',
+     '14s:start,18s:start,22s:a,28s:start,34s:a,40s:a,46s:a,54s:a,62s:a,70s:a,78s:start,86s:a,94s:a,104s:a,114s:a,124s:a,142s:a,162s:a,182s:a', 165),
+]
+# seconds after play is reached: what is asked. Each change is followed by two pictures.
+STEPS = [(0, 'shot:0_before'), (2, 'recreate'), (9, 'shot:1_new_a'), (12, 'shot:1_new_b'), (14, 'recreate'),
+         (21, 'shot:2_again_a'), (24, 'shot:2_again_b'), (26, 'visquery'), (27, 'reset'), (32, 'shot:3_reset_a'), (35, 'shot:3_reset_b')]
+TAIL = 40
+
+
+def png_rows(path):
+    """The picture's bytes, unfiltered (8-bit RGB or RGBA, as the port writes them)."""
+    b = open(path, 'rb').read()
+    w, h, depth, kind = struct.unpack_from('>IIBB', b, 16)
+    if depth != 8 or kind not in (2, 6):
+        raise ValueError('%s: depth %d, colour type %d' % (path, depth, kind))
+    at, data = 8, b''
+    while at < len(b):
+        n, t = struct.unpack_from('>I4s', b, at)
+        if t == b'IDAT':
+            data += b[at + 8:at + 8 + n]
+        at += 12 + n
+    raw, px = zlib.decompress(data), 3 if kind == 2 else 4
+    stride, prev, rows = w * px, bytearray(w * px), []
+    for y in range(h):
+        f, row = raw[y * (stride + 1)], bytearray(raw[y * (stride + 1) + 1:(y + 1) * (stride + 1)])
+        for i in range(stride):
+            a, up, c = row[i - px] if i >= px else 0, prev[i], prev[i - px] if i >= px else 0
+            if f == 1:
+                row[i] = (row[i] + a) & 255
+            elif f == 2:
+                row[i] = (row[i] + up) & 255
+            elif f == 3:
+                row[i] = (row[i] + (a + up) // 2) & 255
+            elif f == 4:
+                p = a + up - c
+                d = (abs(p - a), abs(p - up), abs(p - c))
+                row[i] = (row[i] + (a if d[0] <= d[1] and d[0] <= d[2] else up if d[1] <= d[2] else c)) & 255
+        rows.append(bytes(row))
+        prev = row
+    return w, px, rows
+
+
+def look(path):
+    """Every eighth pixel of every eighth row: enough to tell black and stood still."""
+    w, px, rows = png_rows(path)
+    return [v for row in rows[::8] for x in range(0, w * px, 8 * px) for v in row[x:x + 3]]
+
+
+def judge(text, shots):
+    """What is wrong with one run, from its log after play was reached and its pictures."""
+    bad = []
+    faults = re.findall(r'UNIMPLEMENTED (?:D3D|DSOUND|XPP|kernel).*|VIOLATION.*|UNHANDLED.*', text)
+    if faults:
+        bad.append('%d faults, first: %s' % (len(faults), faults[0][:120]))
+    if 'exit requested: timeout' not in text:
+        bad.append('did not run to its timeout')
+    if 'device reset requested (tests: press-file reset)' not in text or 'the Direct3D device was reset; drawing again' not in text:
+        bad.append('the Reset did not succeed')
+    left = [int(n) for n in re.findall(r'the old device released: (\d+) references left', text)]
+    if len(left) != 2:
+        bad.append('the device was made anew %d times, not 2' % len(left))
+    if any(left):
+        bad.append('references left on the old device: %s' % left)
+    if len(re.findall(r'the new device draws', text)) != 2:
+        bad.append('the new device does not draw')
+    after = text[text.find('making a new Direct3D device'):] if 'making a new Direct3D device' in text else ''
+    for what in (r'windows present by COPY.*', r'CreateDeviceEx .*failed.*'):
+        m = re.search(what, after)
+        if m:
+            bad.append('the new device was refused what the old one had: ' + m[0][:120])
+    seen = {}
+    for _, step in STEPS:
+        if not step.startswith('shot:'):
+            continue
+        name = step[5:]
+        path = shots.get(name)
+        if not path:
+            bad.append('no picture ' + name)
+            continue
+        seen[name] = look(path)
+        if sum(seen[name]) / len(seen[name]) < 2:
+            bad.append('picture %s is black' % name)
+    for k in ('1_new', '2_again', '3_reset'):
+        a, b = seen.get(k + '_a'), seen.get(k + '_b')
+        if a and b and (len(a) != len(b) or sum(x != y for x, y in zip(a, b)) / len(a) < 0.01):
+            bad.append('the picture stands after %s' % k)
+    return bad
+
+
+def running(exe):
+    """The processes of this copy of the program (a game may start itself again)."""
+    q = '@(Get-Process | Where-Object { $_.Path -eq \'%s\' }).Id -join " "' % exe.replace("'", "''")
+    out = subprocess.run(['powershell', '-NoProfile', '-Command', q], capture_output=True, text=True).stdout
+    return [int(x) for x in out.split()]
+
+
+def run(game, bin_, out, gpu):
+    name, prog, xbe, keys, play = game
+    d = os.path.join(out, name)
+    shutil.rmtree(d, ignore_errors=True)
+    os.makedirs(os.path.join(d, 'bin'))
+    os.makedirs(os.path.join(d, 'hdd'))
+    for f in (prog, 'hayabusa.dll'):
+        shutil.copy(os.path.join(bin_, f), os.path.join(d, 'bin'))
+    if os.path.isdir(os.path.join(bin_, 'seed')):
+        shutil.copytree(os.path.join(bin_, 'seed'), os.path.join(d, 'bin', 'seed'))
+    exe, ask = os.path.join(d, 'bin', prog), os.path.join(d, 'ask.txt')
+    open(ask, 'w').close()
+    args = [exe, xbe, '--hdd', os.path.join(d, 'hdd'), '--log', os.path.join(d, 'run.log'), '--offline', '--background',
+            '--window', '1280x720', '--shot-every', '100000000', '--hitch-detail', '--timeout', str(play + TAIL), '--press-file', ask, '--screenshot', d]
+    if name == 'ng04':
+        args += ['--timer-vblank']
+    if keys:
+        args += ['--press', keys]
+    with winreg.CreateKey(winreg.HKEY_CURRENT_USER, PREFS) as k:
+        winreg.SetValueEx(k, exe, 0, winreg.REG_SZ, 'GpuPreference=%d;' % gpu)
+        try:
+            start = time.time()
+            subprocess.Popen(args, cwd=os.path.join(d, 'bin'))
+            for at, step in STEPS:
+                time.sleep(max(0, start + play + at - time.time()))
+                with open(ask, 'a') as f:
+                    f.write(step + '\n')
+            while (ids := running(exe)):
+                if time.time() - start > play + TAIL + 90:
+                    for i in ids:
+                        subprocess.run(['taskkill', '/F', '/PID', str(i)], capture_output=True)
+                    break
+                time.sleep(1)
+        finally:
+            winreg.DeleteValue(k, exe)
+    text = ''.join(open(f, encoding='utf-8', errors='replace').read() for f in sorted(glob.glob(os.path.join(d, 'run*.log'))))
+    shots = {}
+    for _, step in STEPS:
+        if step.startswith('shot:'):
+            for p in glob.glob(os.path.join(d, '*' + step[5:] + '*.png')):
+                shots[step[5:]] = p
+    bad = judge(text, shots)
+    shutil.rmtree(os.path.join(d, 'bin'), ignore_errors=True)
+    shutil.rmtree(os.path.join(d, 'hdd'), ignore_errors=True)
+    return bad
+
+
+def main():
+    a, opt = [], {'only': '', 'gpu': '1'}
+    it = iter(sys.argv[1:])
+    for x in it:
+        if x.startswith('--'):
+            opt[x[2:]] = next(it)
+        else:
+            a.append(x)
+    if len(a) != 4:
+        sys.exit(__doc__)
+    bin_, out = os.path.abspath(a[0]), os.path.abspath(a[1])
+    folders = [os.path.abspath(p) for p in ','.join(a[2:]).split(',') if p]
+    only = [x for x in opt['only'].split(',') if x]
+    unknown = set(only) - {g[0] for g in GAMES}
+    if unknown:
+        sys.exit('no such game: ' + ', '.join(sorted(unknown)))
+    todo, missing = [], []
+    for g in GAMES:
+        if only and g[0] not in only:
+            continue
+        at = next((os.path.join(f, g[2]) for f in folders if os.path.exists(os.path.join(f, g[2]))), None)
+        if at:
+            todo.append(g[:2] + (at,) + g[3:])
+        else:
+            missing.append(g[2])
+    if missing:
+        sys.exit('not in %s: %s' % (' or '.join(folders), ', '.join(missing)))
+    failed = 0
+    for g in todo:
+        bad = run(g, bin_, out, int(opt['gpu']))
+        failed += bool(bad)
+        print('%s: %s' % (g[0], '; '.join(bad) if bad else 'made anew twice, 0 references left, reset once, the picture moves'), flush=True)
+    print('the device: %s' % ('%d of %d games failed' % (failed, len(todo)) if failed else '%d games passed' % len(todo)))
+    sys.exit(1 if failed else 0)
+
+
+if __name__ == '__main__':
+    main()
