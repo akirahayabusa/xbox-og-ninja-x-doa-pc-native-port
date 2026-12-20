@@ -128,11 +128,21 @@ static void same(const char *what, const After &got, const After &want)
 static void *g_race_thunk;
 static volatile LONG g_race_ready, g_race_go, g_race_wrong;
 
+// Until v is want: spinning, so that the threads start together, and after a while giving the processor away, as with
+// fewer processors than threads the one waited for may have none.
+static void wait_for(const volatile LONG &v, LONG want)
+{
+    for (int spins = 0; v != want; spins++) {
+        if (spins < 2000) YieldProcessor();
+        else Sleep(0);
+    }
+}
+
 static DWORD WINAPI racer(void *)
 {
     for (int round = 1; round <= 200; round++) {
         InterlockedIncrement(&g_race_ready);
-        while (g_race_go != round) YieldProcessor();
+        wait_for(g_race_go, round);
         if (call(g_race_thunk).ret != 7035) InterlockedIncrement(&g_race_wrong);
     }
     return 0;
@@ -172,8 +182,8 @@ static int body()
     HANDLE threads[kThreads];
     for (int t = 0; t < kThreads; t++) threads[t] = CreateThread(nullptr, 0, racer, nullptr, 0, nullptr);
     for (int round = 1; round <= 200; round++) {
+        wait_for(g_race_ready, round * kThreads); // first: until then a thread may still be taking the last round's gate
         g_race_thunk = make_thunk(marked, false);
-        while (g_race_ready != round * kThreads) YieldProcessor();
         InterlockedExchange(&g_race_go, round);
     }
     WaitForMultipleObjects(kThreads, threads, TRUE, INFINITE);
