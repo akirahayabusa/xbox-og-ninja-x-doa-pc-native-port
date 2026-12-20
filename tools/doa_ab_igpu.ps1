@@ -6,12 +6,15 @@
 #   -Old / -New: folders holding the Dead or Alive programs and hayabusa.dll (and their seed)
 #   -Games: the folder or folders holding dou\, doa3\, doax\, tenchu3\disc_us\ (the player's own unpacked games, never in the repository)
 #   -Doa2Hdd: DOA2's hard disk with its title's files installed (its cache partition; none: DOA2 installs first, ~1 min)
+#   -Scale / -Aniso: the picture quality (default high: x4 on the integrated GPU, x8 on the dedicated one, -Gpu 2; 16)
 # Check first that no remote-control program (AweSun) is capturing the screen: its CPU time is printed before and after.
 #   tools\doa_ab_igpu.ps1 -Old <dir> -New <dir> -Games <dir> -Out <dir> [-Runs 2] [-Doa2Hdd <hdd>] [-Only doa2,doa3]
 param([Parameter(Mandatory = $true)][string]$Old, [Parameter(Mandatory = $true)][string]$New,
       [Parameter(Mandatory = $true)][string[]]$Games, [Parameter(Mandatory = $true)][string]$Out, [int]$Runs = 2,
-      [string]$Doa2Hdd, [string[]]$Only, [int]$Gpu = 1)
+      [string]$Doa2Hdd, [string[]]$Only, [int]$Gpu = 1, [double]$Scale = 0, [int]$Aniso = 16)
 $ErrorActionPreference = 'Stop'
+# The picture quality speed is measured at: high, where a change that costs the GPU shows (the default x3 hides it)
+if (-not $Scale) { $Scale = if ($Gpu -eq 2) { 8 } else { 4 } }
 $root = Split-Path -Parent $PSScriptRoot
 $prefs = 'HKCU:\Software\Microsoft\DirectX\UserGpuPreferences'
 New-Item -ItemType Directory -Force $Out | Out-Null
@@ -64,7 +67,7 @@ function Run-One($tag, $side, $j) {
     Set-ItemProperty $prefs -Name $exe -Value "GpuPreference=$Gpu;"
     try {
         $p = Start-Process -FilePath $exe -WorkingDirectory $w -PassThru -ArgumentList @(
-            "`"$($j.xbe)`"", '--hdd', "`"$o\hdd`"", '--log', "`"$o\run.log`"", '--background', '--offline', '--window', '1280x720',
+            "`"$($j.xbe)`"", '--hdd', "`"$o\hdd`"", '--log', "`"$o\run.log`"", '--background', '--offline', '--window', '1280x720', '--scale', $Scale, '--aniso', $Aniso,
             '--timeout', $j.end, '--shot-every', '100000000', '--hitch-detail', '--perf-at', $j.at, '--press', "`"$($j.keys)`"")
         # the game may start itself again (XLaunchNewImage: DOA2's default.xbe, a restart): wait for every process of this program
         $until = (Get-Date).AddSeconds($j.end + 130)

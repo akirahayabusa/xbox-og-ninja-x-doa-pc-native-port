@@ -4,13 +4,16 @@
 #   -Old / -New: folders holding hayabusa.dll (blackrt.dll before 2026-12-11) (and the game programs if they changed; else -Bin's are used)
 #   -Games: the folder holding x21\ and ng04\ (the player's own unpacked games, never in the repository)
 #   -BlackHdd / -Ng04Hdd: hard disk folders to copy for each run (none: an empty one)
+#   -Scale / -Aniso: the picture quality (default high: x4 on the integrated GPU, x8 on the dedicated one, -Gpu 2; 16)
 # Check first that no remote-control program (AweSun) is capturing the screen: it slows the desktop and fakes the
 # numbers; its CPU time is printed before and after.
 #   tools\ab_igpu.ps1 -Old <dir> -New <dir> -Bin <dir> -Games <dir> -Out <dir> [-Runs 2] [-Ng04Hdd <hdd>]
 param([Parameter(Mandatory = $true)][string]$Old, [Parameter(Mandatory = $true)][string]$New, [Parameter(Mandatory = $true)][string]$Bin,
       [Parameter(Mandatory = $true)][string]$Games, [Parameter(Mandatory = $true)][string]$Out, [int]$Runs = 2,
-      [int]$BlackSeconds = 160, [int]$Ng04Seconds = 44, [string]$BlackHdd, [string]$Ng04Hdd, [int]$Gpu = 1)
+      [int]$BlackSeconds = 160, [int]$Ng04Seconds = 44, [string]$BlackHdd, [string]$Ng04Hdd, [int]$Gpu = 1, [double]$Scale = 0, [int]$Aniso = 16)
 $ErrorActionPreference = 'Stop'
+# The picture quality speed is measured at: high, where a change that costs the GPU shows (the default x3 hides it)
+if (-not $Scale) { $Scale = if ($Gpu -eq 2) { 8 } else { 4 } }
 $root = Split-Path -Parent $PSScriptRoot
 $prefs = 'HKCU:\Software\Microsoft\DirectX\UserGpuPreferences'
 New-Item -ItemType Directory -Force $Out | Out-Null
@@ -48,7 +51,7 @@ function Run-One($tag, $side, $exeName, $xbe, $hdd, $sec) {
     Set-ItemProperty $prefs -Name $exe -Value "GpuPreference=$Gpu;"
     try {
         $p = Start-Process -FilePath $exe -WorkingDirectory $w -PassThru -ArgumentList @(
-            "`"$xbe`"", '--hdd', "`"$o\hdd`"", '--log', "`"$o\run.log`"", '--background', '--window', '1280x720', '--timeout', $sec,
+            "`"$xbe`"", '--hdd', "`"$o\hdd`"", '--log', "`"$o\run.log`"", '--background', '--window', '1280x720', '--scale', $Scale, '--aniso', $Aniso, '--timeout', $sec,
             '--shot-every', '100000000', '--hitch-detail', '--perf-at', "3:$($sec - 10)")
         if (-not $p.WaitForExit(($sec + 130) * 1000)) { Stop-Process -Id $p.Id -Force; Write-Warning "$tag did not end" }
     } finally { Remove-ItemProperty $prefs -Name $exe -ErrorAction SilentlyContinue }

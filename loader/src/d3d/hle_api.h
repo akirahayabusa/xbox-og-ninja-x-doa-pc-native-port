@@ -27,6 +27,5 @@ Surface *__stdcall D3DDevice_GetBackBuffer2(int32_t index);
 Surface *__stdcall D3DDevice_GetRenderTarget2();
 Surface *__stdcall D3DDevice_GetDepthStencilSurface2();
 uint32_t __stdcall D3DDevice_Swap(uint32_t Flags);
-uint32_t *vis_report(uint32_t Index); // a visibility test's report (16 bytes: time, pixels, status; status -1: not there yet)
 
 } // namespace xd3d

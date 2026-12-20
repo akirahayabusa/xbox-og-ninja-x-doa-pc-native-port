@@ -83,7 +83,6 @@ static const HleEntry kAuxXdkDOA3AS[] = {
 static const HleEntry kAuxXdkDOAX[] = {
     {0x001e3810u, "D3DDevice_GetViewport", "x4928.GetViewport", "s", false},
     {0x001e39f0u, "D3DDevice_GetScreenSpaceOffset", "x4928.GetScreenSpaceOffset", "s s", false},
-    {0x001e3890u, "D3DDevice_GetVisibilityTestResult", "x4928.GetVisibilityTestResult", "s s s", true},
     {0x001e4660u, "D3DDevice_SetIndices", "x4928.SetIndices", "s s", true},
     {0, nullptr, nullptr, "", false},
 };

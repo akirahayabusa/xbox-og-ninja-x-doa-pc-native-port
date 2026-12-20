@@ -125,7 +125,6 @@ OLDXDK_ROWS = [
 X4928_ROWS = [
     ('D3DDevice_GetViewport', 'GetViewport', 's', 'false'),
     ('D3DDevice_GetScreenSpaceOffset', 'GetScreenSpaceOffset', 's s', 'false'),
-    ('D3DDevice_GetVisibilityTestResult', 'GetVisibilityTestResult', 's s s', 'true'),
     ('D3DDevice_SetIndices', 'SetIndices', 's s', 'true'),
 ]
 # DSOUND 3936 (Dead or Alive 3's American disc): SetMixBinVolumes takes a bit mask and a list of volumes (12 bytes of
@@ -267,9 +266,9 @@ GROUPS = [
                     'DOAX': [('x4928', X4928_ROWS)]},
         # D3D_SetPushBufferSize (two values into the library's data, read by its CreateDevice only), D3DResource_Register
         # (the resource header's Data + a base, to a physical address) and GetType (reads the header)
-        # DOA2 also: GetViewport, GetVisibilityTestResult and GetTile (device fields the HLE keeps), SetIndices,
+        # DOA2 also: GetViewport and GetTile (device fields the HLE keeps), SetIndices,
         # GetLevelCount, the contiguous memory functions, GetScreenSpaceOffset and GetPersistedSurface (the kernel's)
-        native={'DOA2': [0x0034A450, 0x00347FA0, 0x00347F10, 0x00344360, 0x00344450, 0x003444F0, 0x00345700, 0x00348040,
+        native={'DOA2': [0x0034A450, 0x00347FA0, 0x00347F10, 0x00344360, 0x003444F0, 0x00345700, 0x00348040,
                          0x003499F0, 0x00349A30, 0x00344600, 0x00344530,
                          # XPP: XMUPortFromDriveLetterA and XMUSlotFromDriveLetterA (arithmetic on the letter; asked for
                          # each save, U: too) and a read of a device type's state (the voice communicators': none)
@@ -314,7 +313,7 @@ GROUPS = [
         # the voice library's entry, the one function of DOA2's shape (7 arguments, ret 0x1C)
         named={'T3JP': {0x00400EF2: ('XAPILIB', 'XVoiceCreateMediaObjectEx', 7)}},
         # DOA2's of the same library that it links, matched by name with the same instructions (addresses masked) or,
-        # unnamed, as the one function of that shape: GetType, GetVisibilityTestResult, SetIndices, GetLevelCount,
+        # unnamed, as the one function of that shape: GetType, SetIndices, GetLevelCount,
         # FreeContiguousMemory (0x342240) and XPP's device type state read (0x3F9586). The rest of DOA2's it does not link
         # (no function of their shape). 0x33CF10 (mov eax, [esp+4]; mov dword [eax], 1; ret 4: writes 1 through its one
         # argument), the first stop of its first run (D3DX calls it from 0x34F157 after a texture check, project/docs/40);
@@ -328,7 +327,7 @@ GROUPS = [
         # D3DDevice_SetVertexShaderConstantNotInline 0x33F9B0 (its sixth stop, from 0x4B37F): copies the constants into the
         # library's own copy at 0x34B5E0 (unless bit 0x10 of 0x34C6A8), then calls NotInlineFast 0x33F8D0 (HLE) with the
         # same registers: ecx the register, edx the data, the count pushed; ret 4.
-        native={'T3JP': [0x00341370, 0x0033D160, 0x0033E290, 0x0033FFF0, 0x00342240, 0x003F9586, 0x0033CF10,
+        native={'T3JP': [0x00341370, 0x0033E290, 0x0033FFF0, 0x00342240, 0x003F9586, 0x0033CF10,
                          0x0033CF20, 0x0036FE20, 0x0036D3D6, 0x0033F9B0]},
         # the American, English and French programs: the Japanese one's libraries 0x380 / 0x540 / 0x5C0 further back, every
         # function at that shift with the same instructions (project/tools/lib_pairs.py, project/docs/38); their data at

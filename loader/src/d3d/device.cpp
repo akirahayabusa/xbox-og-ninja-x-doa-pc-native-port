@@ -3492,37 +3492,29 @@ void log_frame_mean_color(uint32_t frame)
 // 16-byte report slot from the page table at device+0x7D4 [Index >> 8], slot Index & 0xFF; pushes 0x17CC = 0 and
 // NV097_GET_REPORT with Index | 0x1000000), then pushes a callback (0x1D8C = function, 0x1D90 = context) that reads
 // the report: {u64 GPU time, u32 pixel count, u32 status (0; 0xFFFFFFFF while pending)}.
-// The host runs a D3D9 occlusion query instead and finishes it synchronously in EndVisibilityTest, so the report is
-// complete by the time the callback runs; counts are scaled back to Xbox pixels.
+//
+// The host runs a D3D9 occlusion query instead; counts are scaled back to Xbox pixels. A report must be there when it is
+// read, and on the console the CPU never waits for it at EndVisibilityTest. Two ways programs read it:
+// - in the callback above (Ninja Gaiden, which never calls GetVisibilityTestResult): each test is finished at its end;
+// - by D3DDevice_GetVisibilityTestResult in the next frame (Tenchu 3: was a character's box seen; Dead or Alive Ultimate
+//   and Xtreme: was the sun; Ultimate's callback only notes that the result can be asked for): the test is finished there.
+//   Waiting for the GPU at each end was more than half of Tenchu 3's frame (docs/46 R7). The numbers are the same.
+// The second way is a program's from its first GetVisibilityTestResult on (cfg:vislater:0: every test finished at its end).
 namespace {
-IDirect3DQuery9 *g_vis_query;
-bool g_vis_active;
+struct VisTest { // a test that ended and whose report is not written yet
+    uint32_t index;
+    float scale; // host pixels per Xbox pixel of its target
+    IDirect3DQuery9 *query;
+};
+constexpr size_t kVisOpenMost = 64; // of them at once: the oldest is finished for a new one
+std::vector<VisTest> g_vis_open;
+std::vector<IDirect3DQuery9 *> g_vis_free;
+IDirect3DQuery9 *g_vis_query; // the one counting now
+bool g_vis_asked;             // the program reads its reports by GetVisibilityTestResult
 constexpr uint32_t DEV_VIS_PAGES = 0x7D4; // 16 page pointers (Index >> 8)
 alignas(16) uint8_t g_vis_pages[16][4096];
-} // namespace
 
-void vis_begin()
-{
-    IDirect3DDevice9 *d = host3d::dev();
-    if (!d) return;
-    if (!g_vis_query && FAILED(d->CreateQuery(D3DQUERYTYPE_OCCLUSION, &g_vis_query))) {
-        KNOTE_ONCE("occlusion queries are not available: visibility tests report 0 pixels");
-        return;
-    }
-    if (g_vis_active) g_vis_query->Issue(D3DISSUE_END);
-    g_vis_query->Issue(D3DISSUE_BEGIN);
-    g_vis_active = true;
-}
-
-// A Reset fails (D3DERR_INVALIDCALL) while the query exists, as with a D3DPOOL_DEFAULT resource (release_host_targets
-// drops it): in r493-r496 all 49 Resets before the game's first visibility test succeeded and both after it failed
-void vis_release()
-{
-    if (g_vis_query) g_vis_query->Release();
-    g_vis_query = nullptr;
-    g_vis_active = false;
-}
-
+// A test's report: 16 bytes (time, pixels, status; status -1: not there yet)
 uint32_t *vis_report(uint32_t Index)
 {
     if (!g_dev) return nullptr;
@@ -3533,23 +3525,17 @@ uint32_t *vis_report(uint32_t Index)
     return (uint32_t *)(p + (Index & 0xFF) * 16);
 }
 
-HRESULT vis_end(uint32_t Index)
+// Waits for a test's count and writes its report
+void vis_write(const VisTest &t)
 {
-    uint32_t *r = vis_report(Index);
-    if (!r) return 0x8007000E; // E_OUTOFMEMORY, as the library returns without a report page
     DWORD pixels = 0;
-    if (g_vis_query && g_vis_active) {
-        g_vis_query->Issue(D3DISSUE_END);
-        g_vis_active = false;
-        for (int i = 0; i < 100000; i++) { // the GPU may lag a frame or two behind
-            HRESULT hr = g_vis_query->GetData(&pixels, sizeof pixels, D3DGETDATA_FLUSH);
-            if (hr == S_OK) break;
-            if (hr != S_FALSE) { pixels = 0; break; }
-            Sleep(0);
-        }
-        float scale = target_scale_x() * target_scale_y();
-        if (scale > 0) pixels = (DWORD)(pixels / scale + 0.5f);
+    for (int i = 0; t.query && i < 100000; i++) { // the GPU may lag a frame or two behind
+        HRESULT hr = t.query->GetData(&pixels, sizeof pixels, D3DGETDATA_FLUSH);
+        if (hr == S_OK) break;
+        if (hr != S_FALSE) { pixels = 0; break; }
+        Sleep(0);
     }
+    if (t.scale > 0) pixels = (DWORD)(pixels / t.scale + 0.5f);
     if (g_cfg.vis_all) pixels = 720 * 480; // cfg:visall:1, diagnosis of culling
     static uint32_t zero_count, total_count;
     total_count++;
@@ -3558,16 +3544,93 @@ HRESULT vis_end(uint32_t Index)
         logf("[d3d] visibility tests: %u of the last 4096 reported 0 pixels", zero_count);
         zero_count = 0;
     }
-    uint32_t t = dev_field<uint32_t>(DEV_GPUTIME);
-    r[0] = t;
-    r[1] = 0;
+    uint32_t *r = vis_report(t.index);
+    if (!r) return; // the device is gone
     r[2] = pixels;
     r[3] = 0;
     static int noted;
     if (noted < 8) {
         noted++;
-        logf("[d3d] EndVisibilityTest(%u): %lu pixels (report %p)", Index, pixels, r);
+        logf("[d3d] EndVisibilityTest(%u): %lu pixels (report %p)", t.index, pixels, r);
     }
+}
+
+// The open test at position at: its report is written (or not: the same report asked for again), its query free again
+void vis_close(size_t at, bool write)
+{
+    const VisTest t = g_vis_open[at];
+    g_vis_open.erase(g_vis_open.begin() + at);
+    if (write) vis_write(t);
+    if (t.query) g_vis_free.push_back(t.query);
+}
+
+void vis_finish() // every open test's
+{
+    while (!g_vis_open.empty()) vis_close(0, true);
+}
+} // namespace
+
+void vis_begin()
+{
+    IDirect3DDevice9 *d = host3d::dev();
+    if (!d) return;
+    if (g_vis_query) { // begun twice: the first count is dropped
+        g_vis_query->Issue(D3DISSUE_END);
+    } else if (!g_vis_free.empty()) {
+        g_vis_query = g_vis_free.back();
+        g_vis_free.pop_back();
+    } else if (FAILED(d->CreateQuery(D3DQUERYTYPE_OCCLUSION, &g_vis_query))) {
+        g_vis_query = nullptr;
+        KNOTE_ONCE("occlusion queries are not available: visibility tests report 0 pixels");
+        return;
+    }
+    g_vis_query->Issue(D3DISSUE_BEGIN);
+}
+
+// A Reset fails (D3DERR_INVALIDCALL) while a query exists, as with a D3DPOOL_DEFAULT resource (release_host_targets
+// drops them): in r493-r496 all 49 Resets before the game's first visibility test succeeded and both after it failed
+void vis_release()
+{
+    vis_finish();
+    if (g_vis_query) g_vis_query->Release();
+    g_vis_query = nullptr;
+    for (IDirect3DQuery9 *q : g_vis_free) q->Release();
+    g_vis_free.clear();
+}
+
+HRESULT vis_end(uint32_t Index)
+{
+    uint32_t *r = vis_report(Index);
+    if (!r) return 0x8007000E; // E_OUTOFMEMORY, as the library returns without a report page
+    for (size_t i = 0; i < g_vis_open.size(); i++)
+        if (g_vis_open[i].index == Index) {
+            vis_close(i, false);
+            break;
+        }
+    if (g_vis_open.size() >= kVisOpenMost) vis_close(0, true);
+    if (g_vis_query) g_vis_query->Issue(D3DISSUE_END);
+    r[0] = dev_field<uint32_t>(DEV_GPUTIME);
+    r[1] = 0;
+    r[3] = ~0u; // not there yet
+    g_vis_open.push_back({Index, target_scale_x() * target_scale_y(), g_vis_query});
+    g_vis_query = nullptr;
+    if (!g_vis_asked || !g_cfg.vis_later) vis_finish();
+    return D3D_OK;
+}
+
+HRESULT __stdcall D3DDevice_GetVisibilityTestResult(uint32_t Index, uint32_t *pResult, uint64_t *pTimeStamp)
+{
+    DTRACE("%u, %p, %p", Index, pResult, pTimeStamp);
+    g_vis_asked = true;
+    for (size_t i = 0; i < g_vis_open.size(); i++)
+        if (g_vis_open[i].index == Index) {
+            vis_close(i, true);
+            break;
+        }
+    const uint32_t *report = vis_report(Index);
+    if (!report || report[3] == ~0u) return (HRESULT)0x88760828; // D3DERR_TESTINCOMPLETE
+    *pResult = report[2];
+    if (pTimeStamp) memcpy(pTimeStamp, report, 8);
     return D3D_OK;
 }
 
@@ -4270,6 +4333,7 @@ static const HleImpl kImpls[] = {
     HLE_IMPL(D3DDevice_MakeSpace),
     HLE_IMPL(D3DDevice_Begin),
     HLE_IMPL(D3DDevice_BeginVisibilityTest),
+    HLE_IMPL(D3DDevice_GetVisibilityTestResult),
     HLE_IMPL(D3DDevice_InsertCallback),
     HLE_IMPL(D3DDevice_InsertFence),
     HLE_IMPL(D3DDevice_BlockOnFence),

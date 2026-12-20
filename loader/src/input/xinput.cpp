@@ -357,6 +357,7 @@ void read_press_file(uint32_t now_ms)
                     else if (k == "pixwatchrt") g_cfg.pix_watch_rt = (uint32_t)strtoul(line.c_str() + c + 1, nullptr, 16);
                     else if (k == "skiptexmodes") g_cfg.skip_texmodes = (uint32_t)strtoul(line.c_str() + c + 1, nullptr, 16);
                     else if (k == "visall") g_cfg.vis_all = v;
+                    else if (k == "vislater") g_cfg.vis_later = v;
                     else if (k == "flashwatch") g_cfg.flash_watch = v;
                     else if (k == "untex") g_cfg.untex = atoi(line.c_str() + c + 1);
                     else if (k == "tscdiv") g_cfg.tsc_divisor = std::max(1, atoi(line.c_str() + c + 1));

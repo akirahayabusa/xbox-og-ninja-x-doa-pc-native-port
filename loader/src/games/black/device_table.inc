@@ -21,6 +21,7 @@
     H(0x00000000, D3DDevice_MakeSpace, "", true),
     H(0x00000000, D3DDevice_Begin, "s", false),
     H(0x00000000, D3DDevice_BeginVisibilityTest, "", false),
+    H(0x00000000, D3DDevice_GetVisibilityTestResult, "s s s", true),
     H(0x00000000, D3DDevice_InsertCallback, "s s s", false),
     H(0x00000000, D3DDevice_InsertFence, "", true),
     H(0x00000000, D3DDevice_BlockOnFence, "s", false),

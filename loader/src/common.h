@@ -286,6 +286,7 @@ struct Config {
     std::wstring coverage;     // --coverage FILE: one-shot probes at the hex addresses listed (first word of each line)
     int untex = 3;             // press-file "cfg:untex:N": a stage reading an unbound texture is 3 skipped, or the texture reads as 1 the diffuse colour, 0 white (d3d/ffp_ps.cpp)
     bool flash_watch = false;  // press-file "cfg:flashwatch:1": detect single dark / flat frames, save them with draw statistics
+    bool vis_later = true;     // press-file "cfg:vislater:0": a visibility test is waited for at its end, not when its result is asked for
     bool vis_all = false;      // press-file "cfg:visall:1": visibility tests report every pixel visible (diagnosis of culling)
     bool draw_ring = true;        // press-file "cfg:ring:0": indexed draws through DrawIndexedPrimitiveUP again (d3d/draw.cpp)
     bool tex_periodic = false;    // press-file "cfg:texperiodic:1": also re-hash stable textures every 16th frame (write-watch fallback)

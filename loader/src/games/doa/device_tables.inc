@@ -12,6 +12,7 @@ static const HleEntry kAuxDeviceDOA2[] = {
     {0x0034a310u, "D3DDevice_MakeSpace", "D3DDevice_MakeSpace", "", true},
     {0x003486f0u, "D3DDevice_Begin", "D3DDevice_Begin", "s", false},
     {0x003457c0u, "D3DDevice_BeginVisibilityTest", "D3DDevice_BeginVisibilityTest", "", false},
+    {0x00344450u, "D3DDevice_GetVisibilityTestResult", "D3DDevice_GetVisibilityTestResult", "s s s", true},
     {0x00349e10u, "D3DDevice_InsertCallback", "D3DDevice_InsertCallback", "s s s", false},
     {0x003445f0u, "D3DDevice_InsertFence", "D3DDevice_InsertFence", "", true},
     {0x00344430u, "D3DDevice_BlockOnFence", "D3DDevice_BlockOnFence", "s", false},
@@ -66,7 +67,6 @@ static const HleEntry kAuxDeviceDOA2[] = {
     {0x00347fa0u, "D3DResource_Register", nullptr, "", false}, // plain code: runs natively
     {0x00347f10u, "D3DResource_GetType", nullptr, "", false}, // plain code: runs natively
     {0x00344360u, "D3DDevice_GetViewport", nullptr, "", false}, // plain code: runs natively
-    {0x00344450u, "D3DDevice_GetVisibilityTestResult", nullptr, "", false}, // plain code: runs natively
     {0x003444f0u, "D3DDevice_GetTile", nullptr, "", false}, // plain code: runs natively
     {0x00345700u, "D3DDevice_SetIndices", nullptr, "", false}, // plain code: runs natively
     {0x00348040u, "D3DBaseTexture_GetLevelCount", nullptr, "", false}, // plain code: runs natively
@@ -104,6 +104,7 @@ static const HleEntry kAuxDeviceDOA1[] = {
     {0x0016b760u, "D3DDevice_MakeSpace", "D3DDevice_MakeSpace", "", true},
     {0x00166a90u, "D3DDevice_Begin", "D3DDevice_Begin", "s", false},
     {0x00164fb0u, "D3DDevice_BeginVisibilityTest", "D3DDevice_BeginVisibilityTest", "", false},
+    {0x00163020u, "D3DDevice_GetVisibilityTestResult", "D3DDevice_GetVisibilityTestResult", "s s s", true},
     {0x0016b1e0u, "D3DDevice_InsertCallback", "D3DDevice_InsertCallback", "s s s", false},
     {0x001633d0u, "D3DDevice_InsertFence", "D3DDevice_InsertFence", "", true},
     {0x00163000u, "D3DDevice_BlockOnFence", "D3DDevice_BlockOnFence", "s", false},
@@ -464,6 +465,7 @@ static const HleEntry kAuxDeviceDOAX[] = {
     {0x001ea310u, "D3DDevice_MakeSpace", "D3DDevice_MakeSpace", "", true},
     {0x001e7bc0u, "D3DDevice_Begin", "D3DDevice_Begin", "s", false},
     {0x001e4730u, "D3DDevice_BeginVisibilityTest", "D3DDevice_BeginVisibilityTest", "", false},
+    {0x001e3890u, "D3DDevice_GetVisibilityTestResult", "D3DDevice_GetVisibilityTestResult", "s s s", true},
     {0x001e39e0u, "D3DDevice_InsertFence", "D3DDevice_InsertFence", "", true},
     {0x001e3870u, "D3DDevice_BlockOnFence", "D3DDevice_BlockOnFence", "s", false},
     {0x001e3880u, "D3DDevice_KickPushBuffer", "D3DDevice_KickPushBuffer", "", false},
@@ -591,6 +593,7 @@ static const HleEntry kAuxDeviceDOA2TU[] = {
     {0x0034dcf0u, "D3DDevice_MakeSpace", "D3DDevice_MakeSpace", "", true},
     {0x0034c0d0u, "D3DDevice_Begin", "D3DDevice_Begin", "s", false},
     {0x003491a0u, "D3DDevice_BeginVisibilityTest", "D3DDevice_BeginVisibilityTest", "", false},
+    {0x00347e30u, "D3DDevice_GetVisibilityTestResult", "D3DDevice_GetVisibilityTestResult", "s s s", true},
     {0x0034d7f0u, "D3DDevice_InsertCallback", "D3DDevice_InsertCallback", "s s s", false},
     {0x00347fd0u, "D3DDevice_InsertFence", "D3DDevice_InsertFence", "", true},
     {0x00347e10u, "D3DDevice_BlockOnFence", "D3DDevice_BlockOnFence", "s", false},
@@ -645,7 +648,6 @@ static const HleEntry kAuxDeviceDOA2TU[] = {
     {0x0034b980u, "D3DResource_Register", nullptr, "", false}, // plain code: runs natively
     {0x0034b8f0u, "D3DResource_GetType", nullptr, "", false}, // plain code: runs natively
     {0x00347d40u, "D3DDevice_GetViewport", nullptr, "", false}, // plain code: runs natively
-    {0x00347e30u, "D3DDevice_GetVisibilityTestResult", nullptr, "", false}, // plain code: runs natively
     {0x00347ed0u, "D3DDevice_GetTile", nullptr, "", false}, // plain code: runs natively
     {0x003490e0u, "D3DDevice_SetIndices", nullptr, "", false}, // plain code: runs natively
     {0x0034ba20u, "D3DBaseTexture_GetLevelCount", nullptr, "", false}, // plain code: runs natively
@@ -683,6 +685,7 @@ static const HleEntry kAuxDeviceDOA1TU[] = {
     {0x0016ba60u, "D3DDevice_MakeSpace", "D3DDevice_MakeSpace", "", true},
     {0x00166d90u, "D3DDevice_Begin", "D3DDevice_Begin", "s", false},
     {0x001652b0u, "D3DDevice_BeginVisibilityTest", "D3DDevice_BeginVisibilityTest", "", false},
+    {0x00163320u, "D3DDevice_GetVisibilityTestResult", "D3DDevice_GetVisibilityTestResult", "s s s", true},
     {0x0016b4e0u, "D3DDevice_InsertCallback", "D3DDevice_InsertCallback", "s s s", false},
     {0x001636d0u, "D3DDevice_InsertFence", "D3DDevice_InsertFence", "", true},
     {0x00163300u, "D3DDevice_BlockOnFence", "D3DDevice_BlockOnFence", "s", false},

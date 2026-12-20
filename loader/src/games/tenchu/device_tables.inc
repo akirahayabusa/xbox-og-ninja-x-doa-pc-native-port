@@ -12,6 +12,7 @@ static const HleEntry kAuxDeviceT3JP[] = {
     {0x00342b80u, "D3DDevice_MakeSpace", "D3DDevice_MakeSpace", "", true},
     {0x0033f0f0u, "D3DDevice_Begin", "D3DDevice_Begin", "s", false},
     {0x0033e350u, "D3DDevice_BeginVisibilityTest", "D3DDevice_BeginVisibilityTest", "", false},
+    {0x0033d160u, "D3DDevice_GetVisibilityTestResult", "D3DDevice_GetVisibilityTestResult", "s s s", true},
     {0x00340fa0u, "D3DDevice_SetBackBufferScale", "D3DDevice_SetBackBufferScale", "s s", false},
     {0x00342be0u, "D3D_KickOffAndWaitForIdle", "D3D_KickOffAndWaitForIdle", "", false},
     {0x0033d200u, "D3DDevice_SetFlickerFilter", "D3DDevice_SetFlickerFilter", "s", false},
@@ -47,7 +48,6 @@ static const HleEntry kAuxDeviceT3JP[] = {
     {0x003428d0u, "D3D_BlockOnTime", "D3D_BlockOnTime", "s s", false},
     {0x0033d150u, "D3D_KickOffAndWaitForIdle", "D3D_KickOffAndWaitForIdle", "", false}, // jmp thunk to 0x00342be0
     {0x00341370u, "D3DResource_GetType", nullptr, "", false}, // plain code: runs natively
-    {0x0033d160u, "D3DDevice_GetVisibilityTestResult", nullptr, "", false}, // plain code: runs natively
     {0x0033e290u, "D3DDevice_SetIndices", nullptr, "", false}, // plain code: runs natively
     {0x0033fff0u, "D3DBaseTexture_GetLevelCount", nullptr, "", false}, // plain code: runs natively
     {0x00342240u, "FUN_00342240", nullptr, "", false}, // plain code: runs natively
@@ -76,6 +76,7 @@ static const HleEntry kAuxDeviceT3US[] = {
     {0x00342800u, "D3DDevice_MakeSpace", "D3DDevice_MakeSpace", "", true},
     {0x0033ed70u, "D3DDevice_Begin", "D3DDevice_Begin", "s", false},
     {0x0033dfd0u, "D3DDevice_BeginVisibilityTest", "D3DDevice_BeginVisibilityTest", "", false},
+    {0x0033cde0u, "D3DDevice_GetVisibilityTestResult", "D3DDevice_GetVisibilityTestResult", "s s s", true},
     {0x00340c20u, "D3DDevice_SetBackBufferScale", "D3DDevice_SetBackBufferScale", "s s", false},
     {0x00342860u, "D3D_KickOffAndWaitForIdle", "D3D_KickOffAndWaitForIdle", "", false},
     {0x0033ce80u, "D3DDevice_SetFlickerFilter", "D3DDevice_SetFlickerFilter", "s", false},
@@ -111,7 +112,6 @@ static const HleEntry kAuxDeviceT3US[] = {
     {0x00342550u, "D3D_BlockOnTime", "D3D_BlockOnTime", "s s", false},
     {0x0033cdd0u, "D3D_KickOffAndWaitForIdle", "D3D_KickOffAndWaitForIdle", "", false}, // jmp thunk to 0x00342860
     {0x00340ff0u, "D3DResource_GetType", nullptr, "", false}, // plain code: runs natively
-    {0x0033cde0u, "D3DDevice_GetVisibilityTestResult", nullptr, "", false}, // plain code: runs natively
     {0x0033df10u, "D3DDevice_SetIndices", nullptr, "", false}, // plain code: runs natively
     {0x0033fc70u, "D3DBaseTexture_GetLevelCount", nullptr, "", false}, // plain code: runs natively
     {0x00341ec0u, "FUN_00341ec0", nullptr, "", false}, // plain code: runs natively
@@ -140,6 +140,7 @@ static const HleEntry kAuxDeviceT3UK[] = {
     {0x00342640u, "D3DDevice_MakeSpace", "D3DDevice_MakeSpace", "", true},
     {0x0033ebb0u, "D3DDevice_Begin", "D3DDevice_Begin", "s", false},
     {0x0033de10u, "D3DDevice_BeginVisibilityTest", "D3DDevice_BeginVisibilityTest", "", false},
+    {0x0033cc20u, "D3DDevice_GetVisibilityTestResult", "D3DDevice_GetVisibilityTestResult", "s s s", true},
     {0x00340a60u, "D3DDevice_SetBackBufferScale", "D3DDevice_SetBackBufferScale", "s s", false},
     {0x003426a0u, "D3D_KickOffAndWaitForIdle", "D3D_KickOffAndWaitForIdle", "", false},
     {0x0033ccc0u, "D3DDevice_SetFlickerFilter", "D3DDevice_SetFlickerFilter", "s", false},
@@ -175,7 +176,6 @@ static const HleEntry kAuxDeviceT3UK[] = {
     {0x00342390u, "D3D_BlockOnTime", "D3D_BlockOnTime", "s s", false},
     {0x0033cc10u, "D3D_KickOffAndWaitForIdle", "D3D_KickOffAndWaitForIdle", "", false}, // jmp thunk to 0x003426a0
     {0x00340e30u, "D3DResource_GetType", nullptr, "", false}, // plain code: runs natively
-    {0x0033cc20u, "D3DDevice_GetVisibilityTestResult", nullptr, "", false}, // plain code: runs natively
     {0x0033dd50u, "D3DDevice_SetIndices", nullptr, "", false}, // plain code: runs natively
     {0x0033fab0u, "D3DBaseTexture_GetLevelCount", nullptr, "", false}, // plain code: runs natively
     {0x00341d00u, "FUN_00341d00", nullptr, "", false}, // plain code: runs natively
@@ -204,6 +204,7 @@ static const HleEntry kAuxDeviceT3FR[] = {
     {0x003425c0u, "D3DDevice_MakeSpace", "D3DDevice_MakeSpace", "", true},
     {0x0033eb30u, "D3DDevice_Begin", "D3DDevice_Begin", "s", false},
     {0x0033dd90u, "D3DDevice_BeginVisibilityTest", "D3DDevice_BeginVisibilityTest", "", false},
+    {0x0033cba0u, "D3DDevice_GetVisibilityTestResult", "D3DDevice_GetVisibilityTestResult", "s s s", true},
     {0x003409e0u, "D3DDevice_SetBackBufferScale", "D3DDevice_SetBackBufferScale", "s s", false},
     {0x00342620u, "D3D_KickOffAndWaitForIdle", "D3D_KickOffAndWaitForIdle", "", false},
     {0x0033cc40u, "D3DDevice_SetFlickerFilter", "D3DDevice_SetFlickerFilter", "s", false},
@@ -239,7 +240,6 @@ static const HleEntry kAuxDeviceT3FR[] = {
     {0x00342310u, "D3D_BlockOnTime", "D3D_BlockOnTime", "s s", false},
     {0x0033cb90u, "D3D_KickOffAndWaitForIdle", "D3D_KickOffAndWaitForIdle", "", false}, // jmp thunk to 0x00342620
     {0x00340db0u, "D3DResource_GetType", nullptr, "", false}, // plain code: runs natively
-    {0x0033cba0u, "D3DDevice_GetVisibilityTestResult", nullptr, "", false}, // plain code: runs natively
     {0x0033dcd0u, "D3DDevice_SetIndices", nullptr, "", false}, // plain code: runs natively
     {0x0033fa30u, "D3DBaseTexture_GetLevelCount", nullptr, "", false}, // plain code: runs natively
     {0x00341c80u, "FUN_00341c80", nullptr, "", false}, // plain code: runs natively

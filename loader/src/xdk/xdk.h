@@ -3,7 +3,7 @@
 // older XDK numbers its states, shapes some calls, keeps its device fields or names its mix bins otherwise. Its layer is
 // chosen by the builds of the libraries it links (the XBE's library table), never by the game:
 //   D3D8 before 4361 (3925, 4134: Dead or Alive 3): xdk/oldxdk.cpp, the states translated, some calls reshaped;
-//   D3D8 4361 to 4999 (4928: Dead or Alive Xtreme Beach Volleyball): xdk/x4928.cpp, four functions that read device fields;
+//   D3D8 4361 to 4999 (4928: Dead or Alive Xtreme Beach Volleyball): xdk/x4928.cpp, three functions that read device fields;
 //   DSOUND 3936 and before (Dead or Alive 3's American disc): mix bins as a bit mask (xdk_hooks.h).
 // A layer's replacements are registered under its prefix ("oldxdk.", "x4928.") while it is installed only, so a table
 // naming one for a program without that layer does not start (d3d/dispatch.cpp). What the shared code calls of a layer is
