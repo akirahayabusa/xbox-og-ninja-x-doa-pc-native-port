@@ -1176,7 +1176,7 @@ HRESULT present()
         if (g_cfg.tear_trace && p == PresentationState::ExclusiveFlip) note_tear();
         return hr;
     }
-    RECT src = {0, 0, g_frame_w && !whole ? g_frame_w : g_bb_w, g_frame_h && !whole ? g_frame_h : g_bb_h};
+    RECT src = {0, 0, g_frame_w && !whole ? g_frame_w : g_bb_w.load(), g_frame_h && !whole ? g_frame_h : g_bb_h.load()};
     return g_dev->Present(&src, nullptr, nullptr, nullptr); // stretched to the client area (1:1 unless it outgrew the monitors)
 }
 
