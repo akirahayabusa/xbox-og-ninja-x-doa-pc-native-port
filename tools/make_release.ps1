@@ -20,20 +20,27 @@
 #   cmake -S loader -B ..\build\release -A Win32
 #   cmake --build ..\build\release --config RelWithDebInfo
 # then: tools\make_release.ps1 -Bin ..\build\release\RelWithDebInfo -GameFolder <folder of x21\ and ng04\>
-#         -Ng04UpdateHdd <hdd> -OnlineHdd <hdd> -DoaGameFolder <Dead or Alive's unpacked games>
+#         -Ng04UpdateHdd <hdd> -OnlineHdd <hdd> -DoaGameFolder <Dead or Alive's unpacked games>,<the folder of tenchu3\>
 # (-OnlineHdd: a hard disk with the port's registered online console, for 2004's downloader runs; tools\ngb_checks.ps1)
+# Every edition the port supports must be in those folders (tools\release_games.py, the first thing checked here).
 # Nothing is zipped before both series' checks have passed on the package's own files: tools\ngb_checks.ps1 (the
 # launcher's click areas and pages, each Ninja Gaiden program on the player's own unpacked games) and
 # tools\doa_checks.ps1 (each Dead or Alive program). -NoGames leaves the game runs out, with a warning; never for a
 # release. The iGPU before / after comparison (tools\ab_igpu.ps1) is run by hand before this.
 param([string]$Bin = '', [string]$Config = 'RelWithDebInfo', [string]$GameFolder, [string[]]$Ng04UpdateHdd,
-      [string]$OnlineHdd, [string]$DoaGameFolder, [switch]$NoGames)
+      [string]$OnlineHdd, [string[]]$DoaGameFolder, [switch]$NoGames)
 $ErrorActionPreference = 'Stop'
 if (-not ($GameFolder -and $DoaGameFolder) -and -not $NoGames) {
     throw 'name the unpacked games with -GameFolder <Ninja Gaiden''s> -DoaGameFolder <Dead or Alive''s>, or say -NoGames to leave the game checks out'
 }
 
 $root = Split-Path -Parent $PSScriptRoot
+# through powershell -File "a,b" arrives as one string
+$DoaGameFolder = @($DoaGameFolder | ForEach-Object { $_ -split ',' } | Where-Object { $_ })
+if (-not $NoGames) {
+    & python -I "$root\tools\release_games.py" $GameFolder @DoaGameFolder
+    if ($LASTEXITCODE) { throw 'a supported edition has no game in -GameFolder / -DoaGameFolder: it would ship unchecked' }
+}
 $cmake = Get-Content "$root\loader\CMakeLists.txt" -Raw
 if ($cmake -notmatch 'project\(\S+ VERSION (\d+\.\d+\.\d+(\.\d+)?)') { throw 'no project VERSION in loader\CMakeLists.txt' }
 $version = $Matches[1]
@@ -42,9 +49,11 @@ if ($cmake -match 'set\(NGB_VERSION_STRING "([^"]+)"\)') {
 }
 if (-not $Bin) { $Bin = "$root\loader\build\win32\$Config" }
 $Bin = (Resolve-Path $Bin).Path
-# The game programs, one per game (games/ StubProgram), and the launcher
-$gameNames = 'Ninja Gaiden Black.exe', 'Ninja Gaiden.exe', 'Dead or Alive 1 Ultimate.exe', 'Dead or Alive 2 Ultimate.exe',
-    'Dead or Alive 3.exe', 'Dead or Alive Xtreme Beach Volleyball.exe', 'Tenchu Return from Darkness.exe'
+# The game programs, one per game, as the games' game.cmake declare them (ngb_game_program: a new game's is packed without a
+# list here), and the launcher
+$gameNames = @(Get-ChildItem "$root\loader\src\games\*\game.cmake" | ForEach-Object {
+        [regex]::Matches((Get-Content -LiteralPath $_.FullName -Raw), '(?m)^\s*ngb_game_program\(\w+ \d+ "([^"]+)"') } | ForEach-Object { "$($_.Groups[1].Value).exe" })
+if ($gameNames.Count -lt 7) { throw "loader\src\games: $($gameNames.Count) game programs read, 7 expected at least" }
 $games = @($gameNames | ForEach-Object { "$Bin\$_" })
 $launcherName = 'XBOX OG NINJA x DOA PC Launcher.exe' # shared/port_files.h kLauncherFile
 $launcher = "$Bin\$launcherName"
@@ -58,6 +67,9 @@ $seedFiles = @{
     'dou'          = @('shader_seed.bin', 'draw_states.bin', 'texture_pool.txt', 'vertex_programs.bin')
     'doa3'         = @('shader_seed.bin', 'draw_states.bin', 'texture_pool.txt', 'vertex_programs.bin')
     'doax'         = @('shader_seed.bin', 'draw_states.bin', 'texture_pool.txt', 'vertex_programs.bin')
+}
+foreach ($d in Get-ChildItem "$root\seed" -Directory) {
+    if (-not $seedFiles.ContainsKey($d.Name)) { throw "seed\$($d.Name) is not in `$seedFiles: it would not be packed" }
 }
 foreach ($s in $seedFiles.Keys) {
     foreach ($f in $seedFiles[$s]) {
@@ -147,7 +159,7 @@ if ($GameFolder) { $check.Games = $GameFolder } # not $Games: PowerShell names a
 if ($Ng04UpdateHdd) { $check.Ng04UpdateHdd = $Ng04UpdateHdd }
 if ($OnlineHdd) { $check.OnlineHdd = $OnlineHdd }
 if ($NoGames) { $check.NoGames = $true }
-$doaCheck = @{ Bin = $out }
+$doaCheck = @{ Bin = $out; Programs = $gameNames }
 if ($DoaGameFolder) { $doaCheck.Games = $DoaGameFolder }
 if ($NoGames) { $doaCheck.NoGames = $true }
 try {

@@ -8,14 +8,16 @@
 #   2. each Dead or Alive program starts its game and draws for -Seconds with no stop and no fault, as a player has it:
 #      the program, hayabusa.dll and the package's seed\ copied into a folder of their own (the game writes cache\ and
 #      logs\ beside itself, which must not end up in the package), an empty hard disk. The games are the player's own
-#      unpacked ones, never in the repository: -Games names their folder (dou, doa3, doa3eu, doa3jp, doa3as, doax; one
-#      missing is skipped, with a warning). Tenchu 3 (tenchu3) the same way: it has no checks of its own.
+#      unpacked ones, never in the repository: -Games names the folder or folders that hold them (dou, doa3, doa3eu, doa3jp,
+#      doa3as, doax, and Tenchu 3's discs tenchu3\disc_us, disc_eu, disc_jp: it has no checks of its own). One missing
+#      stops the check before any game runs; -AllowMissing (by hand, never for a release) leaves it out with a warning.
+#      -Programs: the package's game programs; one that neither this script nor ngb_checks.ps1 starts stops it too.
 #      Each run's setup lines (the first program's log up to the game's first instruction, tools\startup_log.py, as
 #      ngb_checks.ps1) are kept with -SaveGames <folder> and must match those in -GameBaseline <folder>, in order.
 # Throws at the first failure. Without -Games, 2 is refused unless -NoGames says so.
-#   tools\doa_checks.ps1 -Bin <the package's folder> [-Games <folder>] [-NoGames] [-Tests <build>\RelWithDebInfo] [-Seconds 45]
+#   tools\doa_checks.ps1 -Bin <the package's folder> [-Games <folder>[,<folder>]] [-AllowMissing] [-NoGames] [-Tests <build>\RelWithDebInfo] [-Seconds 45]
 #       [-SaveGames <folder>] [-GameBaseline <folder>]
-param([Parameter(Mandatory = $true)][string]$Bin, [string]$Games, [switch]$NoGames, [string]$Tests, [int]$Seconds = 45,
+param([Parameter(Mandatory = $true)][string]$Bin, [string[]]$Games, [switch]$AllowMissing, [string[]]$Programs, [switch]$NoGames, [string]$Tests, [int]$Seconds = 45,
       [string]$SaveGames, [string]$GameBaseline)
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot
@@ -40,7 +42,8 @@ try {
 
     # 2
     if ($Games) {
-        $Games = (Resolve-Path -LiteralPath $Games).Path
+        # through powershell -File "a,b" arrives as one string
+        $folders = @($Games | ForEach-Object { $_ -split ',' } | Where-Object { $_ } | ForEach-Object { (Resolve-Path -LiteralPath $_).Path })
         $runs = @(
             @{ exe = 'Dead or Alive 2 Ultimate.exe'; xbe = 'dou\DOA2.xbe'; name = 'DOA2U' },
             # the disc's entry program, which only starts DOA2.xbe or Doa1.xbe: the launcher never gives it, but the game comes
@@ -52,10 +55,24 @@ try {
             @{ exe = 'Dead or Alive 3.exe'; xbe = 'doa3jp\Default.xbe'; name = 'DOA3 (Japan)' },
             @{ exe = 'Dead or Alive 3.exe'; xbe = 'doa3as\default.xbe'; name = 'DOA3 (Asia)' },
             @{ exe = 'Dead or Alive Xtreme Beach Volleyball.exe'; xbe = 'doax\default.xbe'; name = 'DOAX' },
-            @{ exe = 'Tenchu Return from Darkness.exe'; xbe = 'tenchu3\default.xbe'; name = 'Tenchu 3' })
+            @{ exe = 'Tenchu Return from Darkness.exe'; xbe = 'tenchu3\disc_us\default.xbe'; name = 'Tenchu 3 (US)' },
+            @{ exe = 'Tenchu Return from Darkness.exe'; xbe = 'tenchu3\disc_eu\default.xbe'; name = 'Tenchu 3 (Europe)' },
+            @{ exe = 'Tenchu Return from Darkness.exe'; xbe = 'tenchu3\disc_jp\default.xbe'; name = 'Tenchu 3 (Japan)' })
+        $started = @('Ninja Gaiden Black.exe', 'Ninja Gaiden.exe') + @($runs | ForEach-Object { $_.exe }) # ngb_checks.ps1's two
+        $unstarted = @($Programs | Where-Object { $_ -and $started -notcontains $_ })
+        if ($unstarted) { throw "no check starts $($unstarted -join ', '): add it to `$runs here" }
         foreach ($r in $runs) {
-            $xbe = Join-Path $Games $r.xbe
-            if (-not (Test-Path -LiteralPath $xbe)) { Write-Warning "$($r.name): not in $Games, skipped"; continue }
+            $r.path = $folders | ForEach-Object { Join-Path $_ $r.xbe } | Where-Object { Test-Path -LiteralPath $_ } | Select-Object -First 1
+        }
+        $missing = @($runs | Where-Object { -not $_.path })
+        if ($missing) {
+            $what = "not in $($folders -join ' or '): $(($missing | ForEach-Object { "$($_.name) ($($_.xbe))" }) -join ', ')"
+            if (-not $AllowMissing) { throw $what }
+            Write-Warning "$what; not checked"
+        }
+        foreach ($r in $runs) {
+            if (-not $r.path) { continue }
+            $xbe = $r.path
             foreach ($f in $r.exe, $runtime) { if (-not (Test-Path -LiteralPath "$Bin\$f")) { throw "$f is not in $Bin" } }
             $d = "$work\game"
             Remove-Item -Recurse -Force -LiteralPath $d -ErrorAction SilentlyContinue

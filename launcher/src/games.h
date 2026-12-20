@@ -77,8 +77,8 @@ struct GameInfo {
                                // (tested by the Dead or Alive session, 2026-12-12); untested ones are not claimed
 };
 
-extern const SeriesInfo kSeries[kSeriesCount];
-extern const GameInfo kGames[kGameCount];
+extern const SeriesInfo kSeries[]; // kSeriesCount (games.cpp checks both counts when it is built)
+extern const GameInfo kGames[];    // kGameCount
 
 const GameInfo &game(); // the shown one (g.module)
 const SeriesInfo &series();

@@ -121,7 +121,10 @@ try {
         $shots.Add(@('pad-tab', @('--tab', '1', '4')))
     }
     $n = 0
-    foreach ($module in 'black', 'ng04', 'doa1', 'doa2', 'doa3', 'doax', 'tenchu3') { # every game's pages (games.cpp module keys)
+    # every game's pages: the module keys launcher\src\games.cpp gives kGames, so a new game's are drawn without a list here
+    $modules = @([regex]::Matches((Get-Content -LiteralPath "$root\launcher\src\games.cpp" -Raw), '\bg\.key = L"(\w+)"') | ForEach-Object { $_.Groups[1].Value })
+    if ($modules.Count -lt 7) { throw "launcher\src\games.cpp: $($modules.Count) module keys read, 7 games expected at least" }
+    foreach ($module in $modules) {
         foreach ($lang in 'zh', 'en') {
             foreach ($s in $shots) {
                 $png = "$l\$module-$lang-$($s[0]).png"
@@ -187,7 +190,7 @@ try {
             $x = Join-Path $dir.FullName 'default.xbe'
             if (-not (Test-Path -LiteralPath $x)) { continue }
             if ($Only -and $Only -notcontains $dir.Name) { continue }
-            if (@(Get-ChildItem -LiteralPath $dir.FullName -File).Count + @(Get-ChildItem -LiteralPath $dir.FullName -Directory).Count -lt 6) {
+            if (@(Get-ChildItem -LiteralPath $dir.FullName -File -Recurse).Count -lt 6) {
                 Write-Warning "$($dir.Name): default.xbe without the game's files, skipped"
                 continue
             }

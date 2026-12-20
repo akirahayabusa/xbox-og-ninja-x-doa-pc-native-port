@@ -1,5 +1,7 @@
 #include "strings.h"
 
+#include "games.h"
+
 #include <iterator>
 
 Lang g_lang = Lang::Zh;
@@ -44,6 +46,8 @@ struct SeriesTable {
 // In games.h's Series order: Ninja Gaiden (strings.inc), Dead or Alive, Tenchu
 const SeriesTable kSeriesText[] = {SeriesTable(), SeriesTable(kDoaText, std::size(kDoaText)),
                                    SeriesTable(kTenchuText, std::size(kTenchuText))};
+// A new series names its texts here: without its entry its pages would show Ninja Gaiden's
+static_assert(std::size(kSeriesText) == launcher::kSeriesCount, "kSeriesText: one entry for each Series (games.h)");
 
 } // namespace
 

@@ -60,10 +60,10 @@ function Run-One($tag, $side, $exeName, $xbe, $hdd, $sec) {
 
 "started $(Get-Date); remote-control CPU s: $(Remote-Cpu)"
 foreach ($r in 1..$Runs) {
-    Run-One "black_old_r$r" $Old 'Ninja Gaiden Black.exe' "$Games\x21\default.xbe" $BlackHdd $BlackSeconds
-    Run-One "black_new_r$r" $New 'Ninja Gaiden Black.exe' "$Games\x21\default.xbe" $BlackHdd $BlackSeconds
-    Run-One "ng04_old_r$r" $Old 'Ninja Gaiden.exe' "$Games\ng04\default.xbe" $Ng04Hdd $Ng04Seconds
-    Run-One "ng04_new_r$r" $New 'Ninja Gaiden.exe' "$Games\ng04\default.xbe" $Ng04Hdd $Ng04Seconds
+    # the order turned round every other round: the first of a pair can be slower whatever it is (0.3 ms in DOA2, 1.2.2)
+    $sides = @(@('old', $Old), @('new', $New)); if ($r % 2 -eq 0) { [array]::Reverse($sides) }
+    foreach ($s in $sides) { Run-One "black_$($s[0])_r$r" $s[1] 'Ninja Gaiden Black.exe' "$Games\x21\default.xbe" $BlackHdd $BlackSeconds }
+    foreach ($s in $sides) { Run-One "ng04_$($s[0])_r$r" $s[1] 'Ninja Gaiden.exe' "$Games\ng04\default.xbe" $Ng04Hdd $Ng04Seconds }
 }
 "done $(Get-Date); remote-control CPU s: $(Remote-Cpu) (a rise of more than a few seconds: it was capturing, the numbers are not good)"
 & python -I "$root\tools\perf_sum.py" $Out

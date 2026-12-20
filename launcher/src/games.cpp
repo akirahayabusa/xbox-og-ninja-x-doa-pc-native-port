@@ -1,6 +1,8 @@
 #include "games.h"
 #include "app.h"
 
+#include <iterator>
+
 namespace launcher {
 
 // Dead or Alive's shapes: 16:9 and 4:3 (hayabusa.ini widescreen; its loader keeps aspect 16:9: docs/07 of its port)
@@ -28,7 +30,7 @@ const saves::Signing kSignDoa3[] = {{L"DOA3SAVE.DAT", 0x3c48, false, &kDoa3Part,
 const saves::SignedPart kDoaxParts[2] = {{0x08, 0x60, 0x2178}, {0x21e0, 0x2238, 0x970}};
 const saves::Signing kSignDoax[] = {{L"doaxuser.dat", 0x2ba8, true, kDoaxParts, 2}, {}};
 
-const SeriesInfo kSeries[kSeriesCount] = {
+const SeriesInfo kSeries[] = {
     {L"\x5FCD\x8005\x9F99\x5251\x4F20", L"NINJA GAIDEN", 26, Str::SeriesNg, Str::SeriesNg, L"last_ng", kBlack},
     {nullptr, L"DEAD OR ALIVE", 25, Str::SeriesDoaTab, Str::SeriesDoa, L"last_doa", kDoa2}, // 2 Ultimate first, as its launcher had it
     {nullptr, L"TENCHU", 26, Str::SeriesTenchu, Str::SeriesTenchu, L"last_tenchu", kTenchu3},
@@ -36,7 +38,7 @@ const SeriesInfo kSeries[kSeriesCount] = {
 
 // Ninja Gaiden's launcher.ini keys hold the default.xbe's path (game, game_ng04), Dead or Alive's the folder (game_dou,
 // game_doa3, game_doax): each as its launcher wrote them, so an older launcher.ini keeps working.
-const GameInfo kGames[kGameCount] = {
+const GameInfo kGames[] = {
     [] { // Ninja Gaiden Black
         GameInfo g = {};
         g.series = kSeriesNg; g.key = L"black"; g.section = "black"; g.exe = L"Ninja Gaiden Black.exe";
@@ -131,6 +133,9 @@ const GameInfo kGames[kGameCount] = {
         return g;
     }(),
 };
+// A game or a series without its entry stops the build (it would be one of zeros)
+static_assert(std::size(kSeries) == kSeriesCount, "kSeries: one entry for each Series (games.h)");
+static_assert(std::size(kGames) == kGameCount, "kGames: one entry for each GameId (games.h)");
 
 const GameInfo &game() { return kGames[g.module]; }
 const SeriesInfo &series() { return kSeries[game().series]; }
@@ -142,6 +147,8 @@ int game_by_key(const wchar_t *key)
     return kBlack;
 }
 
+#pragma warning(push)
+#pragma warning(error : 4062) // an edition without its game stops the build (it would open Ninja Gaiden Black)
 unsigned games_of(install::Edition e)
 {
     using install::Edition;
@@ -159,9 +166,16 @@ unsigned games_of(install::Edition e)
     case Edition::Tenchu3Japan:
     case Edition::Tenchu3Us:
     case Edition::Tenchu3Europe: return 1u << kTenchu3;
-    default: return 1u << kBlack; // Black's editions
+    case Edition::X21:
+    case Edition::X21Jp:
+    case Edition::BasicX2:
+    case Edition::Us:
+    case Edition::JapanKorea:
+    case Edition::Europe: return 1u << kBlack;
     }
+    return 0;
 }
+#pragma warning(pop)
 
 int first_game(unsigned games)
 {

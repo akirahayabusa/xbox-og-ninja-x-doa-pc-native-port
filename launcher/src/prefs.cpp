@@ -125,26 +125,37 @@ bool unsaved()
     return g_pending_gpu >= 0;
 }
 
-// The gold line under an installed game: which supported build the check found
+// The gold line under an installed game: which supported build the check found. No default: an edition without its line
+// stops the build (it would say Ninja Gaiden Black's)
+#pragma warning(push)
+#pragma warning(error : 4062) // an enumerator not handled in a switch
 Str checked_text(install::Edition e)
 {
-    static const struct {
-        install::Edition edition;
-        Str text;
-    } kChecked[] = {{install::Edition::X21, Str::GameChecked},           {install::Edition::X21Jp, Str::GameCheckedJp},
-                    {install::Edition::BasicX2, Str::GameCheckedBasic},  {install::Edition::Us, Str::GameCheckedUs},
-                    {install::Edition::JapanKorea, Str::GameCheckedJk}, {install::Edition::Europe, Str::GameCheckedEu},
-                    {install::Edition::Ng04, Str::GameCheckedNg04},     {install::Edition::Ng04Europe, Str::GameCheckedNg04Eu},
-                    {install::Edition::Ng04JpDemo, Str::GameCheckedNg04JpDemo}, {install::Edition::Ultimate, Str::GameCheckedUltimate},
-                    {install::Edition::Doa3, Str::GameCheckedDoa3},     {install::Edition::Doa3Europe, Str::GameCheckedDoa3Eu},
-                    {install::Edition::Doa3Japan, Str::GameCheckedDoa3Jp}, {install::Edition::Doa3Asia, Str::GameCheckedDoa3As},
-                    {install::Edition::Xtreme, Str::GameCheckedXtreme},
-                    {install::Edition::Tenchu3Japan, Str::GameCheckedT3Jp}, {install::Edition::Tenchu3Us, Str::GameCheckedT3Us},
-                    {install::Edition::Tenchu3Europe, Str::GameCheckedT3Eu}};
-    for (const auto &c : kChecked)
-        if (c.edition == e) return c.text;
+    using install::Edition;
+    switch (e) {
+    case Edition::None: break;
+    case Edition::X21: return Str::GameChecked;
+    case Edition::X21Jp: return Str::GameCheckedJp;
+    case Edition::BasicX2: return Str::GameCheckedBasic;
+    case Edition::Us: return Str::GameCheckedUs;
+    case Edition::JapanKorea: return Str::GameCheckedJk;
+    case Edition::Europe: return Str::GameCheckedEu;
+    case Edition::Ng04: return Str::GameCheckedNg04;
+    case Edition::Ng04Europe: return Str::GameCheckedNg04Eu;
+    case Edition::Ng04JpDemo: return Str::GameCheckedNg04JpDemo;
+    case Edition::Ultimate: return Str::GameCheckedUltimate;
+    case Edition::Doa3: return Str::GameCheckedDoa3;
+    case Edition::Doa3Europe: return Str::GameCheckedDoa3Eu;
+    case Edition::Doa3Japan: return Str::GameCheckedDoa3Jp;
+    case Edition::Doa3Asia: return Str::GameCheckedDoa3As;
+    case Edition::Xtreme: return Str::GameCheckedXtreme;
+    case Edition::Tenchu3Japan: return Str::GameCheckedT3Jp;
+    case Edition::Tenchu3Us: return Str::GameCheckedT3Us;
+    case Edition::Tenchu3Europe: return Str::GameCheckedT3Eu;
+    }
     return Str::GameChecked;
 }
+#pragma warning(pop)
 
 std::wstring settings_path() { return g.dir + L"\\" + kSettingsFile; }
 
