@@ -205,6 +205,8 @@ struct Config {
     bool trace_fog_ps = false; // --trace-fog-ps (diagnosis): trace the frame after the first fogged pixel-shader draw
     bool ms_copy = true;       // press-file "cfg:mscopy:0": CopyRects counts a multisampled back buffer in Xbox pixels, not its
                                // samples (d3d/device.cpp bb_samples; Tenchu 3's cutscenes then fill half the screen)
+    bool keep_pictures = true; // press-file "cfg:keeppics:0": a Reset drops what the render targets hold (d3d/device.cpp recover_device)
+    bool ms_stencil = true;    // press-file "cfg:msstencil:0": the 2D with the stencil on is drawn without MSAA too (d3d/draw.cpp begin_draw)
     bool draw_copy = true;     // press-file "cfg:drawcopy:0": scaled copies between host textures by StretchRect, not a draw
     bool rt_unbind_epoch = true; // press-file "cfg:rtunbind:0": a render target left for another does not count as changed, as
                                  // before 1.2.2: a copy made of it while it was bound stays in use (d3d/device.cpp bind_render_target)

@@ -2474,10 +2474,15 @@ void hash_frame(uint32_t frame)
 // copies and anti-aliasing intermediates are dropped and come back on demand (their contents for one frame are
 // lost; the game redraws them every frame). Textures still bound for sampling stay alive in Direct3D until the
 // next draw replaces them.
+// keep_pictures (a Reset of a device that is fine, recover_device): the colour targets' textures stay, with what was
+// drawn. Not all of them are drawn every frame: a menu's background can be a picture the game took once, and it came
+// back black (Xtreme's bag, Alt+Enter; change_render_scale copies the pictures over for the same reason).
 namespace {
 
-void release_host_targets()
+void release_host_targets(bool keep_pictures = false)
 {
+    if (keep_pictures)
+        for (auto &kv : g_rts) ms_resolve(kv.second); // (MSAA) the last draws into the texture that stays
     release_cpu_backbuffer();
     perfhud::release();
     vis_release();
@@ -2486,14 +2491,21 @@ void release_host_targets()
     d->SetRenderTarget(0, g_host_backbuffer);
     d->SetDepthStencilSurface(g_host_depth);
     for (auto &kv : g_rts) {
-        if (kv.second.tex) kv.second.tex->Release();
+        if (!keep_pictures && kv.second.tex) kv.second.tex->Release();
         if (kv.second.smooth) kv.second.smooth->Release();
         if (kv.second.reduced) kv.second.reduced->Release();
         if (kv.second.soft) kv.second.soft->Release();
         if (kv.second.soft_tmp) kv.second.soft_tmp->Release();
         if (kv.second.ms) kv.second.ms->Release();
+        if (keep_pictures) { // the copies made from it are made again when asked for (their epochs), ms when bound (ms_bind)
+            HostRT &h = kv.second;
+            h.smooth = h.reduced = h.soft = h.soft_tmp = nullptr;
+            h.smooth_epoch = h.smooth_serial = h.reduced_epoch = h.soft_epoch = ~0u;
+            h.ms = nullptr;
+            h.tex_ahead = h.ms_drawn = false;
+        }
     }
-    g_rts.clear();
+    if (!keep_pictures) g_rts.clear();
     g_ms_bound = nullptr;
     for (auto &kv : g_zs) {
         if (kv.second.ms) kv.second.ms->Release();
@@ -2753,6 +2765,9 @@ void recover_device(bool requested)
 {
     IDirect3DDevice9 *d = host3d::dev();
     HRESULT hr = host3d::test_cooperative_level();
+    // ResetEx loses no texture (Direct3D 9Ex), so on a device that is fine the pictures drawn stay.
+    // Press-file "cfg:keeppics:0": all targets dropped, as up to 1.2.2.
+    const bool keep = hr == D3D_OK && g_cfg.keep_pictures;
     if (hr == D3D_OK && requested) { // a Reset asked for (request_device_reset), on a device that is fine
         hr = D3DERR_DEVICENOTRESET;
         g_presenter.lost_since = GetTickCount64();
@@ -2775,7 +2790,7 @@ void recover_device(bool requested)
         return;
     }
     if (hr != D3DERR_DEVICENOTRESET) return; // lost for less than 2 s: asked again next frame
-    release_host_targets();
+    release_host_targets(keep);
     release_draw_buffers();
     for (DWORD s = 0; s < 8; s++) d->SetTexture(s, nullptr); // the device's own references keep a released texture alive
     texture_drop_device_copies();
@@ -2792,6 +2807,7 @@ void recover_device(bool requested)
     // frame made two exclusive Resets in a row, 0.6 s apart (2026-10-25, frames 4115 and 4116).
     uint32_t asked = g_presenter.reset_seq;
     bool ok = host3d::reset_device();
+    if (!ok && keep) release_host_targets(); // whatever stopped it: the tries after it hold nothing, as a lost device's
     for (int tries = 1; !ok && tries < 40 && !host3d::window_closed(); tries++) {
         Sleep(50);
         HRESULT t = host3d::test_cooperative_level();

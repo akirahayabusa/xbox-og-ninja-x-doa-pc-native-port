@@ -11,10 +11,17 @@ A game passes when, each time:
   - afterwards the game goes on: two pictures some seconds apart are not black and not the same;
 and the run has no unimplemented function, no unhandled exception, and ends at its timeout.
 
-  python -I tools/device_checks.py BIN OUT NG_GAMES DOA_GAMES[,FOLDER...] [--only black,doax] [--gpu 1|2]
+A menu's background can be a picture the game took once and does not draw again: up to 1.2.2 a Reset threw it away, and
+the background came back black (Xtreme's bag after Alt+Enter). So one menu is opened too (STILL), the device reset behind
+it, and the picture after must be the one before, but for what moves in the menu.
+
+  python -I tools/device_checks.py BIN OUT NG_GAMES DOA_GAMES[,FOLDER...] [--only black,doax] [--gpu 1|2] [--ask LINE]
 BIN: the programs' folder. NG_GAMES holds x21\ and ng04\; the DOA folders hold dou\, doa3\, doax\ and tenchu3\disc_us\
 (as tools\doa_checks.ps1). OUT gets each game's log and pictures: look at them once when a game's keys change, a run that
 never reached play proves little. A missing game stops the check. Exit status 1 if any game fails.
+--ask: a line for the press file at the start of every run, to show that a fault is caught: --only doax-bag --ask cfg:keeppics:0
+fails (the bag black, 2026-12-21), and so does --only tenchu --ask cfg:msstencil:0 on an Intel GPU (Tenchu 3 runs with MSAA: its
+character select crashed there, d3d/draw.cpp begin_draw).
 
 Shown to catch that fault (2026-12-20): with ca22cbd's line taken out of today's code again (cpu_rt_sys's keep_for_drop),
 Xtreme fails with 1 reference left and the flip chain refused, the player's case; as one object left out counts as one,
@@ -58,6 +65,13 @@ GAMES = [
 STEPS = [(0, 'shot:0_before'), (2, 'recreate'), (9, 'shot:1_new_a'), (12, 'shot:1_new_b'), (14, 'recreate'),
          (21, 'shot:2_again_a'), (24, 'shot:2_again_b'), (26, 'visquery'), (27, 'reset'), (32, 'shot:3_reset_a'), (35, 'shot:3_reset_b')]
 TAIL = 40
+# a menu over a picture taken once: name, program, game, keys into it, the second it is open
+STILL = [
+    ('doax-bag', 'Dead or Alive Xtreme Beach Volleyball.exe', r'doax\default.xbe',  # a new vacation, its talk, the shop, the map, the bag
+     '28s:start,34s:a,43s:start,48s:a,59s:a,64s:a,69s:a,77s:a,' + ','.join('%ds:a' % t for t in range(83, 150, 3)) + ',156s:b,166s:x', 180),
+]
+STILL_STEPS = [(0, 'shot:0_open'), (3, 'reset'), (8, 'shot:1_reset')]
+STILL_MOST = 15  # of 255, the mean difference: what moves in the menu made 1.5 at most, a black background 70 to 133
 
 
 def png_rows(path):
@@ -99,8 +113,8 @@ def look(path):
     return [v for row in rows[::8] for x in range(0, w * px, 8 * px) for v in row[x:x + 3]]
 
 
-def judge(text, shots):
-    """What is wrong with one run, from its log after play was reached and its pictures."""
+def ran_well(text):
+    """The faults of a run, in play or in a menu."""
     bad = []
     faults = re.findall(r'UNIMPLEMENTED (?:D3D|DSOUND|XPP|kernel).*|VIOLATION.*|UNHANDLED.*', text)
     if faults:
@@ -109,6 +123,26 @@ def judge(text, shots):
         bad.append('did not run to its timeout')
     if 'device reset requested (tests: press-file reset)' not in text or 'the Direct3D device was reset; drawing again' not in text:
         bad.append('the Reset did not succeed')
+    return bad
+
+
+def judge_still(text, shots):
+    """What is wrong with a run into a menu: its picture after the Reset is not the one before."""
+    bad = ran_well(text)
+    if len(shots) != 2:
+        return bad + ['a picture is missing']
+    a, b = look(shots['0_open']), look(shots['1_reset'])
+    if sum(a) / len(a) < 2:
+        return bad + ['the menu is black before the Reset: not reached']
+    off = sum(abs(x - y) for x, y in zip(a, b)) / len(a) if len(a) == len(b) else 255
+    if off > STILL_MOST:
+        bad.append('the menu is not the same after the Reset: %.1f of 255 off' % off)
+    return bad
+
+
+def judge(text, shots):
+    """What is wrong with one run, from its log after play was reached and its pictures."""
+    bad = ran_well(text)
     left = [int(n) for n in re.findall(r'the old device released: (\d+) references left', text)]
     if len(left) != 2:
         bad.append('the device was made anew %d times, not 2' % len(left))
@@ -147,7 +181,7 @@ def running(exe):
     return [int(x) for x in out.split()]
 
 
-def run(game, bin_, out, gpu):
+def run(game, bin_, out, gpu, steps, judge, first):
     name, prog, xbe, keys, play = game
     d = os.path.join(out, name)
     shutil.rmtree(d, ignore_errors=True)
@@ -158,11 +192,14 @@ def run(game, bin_, out, gpu):
     if os.path.isdir(os.path.join(bin_, 'seed')):
         shutil.copytree(os.path.join(bin_, 'seed'), os.path.join(d, 'bin', 'seed'))
     exe, ask = os.path.join(d, 'bin', prog), os.path.join(d, 'ask.txt')
-    open(ask, 'w').close()
+    with open(ask, 'w') as f:
+        f.write(first + '\n' if first else '')
     args = [exe, xbe, '--hdd', os.path.join(d, 'hdd'), '--log', os.path.join(d, 'run.log'), '--offline', '--background',
             '--window', '1280x720', '--shot-every', '100000000', '--hitch-detail', '--timeout', str(play + TAIL), '--press-file', ask, '--screenshot', d]
     if name == 'ng04':
         args += ['--timer-vblank']
+    if name == 'tenchu':
+        args += ['--msaa', '4']
     if keys:
         args += ['--press', keys]
     with winreg.CreateKey(winreg.HKEY_CURRENT_USER, PREFS) as k:
@@ -170,7 +207,7 @@ def run(game, bin_, out, gpu):
         try:
             start = time.time()
             subprocess.Popen(args, cwd=os.path.join(d, 'bin'))
-            for at, step in STEPS:
+            for at, step in steps:
                 time.sleep(max(0, start + play + at - time.time()))
                 with open(ask, 'a') as f:
                     f.write(step + '\n')
@@ -184,7 +221,7 @@ def run(game, bin_, out, gpu):
             winreg.DeleteValue(k, exe)
     text = ''.join(open(f, encoding='utf-8', errors='replace').read() for f in sorted(glob.glob(os.path.join(d, 'run*.log'))))
     shots = {}
-    for _, step in STEPS:
+    for _, step in steps:
         if step.startswith('shot:'):
             for p in glob.glob(os.path.join(d, '*' + step[5:] + '*.png')):
                 shots[step[5:]] = p
@@ -195,7 +232,7 @@ def run(game, bin_, out, gpu):
 
 
 def main():
-    a, opt = [], {'only': '', 'gpu': '1'}
+    a, opt = [], {'only': '', 'gpu': '1', 'ask': ''}
     it = iter(sys.argv[1:])
     for x in it:
         if x.startswith('--'):
@@ -207,26 +244,30 @@ def main():
     bin_, out = os.path.abspath(a[0]), os.path.abspath(a[1])
     folders = [os.path.abspath(p) for p in ','.join(a[2:]).split(',') if p]
     only = [x for x in opt['only'].split(',') if x]
-    unknown = set(only) - {g[0] for g in GAMES}
+    unknown = set(only) - {g[0] for g in GAMES + STILL}
     if unknown:
         sys.exit('no such game: ' + ', '.join(sorted(unknown)))
     todo, missing = [], []
-    for g in GAMES:
-        if only and g[0] not in only:
-            continue
-        at = next((os.path.join(f, g[2]) for f in folders if os.path.exists(os.path.join(f, g[2]))), None)
-        if at:
-            todo.append(g[:2] + (at,) + g[3:])
-        else:
-            missing.append(g[2])
+    for games, steps, how, good in ((GAMES, STEPS, judge, 'made anew twice, 0 references left, reset once, the picture moves'),
+                                    (STILL, STILL_STEPS, judge_still, 'reset behind an open menu, its background stays')):
+        for g in games:
+            if only and g[0] not in only:
+                continue
+            at = next((os.path.join(f, g[2]) for f in folders if os.path.exists(os.path.join(f, g[2]))), None)
+            if at:
+                todo.append((g[:2] + (at,) + g[3:], steps, how, good))
+            else:
+                missing.append(g[2])
     if missing:
         sys.exit('not in %s: %s' % (' or '.join(folders), ', '.join(missing)))
+    if not GAMES or not STILL:
+        sys.exit('a list of runs is empty')
     failed = 0
-    for g in todo:
-        bad = run(g, bin_, out, int(opt['gpu']))
+    for g, steps, how, good in todo:
+        bad = run(g, bin_, out, int(opt['gpu']), steps, how, opt['ask'])
         failed += bool(bad)
-        print('%s: %s' % (g[0], '; '.join(bad) if bad else 'made anew twice, 0 references left, reset once, the picture moves'), flush=True)
-    print('the device: %s' % ('%d of %d games failed' % (failed, len(todo)) if failed else '%d games passed' % len(todo)))
+        print('%s: %s' % (g[0], '; '.join(bad) if bad else good), flush=True)
+    print('the device: %s' % ('%d of %d runs failed' % (failed, len(todo)) if failed else '%d runs passed' % len(todo)))
     sys.exit(1 if failed else 0)
 
 

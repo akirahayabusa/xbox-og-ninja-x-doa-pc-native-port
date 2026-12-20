@@ -2107,7 +2107,11 @@ bool begin_draw(DrawCtx &ctx, uint32_t xprim)
         // MSAA: the 3D multisampled, the game's screen-space 2D (HUD, menus, text, screen copies) not: drawn as without
         // MSAA, its quads and 1-pixel rules covering whole pixels. A menu rule (a line primitive) sampled between pixel
         // centres bled half a pixel into the row beside it (pause menu, 4:3 1x MSAA 8x: (74,11,9) -> (114,77,75)).
-        bool ms = !(ctx.path == Path::Fvf && (ctx.fvf & D3DFVF_POSITION_MASK) == D3DFVF_XYZRHW);
+        // With the stencil on it stays multisampled: an Intel driver that is Direct3D 9 over 12 (d3d9on12.dll) refused the
+        // frame of such a draw (Present 0x80070057) and crashed in the next one (Tenchu 3's character select, Iris Xe,
+        // 2026-12-21; Direct3D 12 allows no stencil where it forces the sample count). Press-file "cfg:msstencil:0": as before.
+        bool ms = !(ctx.path == Path::Fvf && (ctx.fvf & D3DFVF_POSITION_MASK) == D3DFVF_XYZRHW) ||
+                  (g_cfg.ms_stencil && render_state()[XRS_STENCILENABLE]);
         if (g_ms_aa_sent != (int)ms) {
             d->SetRenderState(D3DRS_MULTISAMPLEANTIALIAS, ms);
             g_ms_aa_sent = ms;

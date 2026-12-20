@@ -339,6 +339,8 @@ void read_press_file(uint32_t now_ms)
                     else if (k == "vsdivide") g_cfg.vs_divide_fix = v;
                     else if (k == "mscopy") g_cfg.ms_copy = v;
                     else if (k == "drawcopy") g_cfg.draw_copy = v;
+                    else if (k == "msstencil") g_cfg.ms_stencil = v;
+                    else if (k == "keeppics") g_cfg.keep_pictures = v;
                     else if (k == "rtunbind") g_cfg.rt_unbind_epoch = v;
                     else if (k == "frontwritten") g_cfg.front_written = v;
                     else if (k == "progw") g_cfg.vs_tex_w = v;

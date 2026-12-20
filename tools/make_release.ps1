@@ -168,7 +168,7 @@ try {
     & "$PSScriptRoot\ngb_checks.ps1" @check
     if (-not (Test-Path "$PSScriptRoot\doa_checks.ps1")) { throw 'tools\doa_checks.ps1 is missing: Dead or Alive''s programs are not checked' }
     & "$PSScriptRoot\doa_checks.ps1" @doaCheck
-    # every game goes on after its Direct3D device is reset and made anew, in play (about 20 minutes)
+    # every game goes on after its Direct3D device is reset and made anew, in play, and a menu's background stays (about 25 minutes)
     if (-not $NoGames) {
         & python -I "$root\tools\device_checks.py" $out "$stage-device" $GameFolder ($DoaGameFolder -join ',')
         if ($LASTEXITCODE) { throw "a game does not survive its device made anew (logs and pictures in $stage-device)" }
