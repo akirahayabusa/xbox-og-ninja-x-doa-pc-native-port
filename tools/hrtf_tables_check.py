@@ -10,7 +10,7 @@ Each program starts with an empty hard disk and is ended as soon as its log name
   - there are 1111 filters;
   - --hooks-dump shows nothing written in the tables: a function listed there is marked W (left alone), none other.
 That the programs run on without a fault is ngb_checks.ps1's and doa_checks.ps1's to say.
-A program whose tables the loader does not find has no HRTF; only the ones marked so below may do that.
+Every program here asks for the library's HRTF, so one whose tables the loader does not find fails too.
 
   python -I tools/hrtf_tables_check.py BIN OUT FOLDER[,FOLDER...] [--only x21,doa1] [--allow-missing]
 BIN: the programs' folder. The folders hold the unpacked games (x21\, ng04\, dou\, doa3\, tenchu3\ ...). OUT gets each
@@ -29,23 +29,23 @@ import winreg
 PREFS = r'Software\Microsoft\DirectX\UserGpuPreferences'  # the loader writes its program in there
 NGB, NG04 = 'Ninja Gaiden Black.exe', 'Ninja Gaiden.exe'
 DOA3, TENCHU = 'Dead or Alive 3.exe', 'Tenchu Return from Darkness.exe'
-# name, program, game, whether its tables are found (docs/05 section 13)
-GAMES = [(n, NGB, n + r'\default.xbe', True) for n in ('x21', 'us', 'us_retail', 'eu', 'jk', 'jp_x21', 'va_x2')] + [
-    ('ng04', NG04, r'ng04\default.xbe', True),
-    ('ng04tu', NG04, r'ng04\default_tu.xbe', True),
-    ('ng04_eu', NG04, r'ng04_eu\default.xbe', True),
-    ('ng04_jpd', NG04, r'ng04_jpd\default.xbe', True),
-    ('doa1', 'Dead or Alive 1 Ultimate.exe', r'dou\Doa1.xbe', True),
-    ('doa2', 'Dead or Alive 2 Ultimate.exe', r'dou\DOA2.xbe', True),
-    ('doa3', DOA3, r'doa3\default.xbe', False),
-    ('doa3eu', DOA3, r'doa3eu\Default.xbe', True),
-    ('doa3jp', DOA3, r'doa3jp\Default.xbe', True),
-    ('doa3as', DOA3, r'doa3as\default.xbe', True),
-    ('doax', 'Dead or Alive Xtreme Beach Volleyball.exe', r'doax\default.xbe', False),
-    ('tenchu_us', TENCHU, r'tenchu3\disc_us\default.xbe', True),
-    ('tenchu_uk', TENCHU, r'tenchu3\disc_eu\UK.xbe', True),  # (the European disc's default.xbe only picks one of the two)
-    ('tenchu_fr', TENCHU, r'tenchu3\disc_eu\France.xbe', True),
-    ('tenchu_jp', TENCHU, r'tenchu3\disc_jp\default.xbe', True),
+# name, program, game
+GAMES = [(n, NGB, n + r'\default.xbe') for n in ('x21', 'us', 'us_retail', 'eu', 'jk', 'jp_x21', 'va_x2')] + [
+    ('ng04', NG04, r'ng04\default.xbe'),
+    ('ng04tu', NG04, r'ng04\default_tu.xbe'),
+    ('ng04_eu', NG04, r'ng04_eu\default.xbe'),
+    ('ng04_jpd', NG04, r'ng04_jpd\default.xbe'),
+    ('doa1', 'Dead or Alive 1 Ultimate.exe', r'dou\Doa1.xbe'),
+    ('doa2', 'Dead or Alive 2 Ultimate.exe', r'dou\DOA2.xbe'),
+    ('doa3', DOA3, r'doa3\default.xbe'),
+    ('doa3eu', DOA3, r'doa3eu\Default.xbe'),
+    ('doa3jp', DOA3, r'doa3jp\Default.xbe'),
+    ('doa3as', DOA3, r'doa3as\default.xbe'),
+    ('doax', 'Dead or Alive Xtreme Beach Volleyball.exe', r'doax\default.xbe'),
+    ('tenchu_us', TENCHU, r'tenchu3\disc_us\default.xbe'),
+    ('tenchu_uk', TENCHU, r'tenchu3\disc_eu\UK.xbe'),  # (the European disc's default.xbe only picks one of the two)
+    ('tenchu_fr', TENCHU, r'tenchu3\disc_eu\France.xbe'),
+    ('tenchu_jp', TENCHU, r'tenchu3\disc_jp\default.xbe'),
 ]
 FILTERS, INDEX_BYTES, SECONDS = 1111, 61 * 31 * 2, 35
 FOUND = re.compile(r"HRTF: the library's tables at 0x([0-9a-f]+) \(index\) and 0x([0-9a-f]+) \((\d+) filters.*checksum ([0-9a-f]{8})")
@@ -71,16 +71,16 @@ def fnv1a(data):
     return h
 
 
-def judge(text, dump, xbe, found_expected):
+def judge(text, dump, xbe):
     """What is wrong with one run, and what to say of it."""
     bad = []
     m = FOUND.search(text)
     if not m:
         if NONE not in text:
             bad.append('its log says nothing of the HRTF tables in %d seconds' % SECONDS)
-        elif found_expected:
+        else:
             bad.append('its HRTF tables were not found')
-        return bad, 'no HRTF here'
+        return bad, ''
     index, blocks, filters = int(m[1], 16), int(m[2], 16), int(m[3])
     if filters != FILTERS:
         bad.append('%d filters, not %d' % (filters, FILTERS))
@@ -107,7 +107,7 @@ def running(exe):
     return [int(x) for x in subprocess.run(['powershell', '-NoProfile', '-Command', q], capture_output=True, text=True).stdout.split()]
 
 
-def run(name, prog, xbe, found_expected, bin_, out):
+def run(name, prog, xbe, bin_, out):
     d = os.path.join(out, name)
     shutil.rmtree(d, ignore_errors=True)
     os.makedirs(os.path.join(d, 'bin'))
@@ -138,7 +138,7 @@ def run(name, prog, xbe, found_expected, bin_, out):
             winreg.DeleteValue(k, exe)
         except FileNotFoundError:
             pass
-    result = judge(log(), open(dump, encoding='utf-8', errors='replace').read() if os.path.exists(dump) else '', open(xbe, 'rb').read(), found_expected)
+    result = judge(log(), open(dump, encoding='utf-8', errors='replace').read() if os.path.exists(dump) else '', open(xbe, 'rb').read())
     shutil.rmtree(os.path.join(d, 'bin'), ignore_errors=True)
     shutil.rmtree(os.path.join(d, 'hdd'), ignore_errors=True)
     return result
@@ -161,7 +161,7 @@ def main():
     if set(only) - {g[0] for g in GAMES}:
         sys.exit('no such program: ' + ', '.join(sorted(set(only) - {g[0] for g in GAMES})))
     failed = done = 0
-    for name, prog, rel, found_expected in GAMES:
+    for name, prog, rel in GAMES:
         if only and name not in only:
             continue
         xbe = next((os.path.join(f, rel) for f in folders if os.path.exists(os.path.join(f, rel))), None)
@@ -169,7 +169,7 @@ def main():
             print('%s: not in %s%s' % (name, ' or '.join(folders), ', left out' if allow else ''), flush=True)
             failed += not allow
             continue
-        bad, said = run(name, prog, xbe, found_expected, bin_, out)
+        bad, said = run(name, prog, xbe, bin_, out)
         done += 1
         failed += bool(bad)
         print('%s: %s' % (name, 'FAIL: ' + '; '.join(bad) if bad else said), flush=True)

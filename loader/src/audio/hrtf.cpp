@@ -28,8 +28,23 @@ float tap(uint8_t b)
     return (b & 0x80) ? -v : v;
 }
 
-// FUN_0037D88F: movzx ecx, word [esi*2 + index]; ...; shl ecx, 5; lea edx, [ecx + blocks]
-const uint8_t kPattern[] = {0x0F, 0xB7, 0x0C, 0x75, 0, 0, 0, 0, 0xDF, 0xE0, 0xC1, 0xE1, 0x05, 0x8D, 0x91};
+// The library's choice of filter (x2.1 FUN_0037D88F, DSOUND 3936 0x1CB509, 4928 0x1FACC6) reads its tables with
+//   movzx ecx, word [reg*2 + index]; fnstsw ax; shl ecx, 5; ...; lea eax / edx, [ecx + blocks]
+// The register of the index, the one lea fills and what stands before lea (pops, test ah, jne) differ between the
+// versions (docs/05 13 of the port project): they are not asked for.
+constexpr uint32_t kReadSize = 13, kLeaGap = 8, kLeaSize = 6; // up to the shl; the most bytes between it and lea; lea
+bool reads_tables(const uint8_t *p, uint32_t &index, uint32_t &blocks)
+{
+    if (p[0] != 0x0F || p[1] != 0xB7 || p[2] != 0x0C || (p[3] & 0xC7) != 0x45) return false; // SIB: no base, reg * 2
+    if (p[8] != 0xDF || p[9] != 0xE0 || p[10] != 0xC1 || p[11] != 0xE1 || p[12] != 5) return false;
+    for (const uint8_t *q = p + kReadSize; q <= p + kReadSize + kLeaGap; q++)
+        if (q[0] == 0x8D && (q[1] == 0x81 || q[1] == 0x91)) {
+            memcpy(&index, p + 4, 4);
+            memcpy(&blocks, q + 2, 4);
+            return true;
+        }
+    return false;
+}
 
 // CFullHRTFSource_GetCenterVolume (x2.1 0x37D774): shl edi, 2; fld [edi + centre]; shl esi, 2; fmul [esi + centre]; ...
 // fld [edi + front]; fmul [esi + front]. Two tables of 45 floats, by whole degrees of azimuth and elevation.
@@ -49,11 +64,9 @@ bool find()
     s_looked = true;
     const uint8_t *img = (const uint8_t *)(uintptr_t)0x10000; // the XBE as mapped (its header first)
     uint32_t size = *(const uint32_t *)(img + 0x10C);           // SizeOfImage
-    for (uint32_t i = 0; i + sizeof kPattern + 4 <= size; i++) {
-        bool hit = true;
-        for (uint32_t k = 0; k < sizeof kPattern && hit; k++) hit = (k >= 4 && k < 8) || img[i + k] == kPattern[k];
-        if (!hit) continue;
-        uint32_t index = *(const uint32_t *)(img + i + 4), blocks = *(const uint32_t *)(img + i + sizeof kPattern);
+    for (uint32_t i = 0; i + kReadSize + kLeaGap + kLeaSize <= size; i++) {
+        uint32_t index, blocks;
+        if (!reads_tables(img + i, index, blocks)) continue;
         if (index < 0x10000 || index - 0x10000 + AZ_STEPS * EL_STEPS * 2 > size || blocks < 0x10000 || blocks - 0x10000 >= size) continue;
         const uint16_t *idx = (const uint16_t *)(uintptr_t)index;
         uint32_t top = 0;
@@ -108,17 +121,19 @@ bool load()
         bool c = true;
         for (uint32_t k = 0; k < sizeof kCentrePattern && c; k++) c = (k >= 5 && k < 9) || img[j + k] == kCentrePattern[k];
         if (!c || *(const uint32_t *)(img + j + 5) != *(const uint32_t *)(img + j + 14)) continue;
-        for (uint32_t k = j + 18; k + 12 <= j + 60 && k + 12 <= size; k++) // fld [edi + front] (D9 87), fmul [esi + front] (D8 8E)
-            if (img[k] == 0xD9 && img[k + 1] == 0x87 && img[k + 6] == 0xD8 && img[k + 7] == 0x8E &&
-                *(const uint32_t *)(img + k + 2) == *(const uint32_t *)(img + k + 8)) {
-                g_centre = (const float *)(uintptr_t) * (const uint32_t *)(img + j + 5);
-                g_front_share = (const float *)(uintptr_t) * (const uint32_t *)(img + k + 2);
-                logf("[dsound] HRTF: the centre shares at 0x%08x and the front shares at 0x%08x (GetCenterVolume at 0x%08x); "
-                     "straight ahead: centre %.3f, HRTF front %.3f", (uint32_t)(uintptr_t)g_centre,
-                     (uint32_t)(uintptr_t)g_front_share, 0x10000 + j, g_centre[0] * g_centre[0],
-                     1 - g_front_share[0] * g_front_share[0]);
-                break;
-            }
+        // fld [edi + front] (D9 87), fmul [esi + front] (D8 8E): DSOUND 4928 has a push between them
+        for (uint32_t k = j + 18; k + 13 <= j + 60 && k + 13 <= size && !g_centre; k++) {
+            if (img[k] != 0xD9 || img[k + 1] != 0x87) continue;
+            uint32_t m = k + 6;
+            if (img[m] == 0x51) m++; // push ecx
+            if (img[m] != 0xD8 || img[m + 1] != 0x8E || *(const uint32_t *)(img + k + 2) != *(const uint32_t *)(img + m + 2)) continue;
+            g_centre = (const float *)(uintptr_t) * (const uint32_t *)(img + j + 5);
+            g_front_share = (const float *)(uintptr_t) * (const uint32_t *)(img + k + 2);
+            logf("[dsound] HRTF: the centre shares at 0x%08x and the front shares at 0x%08x (GetCenterVolume at 0x%08x); "
+                 "straight ahead: centre %.3f, HRTF front %.3f", (uint32_t)(uintptr_t)g_centre,
+                 (uint32_t)(uintptr_t)g_front_share, 0x10000 + j, g_centre[0] * g_centre[0],
+                 1 - g_front_share[0] * g_front_share[0]);
+        }
         if (g_centre) break;
     }
     if (!g_centre) logf("[dsound] HRTF: GetCenterVolume's tables were not found; 3D voices feed no dry centre");

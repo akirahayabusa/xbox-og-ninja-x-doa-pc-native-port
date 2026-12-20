@@ -541,6 +541,7 @@ struct Voice3d {
     int32_t doppler; // pitch shift, 4096ths of an octave
     hrtf::Filter filter;
     bool filtered; // HRTF on (the game asked for it, hayabusa.ini hrtf)
+    float az, el;  // the source's angles the filter was chosen by, in degrees (for --log-sounds)
 };
 int32_t clamp_mb(int32_t mb) { return std::min(0, std::max(-10000, mb)); }
 // The library's power-to-millibel conversion (0x37D1F1): 1000 log10, <= 0 silent, >= 1 unity, truncated.
@@ -556,6 +557,7 @@ void voice_3d(const Voice &v, Voice3d &t)
     float r3[3] = {rel.x, rel.y, rel.z}, f3[3] = {fr.x, fr.y, fr.z}, t3[3] = {tp.x, tp.y, tp.z}, x3[3] = {rt.x, rt.y, rt.z};
     float az = 0, el = 0;
     hrtf::angles(r3, f3, t3, x3, az, el);
+    t.az = az, t.el = el;
     int32_t dist = clamp_mb(ds3d_att_mb(v));
     // front / back (0x37D6A5): only with surround speakers or Dolby Digital; stereo has the front pair alone
     int32_t front = 0, back = -10000;
@@ -673,10 +675,12 @@ template <typename Fetch> bool mix_voice(Voice &v, float *out, uint32_t outs, Fe
     if (v.log3d && --v.log3d == 0 && is3d) { // --log-sounds: what the third block of a played 3D voice gets
         const Ds3dBuffer &p = v.ds3d;
         logf("[dsound] 3d %p: pos %.1f %.1f %.1f (%s), listener %.1f %.1f %.1f, distance %.1f min %.1f max %.1f rolloff %.2f x %.2f "
-             "-> distance %d mB; front %d back %d centre %d other %d mB, voice vol %d",
+             "-> distance %d mB; front %d back %d centre %d other %d mB, voice vol %d; "
+             "azimuth %.0f elevation %.0f, %s, delay %.0f samples",
              &v, p.vPosition.x, p.vPosition.y, p.vPosition.z, p.dwMode == DS3DMODE_HEADRELATIVE ? "head-relative" : "world",
              g_listener.pos.x, g_listener.pos.y, g_listener.pos.z, ds3d_distance(v), p.flMinDistance, p.flMaxDistance,
-             g_listener.rolloff, p.flRolloffFactor, ds3d_att_mb(v), t3.front_pair, t3.back_pair, t3.centre, t3.other, v.volume);
+             g_listener.rolloff, p.flRolloffFactor, ds3d_att_mb(v), t3.front_pair, t3.back_pair, t3.centre, t3.other, v.volume,
+             t3.az, t3.el, t3.filtered ? "HRTF filter" : "no filter", t3.filtered ? t3.filter.itd : 0.0f);
     }
     Routes r;
     voice_routes(v, r, is3d ? &t3 : nullptr);
@@ -1229,7 +1233,7 @@ uint32_t __stdcall IDirectSound_Release(Object *pThis)
 void __stdcall DirectSoundUseLightHRTF() { STRACE(""); }
 // DirectSoundUseFullHRTF selects the head-related transfer function of the 3D sound hardware: the mixer filters 3D
 // voices per ear as the console does from then on (audio/hrtf.h: the library's own tables, found in its code: DSOUND
-// 4134 to 5849, as Ninja Gaiden's, Dead or Alive 2 Ultimate's and Dead or Alive 3's European disc's; without them 3D
+// 3936 to 5849, in every known game that calls this; without them 3D
 // voices are panned as before). Moved from games/ngb/d3d_ngb.cpp: a library function, every game's that calls it.
 void __stdcall DirectSoundUseFullHRTF()
 {
