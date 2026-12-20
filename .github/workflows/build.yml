@@ -1,0 +1,35 @@
+# Builds the seven game programs, the launcher and hayabusa.dll, as a release build is made (README.md), and with them runs
+# the build's own tests (loader/CMakeLists.txt: each a POST_BUILD step, a failure fails the build). No game is here, so
+# nothing is started; nothing is packed or published: a release is checked and made on the maintainer's machine
+# (tools/make_release.ps1). The compiler is newer than the releases' (Visual Studio 2017).
+name: build
+on:
+  push:
+    branches: [ninja-x-doa]
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  win32:
+    runs-on: windows-2022
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: The source's own rules
+        run: |
+          python -I tools/check_launcher_hits.py launcher/src/main.cpp
+          if ($LASTEXITCODE) { exit 1 }
+          python -I tools/check_addresses.py
+          if ($LASTEXITCODE) { exit 1 }
+          python -I tools/check_layers.py
+          if ($LASTEXITCODE) { exit 1 }
+      - name: Configure
+        run: cmake -S loader -B build -A Win32
+      - name: Build and test
+        run: cmake --build build --config RelWithDebInfo -j 4
