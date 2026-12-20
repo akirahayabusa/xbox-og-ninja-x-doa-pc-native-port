@@ -1,8 +1,8 @@
-"""The runs Dead or Alive's seeds are made from, for the merged repository (seed\\<name>\\, its docs/35 section 5d):
+"""The runs Dead or Alive's and Tenchu 3's seeds are made from, for the merged repository (seed\\<name>\\, its docs/35 section 5d):
 collect_seeds_merged.py <job name prefix>...  (all when none). From collect_scenes.py (doa-native's seeds, 2026-12-04): the same
 jobs, plus one for each of Dead or Alive 3's European, Japanese and Asian discs. Three at a time; every job in a folder of its
 own (its game program, hayabusa.dll, an empty cache, no seed), so that what it learns belongs to one game; doa_make_seeds.sh
-then puts each game's into its seed (dou: 1 and 2 Ultimate; doa3: the four discs; doax)."""
+then puts each game's into its seed (dou: 1 and 2 Ultimate; doa3: the four discs; doax; tenchu3)."""
 import glob, os, queue, shutil, subprocess, sys, threading, time
 from PIL import Image, ImageStat
 # DOA_WORK: a folder holding game\ (the player's own unpacked games: dou, doa3, doa3eu, doa3jp, doa3as, doax) and run\
@@ -10,6 +10,8 @@ from PIL import Image, ImageStat
 root = os.environ['DOA_WORK']
 os.chdir(root)
 B = os.environ['DOA_BIN']
+# TENCHU3: the folder of Tenchu 3's unpacked discs (disc_us, disc_eu, disc_jp)
+TENCHU3 = os.environ.get('TENCHU3', r'game\tenchu3')
 OUT = os.environ.get("SEED_OUT", r"run\seed_merged")
 # job's game -> (XBE, its program, the seed it goes into)
 GAME = {'doa1': (r'game\dou\Doa1.xbe', 'Dead or Alive 1 Ultimate.exe', 'dou'),
@@ -18,7 +20,8 @@ GAME = {'doa1': (r'game\dou\Doa1.xbe', 'Dead or Alive 1 Ultimate.exe', 'dou'),
         'doa3eu': (r'game\doa3eu\Default.xbe', 'Dead or Alive 3.exe', 'doa3'),
         'doa3jp': (r'game\doa3jp\Default.xbe', 'Dead or Alive 3.exe', 'doa3'),
         'doa3as': (r'game\doa3as\default.xbe', 'Dead or Alive 3.exe', 'doa3'),
-        'doax': (r'game\doax\default.xbe', 'Dead or Alive Xtreme Beach Volleyball.exe', 'doax')}
+        'doax': (r'game\doax\default.xbe', 'Dead or Alive Xtreme Beach Volleyball.exe', 'doax'),
+        'tenchu': (TENCHU3 + r'\disc_us\default.xbe', 'Tenchu Return from Darkness.exe', 'tenchu3')}
 
 
 def job(game, name, pre, keys, secs, after=None, step=2.4, extra=('start', 'a')):
@@ -59,6 +62,14 @@ def press_raw(f, line):
 def play(r, p_alive, game, secs, keys, extra):
     """skips to the title, then the keys, then fights until secs have passed"""
     f = r + r'\keys.txt'
+    if extra is None: # keys by the clock
+        t0 = time.time()
+        for at, line in keys + [(secs, '-')]:
+            while p_alive() and time.time() - t0 < at:
+                time.sleep(0.2)
+            press(f, line)
+        bright(r, 900)
+        return
     time.sleep(14 if game == 'doa1' else 24)  # doa3eu/jp/as: as doa3
     n, t0 = 0, time.time()
     # the titles are bright, the warnings and black screens are not; movies are skipped by START
@@ -117,6 +128,11 @@ for k in (2, 6, 10, 14):
 for g in ('doa3eu', 'doa3jp', 'doa3as'):
     jobs.append(job(g, g + '_story0', P3, A + A * 3, 150))
 jobs.append(job('doax', 'doax_vac', ['start'] * 3, A * 8, 150, extra=('a', 'a', 'a', 'right')))
+
+# the start, the menus and the first mission's opening (the user, 2026-12-20: no more of it), by the clock: (second, key)
+TENCHU_KEYS = [(14, 'start'), (18, 'start'), (22, 'a'), (28, 'start')] + [(t, 'a') for t in (34, 40, 46, 54, 62, 70)] + [(78, 'start')] + \
+              [(t, 'a') for t in (86, 94, 104, 114, 124, 142, 162, 182)]
+jobs.append(('tenchu', 'tenchu_first', 205, TENCHU_KEYS, None))
 
 want = sys.argv[1:]
 if want:

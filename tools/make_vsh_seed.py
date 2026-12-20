@@ -11,8 +11,9 @@ mask, variant (undivided stages), profile (0 vs_2_0, 1 vs_2_a), u64 bytecode key
 
 Each program is looked for in every --xbe given (the builds of the game: US, European, Japanese, the Chinese
 translations); its offset in each one that has it goes in the seed, with a hash of its words that the program
-checks against the player's copy before using an offset. A program found in none of them is left out (made at run
-time, then held by the player's own cache). Output sorted: the same inputs make the same file.
+checks against the player's copy before using an offset. A program found in none of them (Tenchu 3 unpacks its own from
+its data files) goes in with no offsets: the loader knows it by its hash when the game makes the shader, and compiles it
+on another thread from then on. Output sorted: the same inputs make the same file.
 
 --check tells how many of a run's programs the seed has.
 """
@@ -82,16 +83,14 @@ def main():
     if not a.out or not a.xbe:
         sys.exit('-o OUT and at least one --xbe, or --check')
     xbes = [open(x, 'rb').read() for x in a.xbe]
-    entries, left = [], 0
+    entries, outside = [], 0
     for (prog, mask, variant, prof), (words, key) in progs.items():
         offs = []
         for x in xbes:
             o = x.find(prog)
             if o >= 0 and o not in offs:
                 offs.append(o)
-        if not offs:
-            left += 1
-            continue
+        outside += not offs
         entries.append(struct.pack('<IIIIQQI', words, mask, variant, prof, fnv1a64(prog), key, len(offs)) +
                        struct.pack('<%dI' % len(offs), *offs))
     entries.sort()
@@ -100,8 +99,8 @@ def main():
         f.write(SEED + struct.pack('<I', len(entries)))
         for e in entries:
             f.write(e)
-    print('%s: %d vertex programs (%d bytes); %d found in none of the %d default.xbe given, left out' %
-          (a.out, len(entries), os.path.getsize(a.out), left, len(xbes)))
+    print('%s: %d vertex programs (%d bytes); %d of them in none of the %d default.xbe given' %
+          (a.out, len(entries), os.path.getsize(a.out), outside, len(xbes)))
 
 
 if __name__ == '__main__':

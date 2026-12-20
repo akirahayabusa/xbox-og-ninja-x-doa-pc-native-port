@@ -66,7 +66,7 @@ XInput come with Windows, and the C++ runtime is built into the programs.
      Dead or Alive Xtreme Beach Volleyball.exe   Dead or Alive Xtreme Beach Volleyball
      Tenchu Return from Darkness.exe             Tenchu: Return from Darkness
      hayabusa.dll                                the runtime all seven programs use
-     seed\                                       shaders and more made ahead, one set per game (none yet for Tenchu): fewer hitches the first time
+     seed\                                       shaders and more made ahead, one set per game (Tenchu's: up to the first mission's opening): fewer hitches the first time
      game\  game_ng04\  game_dou\  game_doa3\  game_doax\  game_tenchu3\
                                                  where each game is installed (by the launcher; Ultimate 1 and 2 are one
                                                  disc and share game_dou)
@@ -283,8 +283,8 @@ series:
   each then has a port of its own. All controllers can also drive player 1.
 - **Online**: tested by the author on the US disc: signing in to Insignia from XBOX LIVE on the title menu and the
   leaderboards work. The Japanese and European discs are untested.
-- **Not tested yet**: controllers and saving in a full playthrough; no comparison with xemu's pictures or sound; no
-  shaders made ahead (`seed\`), so each scene hitches the first time; no launcher picture of its own yet (the series' name and stripes instead). With a
+- **Not tested yet**: controllers and saving in a full playthrough; no comparison with xemu's pictures or sound; the
+  shaders made ahead (`seed\`) end at the first mission's opening, so a later scene hitches the first time; no launcher picture of its own yet (the series' name and stripes instead). With a
   problem, please attach `logs\tenchu3.log`.
 
 Details and evidence: `project/docs/39_天诛3静态分析.md`, `project/docs/40_天诛3移植计划.md`.
@@ -377,7 +377,7 @@ drawn by `tools/make_icons.py`). For another icon or none, configure with `-DPOR
 **Release zip**: run `tools\make_release.ps1 -Bin <build folder>\RelWithDebInfo -GameFolder <Ninja Gaiden's games>
 -DoaGameFolder <Dead or Alive's games>` for `dist\xbox-og-ninja-x-doa-pc-launcher-<version>-win32.zip` (the launcher,
 the seven game programs, `hayabusa.dll`, `seed\`, three pairs of READMEs, LICENSE) and a symbols zip. Before packing, the
-script checks every seed, the version numbers, the icons and a Windows Defender scan, and runs the Ninja Gaiden and Dead or Alive checks (Tenchu has none yet).
+script checks every seed, the version numbers, the icons and a Windows Defender scan, and runs the Ninja Gaiden and Dead or Alive checks (Tenchu has the start and device checks).
 
 ## Diagnostics
 

@@ -3,6 +3,7 @@
 #include "common.h"
 #include "perf.h"
 
+#include <algorithm>
 #include <condition_variable>
 #include <cstdio>
 #include <cstring>
@@ -289,7 +290,7 @@ struct Job {
     UINT flags;
 };
 std::mutex g_jobs_lock;
-std::condition_variable g_jobs_cv;
+std::condition_variable g_jobs_cv, g_done_cv; // a job came; one is done
 std::deque<Job> g_jobs;
 std::unordered_set<std::string> g_queued; // the jobs' sources (with their flags) queued or compiling
 bool g_worker_started;
@@ -341,12 +342,53 @@ void compile_worker()
         QueryPerformanceFrequency(&f);
         std::lock_guard<std::mutex> g(g_jobs_lock);
         g_queued.erase(job_id(j.hlsl, j.flags));
+        g_done_cv.notify_all();
         g_later_done++;
         g_later_ms += (t1.QuadPart - t0.QuadPart) * 1000.0 / f.QuadPart;
     }
 }
 
+// (g_jobs_lock held)
+void queue_job(const std::string &id, Job &&j)
+{
+    if (!g_worker_started) {
+        g_worker_started = true;
+        unsigned n = std::thread::hardware_concurrency() / 2;
+        n = n < 1 ? 1 : n > 4 ? 4 : n;
+        for (unsigned i = 0; i < n; i++) std::thread(compile_worker).detach();
+        logf("[shader cache] %u compile threads", n);
+    }
+    g_queued.insert(id);
+    g_jobs.push_back(std::move(j));
+    g_jobs_cv.notify_one();
+    g_later_jobs++;
+}
+
+// The profiles the cache says nothing of, from the first of them on; the one that compiles, if it comes before: its code.
+const char *cached_profile(const std::string &hlsl, const char *const *profiles, UINT flags, ID3DBlob **code, std::vector<std::string> &unknown)
+{
+    std::lock_guard<std::mutex> g(g_lock);
+    for (const char *const *p = profiles; *p; p++) {
+        int r = unknown.empty() ? read_entry(entry_path(hlsl, *p, flags), hlsl, *p, flags, code) : 0;
+        if (r > 0) return *p;
+        if (r == 0) unknown.push_back(*p);
+    }
+    return nullptr;
+}
+
 } // namespace
+
+void compile_ahead(const std::string &hlsl, const char *name, const char *const *profiles, UINT flags)
+{
+    std::vector<std::string> unknown;
+    ID3DBlob *code = nullptr;
+    if (cached_profile(hlsl, profiles, flags, &code, unknown)) code->Release();
+    else if (!unknown.empty()) {
+        std::string id = job_id(hlsl, flags);
+        std::lock_guard<std::mutex> g(g_jobs_lock);
+        if (!g_queued.count(id)) queue_job(id, Job{hlsl, name, std::move(unknown), flags});
+    }
+}
 
 Compiled compile_now_or_later(const std::string &hlsl, const char *name, const char *const *profiles, UINT flags,
                               ID3DBlob **code, ID3DBlob **errors, const char **profile)
@@ -357,31 +399,31 @@ Compiled compile_now_or_later(const std::string &hlsl, const char *name, const c
     // (a source the cache holds is made at once, budget or not: 0.9.68's #21, deferring those left walls and effects
     // out for a while after every start)
     std::vector<std::string> unknown;
-    {
-        std::lock_guard<std::mutex> g(g_lock);
-        for (const char *const *p = profiles; *p; p++) {
-            if (!unknown.empty()) {
-                unknown.push_back(*p);
-                continue;
-            }
-            int r = read_entry(entry_path(hlsl, *p, flags), hlsl, *p, flags, code);
-            if (r > 0) {
-                *profile = *p;
-                perf::add_shader_build(0, true);
-                return Compiled::kReady;
-            }
-            if (r == 0) unknown.push_back(*p);
-        }
+    if (const char *p = cached_profile(hlsl, profiles, flags, code, unknown)) {
+        *profile = p;
+        perf::add_shader_build(0, true);
+        return Compiled::kReady;
     }
     if (unknown.empty()) return Compiled::kFailed; // every profile known not to compile it
     std::string id = job_id(hlsl, flags);
+    const double budget = g_cfg.compile_budget_ms;
     {
-        std::lock_guard<std::mutex> g(g_jobs_lock);
-        if (g_queued.count(id)) return Compiled::kLater; // compiling already
+        std::unique_lock<std::mutex> g(g_jobs_lock);
+        if (g_queued.count(id)) { // compiling already
+            if (budget >= 0) return Compiled::kLater;
+            // without a budget no draw is left out: one sent ahead is taken back if no thread has it yet, else waited for
+            auto j = std::find_if(g_jobs.begin(), g_jobs.end(), [&](const Job &x) { return x.flags == flags && x.hlsl == hlsl; });
+            if (j == g_jobs.end()) {
+                g_done_cv.wait(g, [&] { return !g_queued.count(id); });
+                g.unlock();
+                return compile_now_or_later(hlsl, name, profiles, flags, code, errors, profile); // the cache has it now
+            }
+            g_jobs.erase(j);
+            g_queued.erase(id);
+        }
     }
     uint32_t frame = g_frame_count.load(std::memory_order_relaxed);
     if (frame != g_budget_frame) g_budget_frame = frame, g_budget_spent = 0;
-    double budget = g_cfg.compile_budget_ms;
     if (budget < 0 || g_budget_spent < budget) { // now, as before
         LARGE_INTEGER t0, t1, f;
         QueryPerformanceCounter(&t0);
@@ -403,17 +445,7 @@ Compiled compile_now_or_later(const std::string &hlsl, const char *name, const c
         return result;
     }
     std::lock_guard<std::mutex> g(g_jobs_lock);
-    if (!g_worker_started) {
-        g_worker_started = true;
-        unsigned n = std::thread::hardware_concurrency() / 2;
-        n = n < 1 ? 1 : n > 4 ? 4 : n;
-        for (unsigned i = 0; i < n; i++) std::thread(compile_worker).detach();
-        logf("[shader cache] %u compile threads (shaders past the %.0f ms budget a frame)", n, budget);
-    }
-    g_queued.insert(id);
-    g_jobs.push_back(Job{hlsl, name, std::move(unknown), flags});
-    g_jobs_cv.notify_one();
-    g_later_jobs++;
+    queue_job(id, Job{hlsl, name, std::move(unknown), flags});
     return Compiled::kLater;
 }
 

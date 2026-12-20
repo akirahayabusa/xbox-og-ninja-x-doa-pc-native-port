@@ -14,6 +14,7 @@
 #include <cstring>
 #include <mutex>
 #include <string>
+#include <unordered_map>
 #include <unordered_set>
 
 namespace xd3d {
@@ -48,6 +49,10 @@ uint32_t vsdt_size(uint32_t t)
 // Every vertex shader object alive, for a new device (vs_drop_host_all): their host shaders belong to the old one
 std::unordered_set<VertexShader *> g_live_vs;
 std::mutex g_live_lock;
+
+namespace {
+void compile_if_seeded(const VertexShader *vs); // (with the seed, below)
+}
 
 VertexShader *vs_create(const uint32_t *decl, const uint32_t *function, uint32_t usage)
 {
@@ -126,6 +131,7 @@ VertexShader *vs_create(const uint32_t *decl, const uint32_t *function, uint32_t
             }
         }
     }
+    compile_if_seeded(vs);
     return vs;
 }
 
@@ -212,8 +218,10 @@ uint32_t bump_divide_stages()
 // stages), profile (0 vs_2_0, 1 vs_2_a), u64 hash of the words (FNV-1a), u64 the bytecode key, u32 offsets, and its
 // offset in every build of the game the tool was given. At start the words are read from
 // the player's default.xbe at the first offset whose hash matches, translated and compiled into the player's cache
-// (a first start only; later starts find them there) and made into their shader objects; a copy of the game where
-// no offset matches is left out. A first start otherwise compiled each program the first time an area showed it,
+// (a first start only; later starts find them there) and made into their shader objects. A program that is not in
+// default.xbe (Tenchu 3 unpacks its own from its data files, so the seed has no offsets for it; or another copy of the
+// game) is known by its hash when the game makes the shader, and compiled on the compile threads from then on, before a
+// draw needs it (compile_ahead): Tenchu 3 makes its programs 1.3 s before the first draw. A first start otherwise compiled each program the first time an area showed it,
 // on the render thread (17-23 ms in the attract demo's first scene, Iris Xe and RTX 3060, 2026-11-14).
 //
 // --vsh-record FILE (test runs) appends every program translated: the tool's input. Records: "NGBVREC1" once, then
@@ -225,6 +233,25 @@ uint64_t words_hash(const uint32_t *w, uint32_t n)
     const uint8_t *b = (const uint8_t *)w;
     for (size_t i = 0; i < (size_t)n * 4; i++) h = (h ^ b[i]) * 0x100000001B3ull;
     return h;
+}
+
+// The seed's programs not found in default.xbe, by their hash (written once, before the game makes a shader)
+struct Ahead {
+    uint32_t words, mask, undivided;
+};
+std::unordered_multimap<uint64_t, Ahead> g_ahead;
+
+void compile_if_seeded(const VertexShader *vs)
+{
+    if (g_ahead.empty() || !vs->program) return;
+    auto [a, end] = g_ahead.equal_range(words_hash(vs->program, vs->program_insts * 4));
+    for (; a != end; ++a) {
+        const Ahead &s = a->second;
+        if (s.words != vs->program_insts * 4 || s.mask != vs_input_mask(vs)) continue;
+        static const char *const kPlain[] = {"vs_2_0", "vs_2_a", nullptr}, *const kUndivided[] = {"vs_2_a", nullptr}; // as vs_host_shader
+        compile_ahead(vsh_to_hlsl(vs->program, vs->program_insts, s.mask, s.undivided), "nv2a_vsh", s.undivided ? kUndivided : kPlain,
+                      D3DCOMPILE_OPTIMIZATION_LEVEL2);
+    }
 }
 
 void vsh_record(const VertexShader *vs, uint32_t undivided, const char *profile, ID3DBlob *code)
@@ -284,6 +311,7 @@ void vsh_seed_prewarm(IDirect3DDevice9 *d)
     memcpy(&count, &s[8], 4);
     size_t at = 12;
     unsigned made = 0, missing = 0, failed = 0;
+    static bool s_known; // (a device made anew comes here again, with the game's shaders alive)
     for (uint32_t i = 0; i < count; i++) {
         uint32_t head[4], noffs;
         uint64_t hash; // then the bytecode key the tool's runs made (make_draw_seed.py's; not read here)
@@ -303,8 +331,9 @@ void vsh_seed_prewarm(IDirect3DDevice9 *d)
                 prog = (const uint32_t *)&xbe[off];
         }
         at += (size_t)noffs * 4;
-        if (!prog) { // another copy of the game, or no default.xbe readable
+        if (!prog) { // not in this default.xbe: known when the game makes it
             missing++;
+            if (!s_known) g_ahead.emplace(hash, Ahead{words, mask, undivided});
             continue;
         }
         std::vector<uint32_t> w(prog, prog + words); // aligned
@@ -321,9 +350,10 @@ void vsh_seed_prewarm(IDirect3DDevice9 *d)
         if (code) code->Release();
         if (errors) errors->Release();
     }
+    s_known = true;
     QueryPerformanceCounter(&t1);
     QueryPerformanceFrequency(&fr);
-    logf("[vsh] seed: %u of %u game vertex programs made in %.0f ms (%u not in this copy of the game%s)", made, count,
+    logf("[vsh] seed: %u of %u game vertex programs made in %.0f ms (%u not in default.xbe, compiled when the game makes them%s)", made, count,
          (t1.QuadPart - t0.QuadPart) * 1000.0 / fr.QuadPart, missing, failed ? ", some failed to compile" : "");
 }
 

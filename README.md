@@ -60,7 +60,7 @@
      Dead or Alive Xtreme Beach Volleyball.exe   死或生 沙滩排球
      Tenchu Return from Darkness.exe             天诛 参
      hayabusa.dll                                七个游戏程序共用的运行库
-     seed\                                       预先做好的着色器等，每作一份（天诛 参还没有）：第一次进场景少卡一下
+     seed\                                       预先做好的着色器等，每作一份（天诛 参只录到第一关开场）：第一次进场景少卡一下
      game\  game_ng04\  game_dou\  game_doa3\  game_doax\  game_tenchu3\
                                                  各作的安装位置（启动器装进来；终极版 1、2 同一张盘，共用 game_dou）
      savedata\                                   Xbox 硬盘：存档与游戏设定（第一次运行时自动建立）
@@ -233,8 +233,8 @@ xemu 主机设定里填的 DNS 不用，也不再显示：移植版会把游戏�
 - **手柄**：本地双人每人一个手柄：在菜单里按 A 选模式的是 1P，进入双人模式后另一个按 START 就是 2P。只有一个手柄、想和键盘两个人玩时，
   在「控制」页点「交换 1P / 2P」，两者各占一个口。也可以让所有手柄都控制 1P。
 - **联网**：美版作者测过，在标题菜单「XBOX LIVE」登录 Insignia、看排行榜都正常。日版、欧版没测过。
-- **还没测过**：手柄的实际操作和存档写入没在完整游玩里核对过；没有和 xemu 的截图、录音对照；还没有预先做好的着色器
-  （`seed\`），第一次进每个场景会卡一下；启动器里还没有它的主视觉图（用系列名和斜纹代替）。遇到问题请附上 `logs\tenchu3.log`。
+- **还没测过**：手柄的实际操作和存档写入没在完整游玩里核对过；没有和 xemu 的截图、录音对照；预先做好的着色器
+  （`seed\`）只录到第一关开场，之后第一次进新场景会卡一下；启动器里还没有它的主视觉图（用系列名和斜纹代替）。遇到问题请附上 `logs\tenchu3.log`。
 
 细节与证据见 `project/docs/39_天诛3静态分析.md`、`project/docs/40_天诛3移植计划.md`。
 
@@ -321,7 +321,7 @@ cmake --build build --config RelWithDebInfo
 
 **发布包**：运行 `tools\make_release.ps1 -Bin <构建目录>\RelWithDebInfo -GameFolder <忍者龙剑传的游戏> -DoaGameFolder <死或生的游戏>`，得到
 `dist\xbox-og-ninja-x-doa-pc-launcher-<版本>-win32.zip`（启动器、七个游戏程序、`hayabusa.dll`、`seed\`、三组中英文 README、LICENSE）与符号包。
-打包前脚本会检查每份 seed、版本号、图标、Windows Defender 扫描，并跑忍者龙剑传、死或生两个系列的全部检查（天诛 参还没有自动检查）。
+打包前脚本会检查每份 seed、版本号、图标、Windows Defender 扫描，并跑忍者龙剑传、死或生两个系列的全部检查（天诛 参有开机检查和设备重建检查）。
 
 ## 诊断工具
 

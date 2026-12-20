@@ -36,6 +36,9 @@ HRESULT cached_compile(const std::string &hlsl, const char *name, const char *pr
 enum class Compiled { kReady, kLater, kFailed };
 Compiled compile_now_or_later(const std::string &hlsl, const char *name, const char *const *profiles, UINT flags,
                               ID3DBlob **code, ID3DBlob **errors, const char **profile);
+// On the compile threads now, for a draw to come: nothing is left out for it (a draw that needs it sooner compiles it
+// itself, or waits for the thread that has begun). Nothing where the cache holds it.
+void compile_ahead(const std::string &hlsl, const char *name, const char *const *profiles, UINT flags);
 // Set by a shader the current draw needs that compiles later (ps_host_shader, ffp_pixel_shader, vs_host_shader):
 // begin_draw leaves the draw out; cleared at each begin_draw
 extern bool g_shader_later;

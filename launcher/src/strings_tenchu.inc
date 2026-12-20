@@ -48,10 +48,11 @@ X(HelpShadowQuality,
   L"Medium (the default) is 4 times it, High and Ultra finer still.\n\nPerformance: very little (measured on Ninja Gaiden: "
   L"within the measurement’s noise).")
 X(HelpCompileBudget,
-  L"实验性功能，默认关闭。\n\n游戏第一次用到某个着色器时要先编译，每个 2–40 ms。发布包还没有为天诛预先录好的资料，第一次进去的地方可能卡一下。\n\n打开后，每帧当场编译最多用 4 ms，超出的放到后台线程编译，编好之前用到它的东西先不画：卡顿变短，代价是可能有几帧缺东西。\n\n"
+  L"实验性功能，默认关闭。\n\n游戏第一次用到某个着色器时要先编译，每个 2–40 ms。发布包附带的资料已经包含从开机到第一关开场，这些地方不会现编；其他地方（后面的关卡、双人模式等）第一次进去时可能卡一下。\n\n打开后，每帧当场编译最多用 4 ms，超出的放到后台线程编译，编好之前用到它的东西先不画：卡顿变短，代价是可能有几帧缺东西。\n\n"
   L"已经编过一次的着色器会记进缓存，以后不再受影响。",
   L"Experimental, off by default.\n\nA shader is compiled the first time the game uses it, 2–40 ms each. The package "
-  L"holds nothing made ahead for Tenchu yet, so a place visited the first time may stutter.\n\nOn: at most 4 ms a frame "
+  L"holds what was made ahead from the start to the first mission’s opening, which is not compiled then; any other place "
+  L"(later missions, two player mode) may stutter the first time.\n\nOn: at most 4 ms a frame "
   L"compiled at once, the rest on background threads, and what needs them is not drawn until they are ready: shorter "
   L"stutters, at the price of a few frames with things missing.\n\nA shader compiled once is kept in the cache and never "
   L"affects later play.")

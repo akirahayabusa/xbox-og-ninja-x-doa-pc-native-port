@@ -1,12 +1,13 @@
-# Dead or Alive's three seeds of the merged repository (its docs/35 section 5d: seed\<name>\), from the runs of
+# Dead or Alive's three seeds and Tenchu 3's of the merged repository (its docs/35 section 5d: seed\<name>\), from the runs of
 # tools/doa_collect_seeds.py in $DOA_WORK/run/seed_merged (each job's seed.txt names the seed it belongs to). Then prove each
 # with a run of its own without seeds (make_shader_seed.py --check) and stamp it (shader_generator.py --stamp), docs/35 §7b.
-#   DOA_WORK=<folder of game\ and run\> bash tools/doa_make_seeds.sh [dou|doa3|doax]
+#   DOA_WORK=<folder of game\ and run\> [TENCHU3=<folder of disc_us\, disc_eu\, disc_jp\>] bash tools/doa_make_seeds.sh [dou|doa3|doax|tenchu3]
 set -e
 D="${DOA_WORK:?the folder holding game and run}"
 M="$(cd "$(dirname "$0")/.." && pwd)"
 R="$D/run/seed_merged"
-names=${1:-"dou doa3 doax"}
+names=${1:-"dou doa3 doax tenchu3"}
+T="${TENCHU3:-$D/game/tenchu3}"
 for name in $names; do
     jobs=()
     for j in "$R"/*/; do [ "$(cat "$j/seed.txt" 2>/dev/null)" = "$name" ] && jobs+=("${j%/}"); done
@@ -15,6 +16,7 @@ for name in $names; do
         dou) xbes=(--xbe "$D/game/dou/DOA2.xbe" --xbe "$D/game/dou/Doa1.xbe") ;;
         doa3) xbes=(--xbe "$D/game/doa3/default.xbe" --xbe "$D/game/doa3eu/Default.xbe" --xbe "$D/game/doa3jp/Default.xbe" --xbe "$D/game/doa3as/default.xbe") ;;
         doax) xbes=(--xbe "$D/game/doax/default.xbe") ;;
+        tenchu3) xbes=(--xbe "$T/disc_us/default.xbe" --xbe "$T/disc_eu/UK.xbe" --xbe "$T/disc_eu/France.xbe" --xbe "$T/disc_jp/default.xbe") ;;
     esac
     out="$M/seed/$name"
     mkdir -p "$out"

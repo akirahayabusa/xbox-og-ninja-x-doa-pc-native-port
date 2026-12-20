@@ -2,7 +2,8 @@
 # launcher-<version>-win32.zip with one folder, XBOX-OG-NINJA-x-DOA\, holding
 #   - the launcher (XBOX OG NINJA x DOA PC Launcher.exe, the way in: it installs each game from the player's own image and
 #     starts it), the six game programs and hayabusa.dll;
-#   - seed\<name>\ for each set of games recorded together (games/ StubProgram::seed: ninja_gaiden, dou, doa3, doax): the
+#   - seed\<name>\ for each set of games recorded together (games/ StubProgram::seed: ninja_gaiden, dou, doa3, doax,
+#     tenchu3): the
 #     shaders (shader_seed.bin, tools\make_shader_seed.py), draw states (draw_states.bin, make_draw_seed.py), texture pool
 #     (texture_pool.txt, make_texture_seed.py), where the game's vertex programs are in its default.xbe (vertex_programs.bin,
 #     make_vsh_seed.py) and, Ninja Gaiden's, the ripple textures the game computes on the CPU (cpu_textures.bin,
@@ -60,13 +61,14 @@ $launcher = "$Bin\$launcherName"
 $programs = @($launcher) + $games + @("$Bin\hayabusa.dll")
 foreach ($f in $programs) { if (-not (Test-Path -LiteralPath $f)) { throw "missing ${f}: build first" } }
 
-# The seeds: one folder per StubProgram::seed, each with its files (Tenchu 3's tenchu3 not recorded yet: it compiles as it
-# first shows each thing, as every game did before its seed)
+# The seeds: one folder per StubProgram::seed, each with its files (tenchu3 covers the start to the first mission's opening:
+# later missions compile as they first show each thing)
 $seedFiles = @{
     'ninja_gaiden' = @('shader_seed.bin', 'draw_states.bin', 'texture_pool.txt', 'vertex_programs.bin', 'cpu_textures.bin')
     'dou'          = @('shader_seed.bin', 'draw_states.bin', 'texture_pool.txt', 'vertex_programs.bin')
     'doa3'         = @('shader_seed.bin', 'draw_states.bin', 'texture_pool.txt', 'vertex_programs.bin')
     'doax'         = @('shader_seed.bin', 'draw_states.bin', 'texture_pool.txt', 'vertex_programs.bin')
+    'tenchu3'      = @('shader_seed.bin', 'draw_states.bin', 'texture_pool.txt', 'vertex_programs.bin')
 }
 foreach ($d in Get-ChildItem "$root\seed" -Directory) {
     if (-not $seedFiles.ContainsKey($d.Name)) { throw "seed\$($d.Name) is not in `$seedFiles: it would not be packed" }
