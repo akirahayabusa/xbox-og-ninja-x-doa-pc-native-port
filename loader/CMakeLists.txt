@@ -272,6 +272,13 @@ target_include_directories(thunk_test PRIVATE src)
 target_compile_options(thunk_test PRIVATE /W3 /utf-8 /EHsc)
 add_custom_command(TARGET thunk_test POST_BUILD COMMAND thunk_test COMMENT "thunk test")
 add_dependencies(hayabusa thunk_test)
+# The 3D voices' filter, four samples at a time, against the plain one (audio/hrtf.cpp process): the same to the bit
+add_executable(hrtf_test ../tests/hrtf_test.cpp src/audio/hrtf.cpp)
+target_include_directories(hrtf_test PRIVATE src)
+target_compile_definitions(hrtf_test PRIVATE WIN32_LEAN_AND_MEAN NOMINMAX _CRT_SECURE_NO_WARNINGS UNICODE _UNICODE)
+target_compile_options(hrtf_test PRIVATE /W3 /utf-8 /EHsc)
+add_custom_command(TARGET hrtf_test POST_BUILD COMMAND hrtf_test COMMENT "hrtf test")
+add_dependencies(hayabusa hrtf_test)
 # What the games can reach of the hooked libraries against this build's HLE tables (tests/reach_test.cpp; docs/41 §9):
 # the tables and the games' registration as the loader has them, the lists generated from the programs (tests/reach/)
 # The modules' installs, which reach_test does not link the games' code for: empty, one for each game.cmake's
