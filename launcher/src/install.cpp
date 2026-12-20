@@ -61,12 +61,25 @@ std::wstring widen(const char *s, size_t n)
     return w;
 }
 
-bool walk(HANDLE h, uint64_t part, uint32_t sector, uint32_t size, const std::wstring &prefix, std::vector<Entry> &out, int depth);
-
-bool walk_tree(HANDLE h, uint64_t part, const std::vector<uint8_t> &dir, uint32_t off, const std::wstring &prefix,
-               std::vector<Entry> &out, int depth, int guard)
+// A name a file or folder of an image may have: nothing that leads out of the folder it is written to ("..", a path, a
+// drive) and nothing Windows gives another meaning
+bool good_name(const std::wstring &n)
 {
-    if (guard > 100000 || (size_t)off * 4 + 14 > dir.size()) return false;
+    if (n.find_first_not_of(L". ") == std::wstring::npos) return false; // "", ".", "..", and what Windows makes one of them
+    return std::all_of(n.begin(), n.end(), [](wchar_t c) { return c >= 32 && !wcschr(L"\\/:*?\"<>|", c); });
+}
+
+constexpr size_t kMostEntries = 200000; // far above any disc: an image of folders holding each other ends here
+
+bool walk(HANDLE h, uint64_t part, uint32_t sector, uint32_t size, const std::wstring &prefix, std::vector<Entry> &out, int depth, int guard);
+
+// A directory's entries in their order (left, the entry, right). seen: the entries met, each once; one met again is a
+// damaged directory, which would not end. guard: how deep the calls are, all folders together (the stack).
+bool walk_tree(HANDLE h, uint64_t part, const std::vector<uint8_t> &dir, uint32_t off, const std::wstring &prefix,
+               std::vector<Entry> &out, int depth, int guard, std::vector<bool> &seen)
+{
+    if (guard > 2000 || out.size() > kMostEntries || (size_t)off * 4 + 14 > dir.size() || seen[off]) return false;
+    seen[off] = true;
     const uint8_t *e = &dir[(size_t)off * 4];
     uint16_t left, right;
     uint32_t sector, size;
@@ -76,21 +89,24 @@ bool walk_tree(HANDLE h, uint64_t part, const std::vector<uint8_t> &dir, uint32_
     memcpy(&size, e + 8, 4);
     uint8_t attr = e[12], len = e[13];
     if ((size_t)off * 4 + 14 + len > dir.size()) return false;
-    if (left && left != 0xFFFF && !walk_tree(h, part, dir, left, prefix, out, depth, guard + 1)) return false;
-    std::wstring name = prefix + widen((const char *)e + 14, len);
+    if (left && left != 0xFFFF && !walk_tree(h, part, dir, left, prefix, out, depth, guard + 1, seen)) return false;
+    std::wstring name = widen((const char *)e + 14, len);
+    if (!good_name(name)) return false;
+    name = prefix + name;
     bool is_dir = (attr & 0x10) != 0;
     out.push_back({name, part + (uint64_t)sector * kSector, size, is_dir});
-    if (is_dir && size && !walk(h, part, sector, size, name + L"\\", out, depth + 1)) return false;
-    if (right && right != 0xFFFF && !walk_tree(h, part, dir, right, prefix, out, depth, guard + 1)) return false;
+    if (is_dir && size && !walk(h, part, sector, size, name + L"\\", out, depth + 1, guard + 1)) return false;
+    if (right && right != 0xFFFF && !walk_tree(h, part, dir, right, prefix, out, depth, guard + 1, seen)) return false;
     return true;
 }
 
-bool walk(HANDLE h, uint64_t part, uint32_t sector, uint32_t size, const std::wstring &prefix, std::vector<Entry> &out, int depth)
+bool walk(HANDLE h, uint64_t part, uint32_t sector, uint32_t size, const std::wstring &prefix, std::vector<Entry> &out, int depth, int guard)
 {
     if (depth > 32 || size > 64u * 1024 * 1024) return false;
     std::vector<uint8_t> dir((size + kSector - 1) / kSector * kSector);
     if (!read_at(h, part + (uint64_t)sector * kSector, dir.data(), (DWORD)dir.size())) return false;
-    return walk_tree(h, part, dir, 0, prefix, out, depth, 0);
+    std::vector<bool> seen(dir.size() / 4 + 1);
+    return walk_tree(h, part, dir, 0, prefix, out, depth, guard, seen);
 }
 
 bool list(const std::wstring &iso, std::vector<Entry> &out, std::wstring *error)
@@ -104,7 +120,7 @@ bool list(const std::wstring &iso, std::vector<Entry> &out, std::wstring *error)
     uint32_t root, root_size;
     bool ok = find_partition(h, &part, &root, &root_size);
     if (!ok) *error = L"not an Xbox disc image";
-    else if (!(ok = walk(h, part, root, root_size, L"", out, 0))) *error = L"damaged directory";
+    else if (!(ok = walk(h, part, root, root_size, L"", out, 0, 0))) *error = L"damaged directory";
     CloseHandle(h);
     return ok;
 }
@@ -402,6 +418,42 @@ static bool copy_tree(const std::wstring &from, const std::wstring &to, std::wst
     return ok;
 }
 
+// Every file under from moved into to (folders made), replacing files of the same name; from goes. On one drive.
+static bool move_tree(const std::wstring &from, const std::wstring &to, std::wstring *error)
+{
+    if (!make_dirs(to)) {
+        *error = L"cannot make " + to;
+        return false;
+    }
+    WIN32_FIND_DATAW fd;
+    HANDLE h = FindFirstFileW((from + L"\\*").c_str(), &fd);
+    if (h == INVALID_HANDLE_VALUE) return true;
+    bool ok = true;
+    do {
+        if (!wcscmp(fd.cFileName, L".") || !wcscmp(fd.cFileName, L"..")) continue;
+        const std::wstring a = from + L"\\" + fd.cFileName, b = to + L"\\" + fd.cFileName;
+        if (fd.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) ok = move_tree(a, b, error);
+        else if (SetFileAttributesW(b.c_str(), FILE_ATTRIBUTE_NORMAL), !MoveFileExW(a.c_str(), b.c_str(), MOVEFILE_REPLACE_EXISTING)) {
+            *error = L"cannot write " + b;
+            ok = false;
+        }
+    } while (ok && FindNextFileW(h, &fd));
+    FindClose(h);
+    return ok && RemoveDirectoryW(from.c_str());
+}
+
+// Content on its way onto the hard disk: copied whole into this folder of the title first, so a source that cannot be
+// read to its end (a damaged image, a full disk, the hard disk's own folder chosen) changes nothing installed. Gone with it.
+struct Stage {
+    std::wstring dir;
+    explicit Stage(const std::wstring &title) : dir(title + L"\\$new") { clear(); }
+    ~Stage() { clear(); }
+    void clear() const
+    {
+        if (is_dir(dir)) remove_tree(dir);
+    }
+};
+
 // The Hurricane Packs' installers as a list of files: an extracted folder, or the installer as an Xbox disc image (its
 // files read from the image, nothing extracted first). Paths relative, with backslashes; Entry::offset 0 for a folder's.
 struct DlcSource {
@@ -573,20 +625,24 @@ DlcResult install_dlc(const std::wstring &src, const std::wstring &hdd, Edition 
         return r;
     }
     std::wstring t = ng04_tdata(hdd);
+    const Stage stage(t);
+    if (!update_dir.empty())
+        for (const Entry &e : s.files)
+            if (e.path.size() > update_dir.size() && !lower(e.path).compare(0, update_dir.size(), lower(update_dir)) &&
+                !copy_out(s, e, stage.dir + L"\\$u\\" + e.path.substr(update_dir.size()), &r.error))
+                return r;
+    for (const auto &p : packs)
+        if (!copy_out(s, *p.first, stage.dir + L"\\$c\\" + p.second, &r.error)) return r;
     if (!update_dir.empty()) {
         // the update replaces the one installed (its files, of whichever edition, all of them)
         if (is_dir(t + L"\\$u") && !remove_tree(t + L"\\$u")) {
             r.error = L"cannot delete " + t + L"\\$u (is the game running?)";
             return r;
         }
-        for (const Entry &e : s.files)
-            if (e.path.size() > update_dir.size() && !lower(e.path).compare(0, update_dir.size(), lower(update_dir)) &&
-                !copy_out(s, e, t + L"\\$u\\" + e.path.substr(update_dir.size()), &r.error))
-                return r;
+        if (!move_tree(stage.dir + L"\\$u", t + L"\\$u", &r.error)) return r;
         r.update = true;
     }
-    for (const auto &p : packs)
-        if (!copy_out(s, *p.first, t + L"\\$c\\" + p.second, &r.error)) return r;
+    if (!packs.empty() && !move_tree(stage.dir + L"\\$c", t + L"\\$c", &r.error)) return r;
     r.state = DlcResult::Done;
     return r;
 }
@@ -721,9 +777,12 @@ bool install_update(const std::wstring &src, const std::wstring &hdd, std::wstri
     }
     const std::wstring t = doa_tdata(hdd);
     if (_wcsicmp(u.c_str(), (t + L"\\$u").c_str()) == 0) return true; // the hard disk's own
-    if (!copy_tree(u, t + L"\\$u", error)) return false;
-    if (!base.empty() && is_dir(base + L"\\$c") && !copy_tree(base + L"\\$c", t + L"\\$c", error)) return false;
-    return true;
+    const Stage stage(t);
+    const bool packs = !base.empty() && is_dir(base + L"\\$c");
+    if (!copy_tree(u, stage.dir + L"\\$u", error)) return false;
+    if (packs && !copy_tree(base + L"\\$c", stage.dir + L"\\$c", error)) return false;
+    return move_tree(stage.dir + L"\\$u", t + L"\\$u", error) &&
+           (!packs || move_tree(stage.dir + L"\\$c", t + L"\\$c", error));
 }
 
 bool export_update(const std::wstring &hdd, const std::wstring &dest, std::wstring *made, std::wstring *error)

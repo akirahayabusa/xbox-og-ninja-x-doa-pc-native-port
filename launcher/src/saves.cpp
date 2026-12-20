@@ -83,6 +83,16 @@ fs::path new_backup_dir(const std::wstring &backup_root, const std::wstring &not
     return p;
 }
 
+// What a folder holds; false when it cannot be read to its end (a copy of the part read would pass for the whole)
+bool list_dir(const fs::path &dir, std::vector<fs::path> *out, std::wstring *error)
+{
+    std::error_code ec;
+    for (fs::directory_iterator it(dir, ec), end; !ec && it != end; it.increment(ec)) out->push_back(it->path());
+    if (!ec) return true;
+    *error = dir.wstring() + L": " + error_text(ec);
+    return false;
+}
+
 // A file or a folder with all in it. The games mark some files as system files, and Windows does not write over one of
 // those with another: what is there gets plain attributes first (the Dead or Alive port's launcher).
 bool copy_tree(const fs::path &src, const fs::path &dst, std::wstring *error)
@@ -90,8 +100,10 @@ bool copy_tree(const fs::path &src, const fs::path &dst, std::wstring *error)
     std::error_code ec;
     if (fs::is_directory(src, ec)) {
         fs::create_directories(dst, ec);
-        for (const auto &e : fs::directory_iterator(src, ec))
-            if (!copy_tree(e.path(), dst / e.path().filename(), error)) return false;
+        std::vector<fs::path> entries;
+        if (!list_dir(src, &entries, error)) return false;
+        for (const fs::path &e : entries)
+            if (!copy_tree(e, dst / e.filename(), error)) return false;
         return true;
     }
     if (fs::exists(dst, ec)) SetFileAttributesW(dst.c_str(), FILE_ATTRIBUTE_NORMAL);
@@ -107,10 +119,10 @@ bool copy_saves(const fs::path &from, const fs::path &to, std::wstring *error)
         fs::path src = from / t;
         if (!fs::exists(src, ec)) continue;
         fs::create_directories(to / t, ec);
-        for (const auto &e : fs::directory_iterator(src, ec)) {
-            if (content_entry(e.path())) continue;
-            if (!copy_tree(e.path(), to / t / e.path().filename(), error)) return false;
-        }
+        std::vector<fs::path> entries;
+        if (!list_dir(src, &entries, error)) return false;
+        for (const fs::path &e : entries)
+            if (!content_entry(e) && !copy_tree(e, to / t / e.filename(), error)) return false;
     }
     return true;
 }
@@ -124,9 +136,9 @@ bool move_saves(const fs::path &root, const fs::path &to, std::wstring *error)
         if (!fs::exists(dir, ec)) continue;
         fs::create_directories(to / t, ec);
         std::vector<fs::path> entries; // listed first: the folder changes as they move
-        for (const auto &e : fs::directory_iterator(dir, ec))
-            if (!content_entry(e.path())) entries.push_back(e.path());
+        if (!list_dir(dir, &entries, error)) return false;
         for (const fs::path &src : entries) {
+            if (content_entry(src)) continue;
             fs::path dst = to / t / src.filename();
             fs::rename(src, dst, ec);
             if (!ec) continue;
@@ -172,6 +184,8 @@ bool port_signature(const std::vector<uint8_t> &b, const SignedPart &part, bool 
     return hmac_sha1(zero, 16, b.data() + part.data, len, inner) && hmac_sha1(zero, 16, inner, 20, sig);
 }
 
+constexpr size_t kMostSave = 64u << 20; // no game's save is near it: a larger file is something else
+
 bool read_all(const fs::path &p, std::vector<uint8_t> &b)
 {
     FILE *f = _wfopen(p.c_str(), L"rb");
@@ -179,9 +193,9 @@ bool read_all(const fs::path &p, std::vector<uint8_t> &b)
     b.clear();
     uint8_t buf[65536];
     size_t n;
-    while ((n = fread(buf, 1, sizeof buf, f)) > 0) b.insert(b.end(), buf, buf + n);
+    while (b.size() <= kMostSave && (n = fread(buf, 1, sizeof buf, f)) > 0) b.insert(b.end(), buf, buf + n);
     fclose(f);
-    return true;
+    return b.size() <= kMostSave;
 }
 
 } // namespace
@@ -216,7 +230,7 @@ bool resign(const std::wstring &root, const std::wstring &backup_root, const Sig
         for (const auto &f : fs::directory_iterator(dir, ec)) {
             if (!f.is_regular_file(ec)) continue;
             for (const Signing *k = kinds; k->files; k++)
-                if (name_matches(f.path().filename().wstring(), k->files) && (!k->size || f.file_size(ec) == k->size)) {
+                if (name_matches(f.path().filename().wstring(), k->files) && (k->size ? f.file_size(ec) == k->size : f.file_size(ec) <= kMostSave)) {
                     files.push_back({f.path(), k});
                     break;
                 }
@@ -415,12 +429,39 @@ bool replace(const std::wstring &from, const std::wstring &to, const std::wstrin
         return false;
     }
     made->clear();
-    if (has_saves(to)) { // what is there now is kept, not deleted
-        fs::path dir = new_backup_dir(backup_root, note);
-        *made = dir.wstring();
-        if (!move_saves(to, dir, error)) return false;
+    std::error_code ec;
+    if (fs::equivalent(from, to, ec)) return true; // the same folder: its saves are here already
+    // The new saves are copied whole before anything here is touched, beside the folder they are for, so that only moves
+    // on one drive are left to do; should one of those fail, what was moved goes back.
+    fs::path stage = to;
+    stage += L".new";
+    auto drop_stage = [&] { std::error_code e; fs::remove_all(stage, e); };
+    drop_stage(); // of a launcher stopped in the middle
+    if (!copy_saves(from, stage, error)) {
+        drop_stage();
+        return false;
     }
-    return copy_saves(from, to, error);
+    fs::path dir;
+    if (has_saves(to)) { // what is there now is kept, not deleted
+        dir = new_backup_dir(backup_root, note);
+        *made = dir.wstring();
+        if (!move_saves(to, dir, error)) {
+            std::wstring back;
+            if (!move_saves(dir, to, &back)) *error += L"; " + back; // the rest is in the backup
+            drop_stage();
+            return false;
+        }
+    }
+    if (!move_saves(stage, to, error)) {
+        std::wstring back;
+        bool ok = move_saves(to, stage, &back); // what came in already goes out again, then ours come back
+        if (!dir.empty()) ok = move_saves(dir, to, &back) && ok;
+        if (!ok) *error += L"; " + back;
+        drop_stage();
+        return false;
+    }
+    drop_stage();
+    return true;
 }
 
 } // namespace saves

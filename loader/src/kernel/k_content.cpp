@@ -33,7 +33,8 @@ void sign_title_content(uint32_t title_id)
             other++;
             continue;
         }
-        std::vector<uint8_t> b(GetFileSize(h, nullptr));
+        const DWORD bytes = GetFileSize(h, nullptr);
+        std::vector<uint8_t> b(bytes <= (16u << 20) ? bytes : 0); // larger (or unreadable): no meta file
         DWORD got = 0;
         bool ok = !b.empty() && ReadFile(h, b.data(), (DWORD)b.size(), &got, nullptr) && got == b.size() && b.size() >= 0x28;
         uint32_t magic = 0, size = 0, title = 0;
