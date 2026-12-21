@@ -130,6 +130,18 @@ void finish_call(XThread *me)
     finish(me, mine && !holds(me));
 }
 
+// The start of a thread's own call. A switch that is due comes first: on the console the interrupt that made another thread
+// ready switched at once, before this call. Done after it, a thread that raises itself would come back in the middle of
+// the other's work (Xtreme's sound partitions: main at 15 inside the server's pass, docs/49 12.3)
+void enter(XThread *me)
+{
+    lock();
+    while (holds(me) && me->irql < 2 && g_rules.dispatch()) {
+        finish(me, true);
+        lock();
+    }
+}
+
 bool wait_allowed(const XThread *me)
 {
     if (me->irql < 2) return true;
@@ -432,7 +444,7 @@ void created(XThread *t, bool suspended)
 {
     XThread *me = xthread_current_or_null();
     go_event(t);
-    lock();
+    enter(me);
     g_rules.create(&t->pass, suspended);
     ResumeThread(t->host_handle); // before the creator can lose the pass to it: Windows' part of its start, then wait_first
     finish_call(me);
@@ -510,7 +522,7 @@ NTSTATUS wait_object(void *object, bool alertable, const LARGE_INTEGER *timeout)
     int64_t due;
     const bool may_wait = due_time(timeout, due) && wait_allowed(me);
     go_event(me);
-    lock();
+    enter(me);
     const bool mine = holds(me);
     if (!may_wait && *(const int32_t *)((const uint8_t *)object + 4) <= 0) {
         if (mine) g_rules.wait_done();
@@ -530,7 +542,7 @@ void wait_satisfied()
 {
     XThread *me = xthread_current_or_null();
     if (!holds(me)) return;
-    lock();
+    enter(me);
     g_rules.wait_done();
     finish_call(me);
 }
@@ -542,7 +554,7 @@ NTSTATUS delay(bool alertable, const LARGE_INTEGER *interval)
     int64_t due;
     const bool may_wait = due_time(interval, due) && wait_allowed(me);
     go_event(me);
-    lock();
+    enter(me);
     const bool mine = holds(me);
     if (!may_wait) {
         const bool moved = mine && me->irql < 2 && g_rules.delay_zero();
@@ -559,7 +571,7 @@ NTSTATUS yield()
 {
     XThread *me = xthread_current_or_null();
     if (!holds(me) || me->irql >= 2) return 0x40000024; // STATUS_NO_YIELD_PERFORMED
-    lock();
+    enter(me);
     const bool moved = g_rules.yield();
     finish(me, moved);
     return moved ? XSTATUS_SUCCESS : 0x40000024;
@@ -568,7 +580,7 @@ NTSTATUS yield()
 int32_t set_event(void *object, int increment)
 {
     XThread *me = xthread_current_or_null();
-    lock();
+    enter(me);
     const int32_t before = g_rules.set_event(object, increment);
     finish_call(me);
     return before;
@@ -576,7 +588,7 @@ int32_t set_event(void *object, int increment)
 
 void timer_expired(void *object)
 {
-    lock();
+    enter(xthread_current_or_null());
     g_rules.timer_expired(object);
     finish_call(xthread_current_or_null());
 }
@@ -584,7 +596,7 @@ void timer_expired(void *object)
 int32_t release_semaphore(void *object, int increment, int32_t adjustment)
 {
     XThread *me = xthread_current_or_null();
-    lock();
+    enter(me);
     const int32_t before = g_rules.release_semaphore(object, increment, adjustment);
     finish_call(me);
     return before;
@@ -593,7 +605,7 @@ int32_t release_semaphore(void *object, int increment, int32_t adjustment)
 int set_base_priority(XThread *t, int increment)
 {
     XThread *me = xthread_current_or_null();
-    lock();
+    enter(me);
     const int before = g_rules.set_base(&t->pass, increment);
     finish_call(me);
     return before;
@@ -609,7 +621,7 @@ void set_boost_off(XThread *t, bool off)
 NTSTATUS suspend(XThread *t, uint32_t *before)
 {
     XThread *me = xthread_current_or_null();
-    lock();
+    enter(me);
     if (t->pass.state == PassThread::kEnded) {
         LeaveCriticalSection(&g_lock);
         return (NTSTATUS)0xC000004B; // STATUS_THREAD_IS_TERMINATING (NtSuspendThread 0x80021ACA)
@@ -624,7 +636,7 @@ NTSTATUS suspend(XThread *t, uint32_t *before)
 void resume(XThread *t, uint32_t *before)
 {
     XThread *me = xthread_current_or_null();
-    lock();
+    enter(me);
     const int count = g_rules.resume(&t->pass);
     finish_call(me);
     if (before) *before = count;
@@ -635,7 +647,7 @@ void wait_until(const void *key, bool (*done)(const void *), const void *what)
     XThread *me = xthread_current();
     go_event(me);
     for (;;) {
-        lock();
+        enter(me);
         if (done(what)) {
             finish_call(me);
             return;
@@ -647,7 +659,7 @@ void wait_until(const void *key, bool (*done)(const void *), const void *what)
 
 void pulse(const void *key, int increment)
 {
-    lock();
+    enter(xthread_current_or_null());
     g_rules.pulse(key, increment);
     finish_call(xthread_current_or_null());
 }

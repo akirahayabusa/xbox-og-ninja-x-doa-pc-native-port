@@ -171,6 +171,7 @@ uint8_t xthread_raise_irql(uint8_t new_irql)
 {
     XThread *t = xthread_current();
     uint8_t old = t->irql;
+    if (new_irql >= 2 && old < 2) pass::check(); // a switch that is due comes before it, as on the console
     if (new_irql >= 2 && !t->holds_dispatch_lock) {
         if (!TryEnterCriticalSection(&g_dispatch_lock)) {
             XThread *holder = g_dispatch_owner.load();
