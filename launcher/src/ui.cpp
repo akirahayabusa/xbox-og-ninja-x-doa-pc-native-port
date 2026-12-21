@@ -369,7 +369,7 @@ void Painter::background()
     }
 }
 
-// Where a game has no key art (Tenchu 3 until the user picks a picture of theirs): thin gold stripes at 45 degrees and the
+// Where a game has no key art (a new game's page until it has a picture): thin gold stripes at 45 degrees and the
 // series' Latin name large and faint, under the same fades as the art, so the page keeps its shape and look
 void Painter::no_art(D2D1_RECT_F r)
 {
