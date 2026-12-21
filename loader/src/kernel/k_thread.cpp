@@ -394,11 +394,22 @@ int32_t __stdcall KeSetBasePriorityThread(void *Thread, int32_t Increment)
         logf("[k] thread '%s' base priority %d -> %d (host %d), from %08x", t->name, old, Increment, host_priority(Increment),
              (uint32_t)(uintptr_t)_ReturnAddress());
     if (g_cfg.stall_test && t == xthread_current_or_null() && (old > 0 || Increment > 0)) {
+        // which change after that time is by chance: else it is always the first after a thread's wake
         static std::atomic<uint32_t> last{0}, count{0};
+        static std::atomic<int> skip{0};
         uint32_t was = last, now = GetTickCount();
-        if (now - was >= (uint32_t)g_cfg.stall_test && last.compare_exchange_strong(was, now)) {
-            Sleep(3); // as a wait of the host's own there, which the console does not have
-            if (const uint32_t n = ++count; !(n & (n - 1))) logf("[k] note: stall test: %u stalls", n);
+        if (now - was >= (uint32_t)g_cfg.stall_test && --skip < 0 && last.compare_exchange_strong(was, now)) {
+            LARGE_INTEGER chance;
+            QueryPerformanceCounter(&chance);
+            skip = (int)((uint32_t)chance.QuadPart * 2654435761u >> 28);
+            // As a wait of the host's own there, which the console does not have. Not Sleep(3): up to 15.6 ms at the start
+            static thread_local HANDLE timer = CreateWaitableTimerExW(nullptr, nullptr, 2 /* high resolution */, TIMER_ALL_ACCESS);
+            LARGE_INTEGER left;
+            left.QuadPart = -30000;
+            SetWaitableTimer(timer, &left, 0, nullptr, nullptr, FALSE);
+            WaitForSingleObject(timer, INFINITE);
+            if (const uint32_t n = ++count; n <= 200 || !(n & (n - 1)))
+                logf("[k] note: stall test: stall %u over, thread '%s', priority %d -> %d", n, t->name, old, Increment);
         }
     }
     t->base_priority = Increment;

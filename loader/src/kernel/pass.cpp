@@ -665,6 +665,34 @@ void stop_here()
     for (;;) Sleep(INFINITE);
 }
 
+// Where a thread stands: its place if that is in the game's code, and the last calls the game's code made on its stack
+// (what lies on the stack from before may be among them)
+struct Calls {
+    char text[128];
+};
+Calls game_calls(const XThread *t)
+{
+    Calls r = {};
+    if (t == xthread_current_or_null() || !t->host_handle || SuspendThread(t->host_handle) == (DWORD)-1) return r;
+    CONTEXT c = {};
+    c.ContextFlags = CONTEXT_CONTROL;
+    uint32_t at[8];
+    int n = 0;
+    if (GetThreadContext(t->host_handle, &c)) {
+        if (in_xbe_image(c.Eip)) at[n++] = c.Eip;
+        MEMORY_BASIC_INFORMATION m;
+        const uint32_t from = c.Esp & ~3u;
+        if (VirtualQuery((void *)(uintptr_t)from, &m, sizeof m) && m.State == MEM_COMMIT && !(m.Protect & (PAGE_GUARD | PAGE_NOACCESS)))
+            for (uint32_t a = from, end = (uint32_t)(uintptr_t)m.BaseAddress + (uint32_t)m.RegionSize; a < end && n < 8; a += 4) {
+                const uint32_t v = *(const uint32_t *)(uintptr_t)a;
+                if (in_xbe_image(v - 7) && in_xbe_image(v) && after_call_any((const uint8_t *)(uintptr_t)v)) at[n++] = v;
+            }
+    }
+    ResumeThread(t->host_handle);
+    for (int i = 0; i < n; i++) sprintf_s(r.text + i * 9, sizeof r.text - i * 9, " %08x", at[i]);
+    return r;
+}
+
 void dump()
 {
     if (!g_on) return;
@@ -679,8 +707,8 @@ void dump()
     for (XThread *t : xthread_all()) { // a look without the lock: a thread that stands still keeps its place
         const PassThread &p = t->pass;
         if (!p.foreign)
-            logf("[pass]   %-10s %-9s priority %d (base %d), suspended %d, waits for %p", t->name, states[p.state], p.priority, p.base,
-                 p.suspended, p.object);
+            logf("[pass]   %-10s %-9s priority %d (base %d), suspended %d, waits for %p; in the game at%s", t->name, states[p.state],
+                 p.priority, p.base, p.suspended, p.object, game_calls(t).text);
     }
 }
 
