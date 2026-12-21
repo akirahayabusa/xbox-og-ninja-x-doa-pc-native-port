@@ -10,27 +10,12 @@ void Painter::support_page()
     text(S(Str::SponsorTitle), {x, 46, x + 700, 98}, 32, kBone, 1.0f, DWRITE_FONT_WEIGHT_BOLD);
     fill({x, 102, x + 36, 104}, kBlood);
     // the card as tall as its text (Dead or Alive's English runs a paragraph longer than the others), at least 210
-    D2D1_RECT_F c = {x, 116, x + w, 326};
-    IDWriteTextFormat *fmt = nullptr;
-    IDWriteTextLayout *layout = nullptr;
     const wchar_t *t = S(Str::SponsorText);
-    if (SUCCEEDED(g.dw->CreateTextFormat(ui_font(), nullptr,
-                                         DWRITE_FONT_WEIGHT_NORMAL, DWRITE_FONT_STYLE_NORMAL, DWRITE_FONT_STRETCH_NORMAL, 14,
-                                         g_lang == Lang::Zh ? L"zh-cn" : L"en-us", &fmt))) {
-        fmt->SetLineSpacing(DWRITE_LINE_SPACING_METHOD_UNIFORM, 22, 17);
-        DWRITE_TEXT_METRICS m;
-        if (SUCCEEDED(g.dw->CreateTextLayout(t, (UINT32)wcslen(t), fmt, w - 52, 2000, &layout)) && SUCCEEDED(layout->GetMetrics(&m)))
-            c.bottom = std::max(c.bottom, c.top + 18 + m.height + 14);
-    }
+    const D2D1_RECT_F c = {x, 116, x + w, 116 + std::max(210.0f, 18 + paragraph(t, 0, 0, w - 52, 14, 22, 1.0f, false) + 14)};
     fill(c, kInk, 0.66f);
     stroke(c, kInk3);
     fill({c.left, c.top, c.left + 3, c.bottom}, kGold, 0.8f);
-    ID2D1SolidColorBrush *b = nullptr;
-    rt->CreateSolidColorBrush(rgb(kBone, 0.92f), &b);
-    if (b && layout) rt->DrawTextLayout({c.left + 26, c.top + 18}, layout, b);
-    release(b);
-    release(layout);
-    release(fmt);
+    paragraph(t, c.left + 26, c.top + 18, w - 52, 14, 22);
     if (!pay) return;
     const float top = c.bottom + 16, bottom = kH - 16, gap = 40;
     float ws[2] = {}, total = gap;
@@ -52,10 +37,11 @@ void Painter::about_page()
     const float x = kNavW + 56, w = 800, lx = x + 26, vx = x + 150;
     text(S(Str::NavAbout), {x, 46, x + 700, 98}, 32, kBone, 1.0f, DWRITE_FONT_WEIGHT_BOLD);
     fill({x, 102, x + 36, 104}, kBlood);
-    D2D1_RECT_F c = {x, 116, x + w, 116 + 50 + 72 + 9 * 31 + 6}; // the description: four lines of English
+    const float tw = w - 52, desc = paragraph(S(Str::AboutDesc), 0, 0, tw, 13.5f, 18, 1.0f, false) + 10; // the description's height
+    D2D1_RECT_F c = {x, 116, x + w, 116 + 50 + desc + 9 * 31 + 6};
     float y = card(c, S(Str::AboutTitle));
-    text(S(Str::AboutDesc), {lx, y, c.right - 20, y + 68}, 13.5f, kBone, 0.92f);
-    y += 72;
+    paragraph(S(Str::AboutDesc), lx, y, tw, 13.5f, 18);
+    y += desc;
     auto row = [&](Str label, const std::wstring &v, int link) { // link: kLinks index to open on a click, or -1
         text(S(label), {lx, y, vx - 10, y + 28}, 13.5f, kAsh);
         D2D1_RECT_F r = {vx, y, vx + std::min(c.right - 26 - vx, measure(v, 13.5f, DWRITE_FONT_WEIGHT_NORMAL) + 4), y + 28};
@@ -77,19 +63,10 @@ void Painter::about_page()
     row(Str::AboutBilibiliLabel, kLinks[4], 4);
     row(Str::AboutEmailLabel, L"2682557218@qq.com", 5);
     row(Str::AboutLicenseLabel, S(Str::AboutLicense), -1);
-    D2D1_RECT_F c2 = {x, c.bottom + 10, x + w, c.bottom + 10 + 46 + 130}; // five lines of English
+    const wchar_t *legal = S(Str::LegalText);
+    D2D1_RECT_F c2 = {x, c.bottom + 10, x + w, c.bottom + 10 + 44 + paragraph(legal, 0, 0, tw, 13, 21, 1.0f, false) + 14};
     y = card(c2, S(Str::LegalTitle));
-    IDWriteTextFormat *fmt = nullptr;
-    if (SUCCEEDED(g.dw->CreateTextFormat(ui_font(), nullptr,
-                                         DWRITE_FONT_WEIGHT_NORMAL, DWRITE_FONT_STYLE_NORMAL, DWRITE_FONT_STRETCH_NORMAL, 13,
-                                         g_lang == Lang::Zh ? L"zh-cn" : L"en-us", &fmt))) {
-        fmt->SetLineSpacing(DWRITE_LINE_SPACING_METHOD_UNIFORM, 21, 16);
-        ID2D1SolidColorBrush *b = nullptr;
-        rt->CreateSolidColorBrush(rgb(kBone, 0.85f), &b);
-        const wchar_t *s = S(Str::LegalText);
-        if (b) rt->DrawText(s, (UINT32)wcslen(s), fmt, {lx, y - 6, c2.right - 26, c2.bottom - 6}, b), b->Release();
-        fmt->Release();
-    }
+    paragraph(legal, lx, y - 6, tw, 13, 21, 0.85f);
 }
 
 void Painter::placeholder_page()

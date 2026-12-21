@@ -2,6 +2,11 @@
 
 #include "keynames.h"
 
+#ifndef NOMINMAX
+#define NOMINMAX
+#endif
+#include <windows.h>
+
 #include <cstdio>
 #include <cstring>
 
@@ -62,6 +67,10 @@ std::string header_of(const std::string &line)
     std::string t = trim(line);
     return t.size() > 2 && t.front() == '[' && t.back() == ']' ? trim(t.substr(1, t.size() - 2)) : "";
 }
+
+// The launcher and a game may have the file at the same moment: a few short tries before giving up
+constexpr int kTries = 10;
+constexpr DWORD kTryWaitMs = 20;
 
 const std::vector<std::string> *section_lines(const File &f, const char *section)
 {
@@ -156,18 +165,50 @@ bool load(const std::wstring &path, File *f)
     std::vector<std::string> in;
     char buf[1024];
     while (fgets(buf, sizeof buf, fp)) in.push_back(buf);
+    const bool whole = !ferror(fp);
     fclose(fp);
+    if (!whole) return false; // part of the file is not its settings
     *f = parse(in);
     carry_player_keys(*f);
     return true;
 }
 
+bool load_for_change(const std::wstring &path, File *f)
+{
+    for (int i = 0; i < kTries; i++) {
+        if (i) Sleep(kTryWaitMs);
+        if (load(path, f)) {
+            if (f->head.empty() && f->sections.empty()) f->head = new_head();
+            return true;
+        }
+        if (GetFileAttributesW(path.c_str()) != INVALID_FILE_ATTRIBUTES) continue;
+        const DWORD e = GetLastError();
+        if (e != ERROR_FILE_NOT_FOUND && e != ERROR_PATH_NOT_FOUND) continue;
+        f->head = new_head();
+        return true;
+    }
+    return false;
+}
+
 bool save(const std::wstring &path, const File &f)
 {
+    const std::wstring part = path + L".tmp";
     FILE *fp = nullptr;
-    if (_wfopen_s(&fp, path.c_str(), L"w") || !fp) return false;
+    for (int i = 0; i < kTries && !fp; i++) { // another program saving has it open for a moment
+        if (i) Sleep(kTryWaitMs);
+        if (_wfopen_s(&fp, part.c_str(), L"w")) fp = nullptr;
+    }
+    if (!fp) return false;
     for (const std::string &l : lines(f)) fprintf(fp, "%s\n", l.c_str());
-    return fclose(fp) == 0;
+    bool ok = !ferror(fp);
+    ok = fclose(fp) == 0 && ok;
+    for (int i = 0; ok; i++) {
+        if (MoveFileExW(part.c_str(), path.c_str(), MOVEFILE_REPLACE_EXISTING)) return true;
+        ok = i + 1 < kTries;
+        if (ok) Sleep(kTryWaitMs);
+    }
+    DeleteFileW(part.c_str());
+    return false;
 }
 
 std::vector<std::string> lines_for(const File &f, const char *section)

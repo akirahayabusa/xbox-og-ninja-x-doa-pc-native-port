@@ -1,4 +1,5 @@
 #include "saves.h"
+#include "strings.h"
 
 #include <windows.h>
 #include <bcrypt.h>
@@ -247,7 +248,7 @@ bool resign(const std::wstring &root, const std::wstring &backup_root, const Sig
     for (const auto &[p, kind] : files) {
         std::vector<uint8_t> b;
         if (!read_all(p, b)) {
-            *error = p.wstring() + L": cannot read";
+            *error = S_with(Str::WhyRead, p.wstring());
             return false;
         }
         Fix fix{p, {}};
@@ -270,7 +271,7 @@ bool resign(const std::wstring &root, const std::wstring &backup_root, const Sig
             ok = ok && !fseek(f, (long)s.first, SEEK_SET) && fwrite(s.second.data(), 1, 20, f) == 20;
         if (f) ok = !fclose(f) && ok;
         if (!ok) {
-            *error = t.file.wstring() + L": cannot write";
+            *error = S_with(Str::WhyWrite, t.file.wstring());
             return false;
         }
         ++*count;
@@ -413,7 +414,7 @@ bool backup(const std::wstring &root, const std::wstring &backup_root, const std
             std::wstring *error)
 {
     if (!has_saves(root)) {
-        *error = L"no saves in " + root;
+        *error = S_with(Str::WhyNoSaves, root);
         return false;
     }
     fs::path dir = new_backup_dir(backup_root, note);
@@ -425,7 +426,7 @@ bool replace(const std::wstring &from, const std::wstring &to, const std::wstrin
              std::wstring *made, std::wstring *error)
 {
     if (!has_saves(from)) {
-        *error = L"no saves in " + from;
+        *error = S_with(Str::WhyNoSaves, from);
         return false;
     }
     made->clear();

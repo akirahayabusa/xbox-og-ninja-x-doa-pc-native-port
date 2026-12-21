@@ -17,6 +17,7 @@
 #include <atomic>
 #include <intrin.h>
 #include "build_profile.h"
+#include "command_line.h"
 #include "title_update.h"
 #include "xbe.h"
 #include "xthread.h"
@@ -336,19 +337,21 @@ static bool relaunch(const std::wstring &xbe, bool with_data = true, const XLAUN
     target = target.substr(0, target.find_last_of(L'.'));
     std::wstring page_file = dir + L"\\" + stem + L"." + target + L".launchdata";
     if (with_data) {
-        FILE *f = _wfopen(page_file.c_str(), L"wb");
-        if (!f) { // a folder that cannot be written to: the page goes by the PC's temporary folder
+        auto write_page = [&] { // whole, or not at all: the next program would start as if nothing had been given to it
+            FILE *f = _wfopen(page_file.c_str(), L"wb");
+            if (!f) return false;
+            const bool whole = fwrite(page, 1, sizeof(XLAUNCH_DATA_PAGE), f) == sizeof(XLAUNCH_DATA_PAGE);
+            return fclose(f) == 0 && whole;
+        };
+        if (!write_page()) { // a folder that cannot be written to, or full: the page goes by the PC's temporary folder
             wchar_t tmp[MAX_PATH + 1] = L"";
             GetTempPathW(MAX_PATH + 1, tmp);
             page_file = std::wstring(tmp) + stem + L"." + target + L".launchdata";
-            f = _wfopen(page_file.c_str(), L"wb");
+            if (!write_page()) {
+                logf("[k] relaunch failed: cannot write %s", narrow(page_file).c_str());
+                return false;
+            }
         }
-        if (!f) {
-            logf("[k] relaunch failed: cannot write %s", narrow(page_file).c_str());
-            return false;
-        }
-        fwrite(page, 1, sizeof(XLAUNCH_DATA_PAGE), f);
-        fclose(f);
     }
     std::wstring new_log =
         dir + L"\\" + stem + (target == L"default" ? (with_data ? L"" : L".restart") : L"." + target) + L".log";
@@ -406,8 +409,8 @@ static bool relaunch(const std::wstring &xbe, bool with_data = true, const XLAUN
         logf("[k] relaunch: %s is %s's game: %s", narrow(file).c_str(), other->exe,
              program == named ? "started in it" : "that program is not beside this one, so started in this one");
     }
-    std::wstring cmd = L"\"" + program + L"\"";
-    for (const std::wstring &a : args) cmd += L" \"" + a + L"\"";
+    std::wstring cmd = quoted(program);
+    for (const std::wstring &a : args) cmd += L" " + quoted(a);
     STARTUPINFOW si = {sizeof si};
     PROCESS_INFORMATION pi = {};
     // Made suspended: this process lets go of the mouse before the next one can take it (input/mouse.h hand_over),

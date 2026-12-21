@@ -472,16 +472,19 @@ NTSTATUS __stdcall NtDuplicateObject(HANDLE SourceHandle, HANDLE *TargetHandle, 
 {
     KTRACE("%p, %p, 0x%x", SourceHandle, TargetHandle, Options);
     HANDLE dup = nullptr;
-    DWORD opt = DUPLICATE_SAME_ACCESS | ((Options & 1) ? DUPLICATE_CLOSE_SOURCE : 0);
-    if (!DuplicateHandle(GetCurrentProcess(), SourceHandle, GetCurrentProcess(), &dup, 0, FALSE, opt))
+    if (!DuplicateHandle(GetCurrentProcess(), SourceHandle, GetCurrentProcess(), &dup, 0, FALSE, DUPLICATE_SAME_ACCESS))
         return XSTATUS_INVALID_HANDLE;
-    std::lock_guard<std::recursive_mutex> g(g_mutex);
-    auto it = g_handles.find(SourceHandle);
-    if (it != g_handles.end()) {
-        g_handles[dup] = it->second;
-        if (Options & 1) g_handles.erase(SourceHandle);
+    {
+        std::lock_guard<std::recursive_mutex> g(g_mutex);
+        auto it = g_handles.find(SourceHandle);
+        if (it != g_handles.end()) {
+            const HandleInfo info = it->second;
+            g_handles[dup] = info;
+        }
     }
+    ksync_handle_duplicated(SourceHandle, dup);
     *TargetHandle = dup;
+    if (Options & 1) NtClose(SourceHandle); // DUPLICATE_CLOSE_SOURCE: closed as any handle is, with what is noted about it
     return XSTATUS_SUCCESS;
 }
 

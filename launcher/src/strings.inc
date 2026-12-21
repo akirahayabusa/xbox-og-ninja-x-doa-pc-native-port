@@ -1611,3 +1611,28 @@ X(HelpFromImageTenchu3,
   L"confirm a supported build.\n\n"
   L"An install can be cancelled at any time; the files already written stay in the folder and are overwritten by the "
   L"next install. Once the check passes, the image can be moved to the Recycle Bin to save space.")
+// Why an install, an export or a save's copying did not work (install.cpp, saves.cpp), after "Could not install: " and the like
+X(WhyOpenImage, L"打不开镜像文件", L"the image cannot be opened")
+X(WhyImageDir, L"镜像里的文件目录损坏", L"the image’s file directory is damaged")
+X(WhyMakeFolder, L"建不了文件夹 %ls", L"the folder %ls cannot be made")
+X(WhyCopy, L"复制不了 %ls（文件损坏、磁盘已满，或被占用）", L"%ls cannot be copied (damaged, the disk is full, or in use)")
+X(WhyRead, L"读不了 %ls", L"%ls cannot be read")
+X(WhyWrite, L"写不了 %ls（只读，或者被占用）", L"%ls cannot be written (read-only, or in use)")
+X(WhyDelete, L"删不掉 %ls（游戏在运行？）", L"%ls cannot be deleted (is the game running?)")
+X(WhyReadWrite, L"读镜像或写文件出错：%ls（镜像损坏，或者磁盘已满）", L"an error reading the image or writing %ls (a damaged image, or a full disk)")
+X(WhyNothingInstalled, L"没有装任何内容", L"nothing is installed")
+X(WhyNoUpdate, L"那里没有 $u 文件夹，也没有 doa2.xbe", L"no $u folder there, and no doa2.xbe")
+X(WhyUpdateOther, L"doa2.xbe、doa1.xbe 缺少，或者不是移植版认识的版本", L"doa2.xbe or doa1.xbe is missing, or a build the port does not know")
+X(WhyNoSaves, L"%ls 里没有存档", L"no saves in %ls")
+// What was asked for did not happen
+X(SettingsNotSaved,
+  L"设定没有保存：写不了启动器文件夹里的 hayabusa.ini（文件是只读的，或者正被别的程序占用）。\n\n原来的文件没有变动。去掉只读、关掉占用它的程序后，再保存一次。",
+  L"The settings were not saved: hayabusa.ini in the launcher’s folder cannot be written (read-only, or another program has it open).\n\n"
+  L"The file is as it was. Clear read-only or close that program, then save again.")
+X(ImageDeleteFailed, L"镜像没有删掉：文件是只读的，或者正被别的程序占用。",
+  L"The image was not deleted: it is read-only, or another program has it open.")
+X(InstallGameRunning, L"有游戏正在运行：请先关掉它，再装到已经有文件的文件夹。",
+  L"A game is running: close it before installing into a folder that already holds files.")
+X(MusicClearFailed, L"有几首转好的歌没有删掉：游戏正在用它们。关掉游戏后，可以自己删掉启动器文件夹里的 cache\\music。",
+  L"Some converted songs were not deleted: the game has them open. Close it, then delete cache\\music in the launcher’s folder yourself.")
+X(ImportBusy, L"有游戏或仪表盘正在运行，关掉它再导入", L"A game or the dashboard is running: close it before importing")

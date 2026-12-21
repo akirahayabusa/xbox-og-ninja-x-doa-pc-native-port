@@ -737,7 +737,20 @@ void error_box(const std::string &text)
         }
         w = out;
     }
-    MessageBoxW(nullptr, w.c_str(), L"Ninja Gaiden Black", MB_OK | MB_ICONERROR);
+    std::wstring title = L"XBOX OG NINJA x DOA";
+    if (const StubProgram *p = this_program())
+        if (p->exe) title = widen(std::string(p->exe).substr(0, std::string(p->exe).rfind('.'))); // the game's own name
+    MessageBoxW(nullptr, w.c_str(), title.c_str(), MB_OK | MB_ICONERROR);
+}
+
+bool player_chinese()
+{
+    static const bool zh = [] {
+        wchar_t v[8] = L"";
+        GetPrivateProfileStringW(L"launcher", L"lang", L"", v, 8, (g_cfg.port_dir + L"\\launcher.ini").c_str());
+        return (v[0] ? wcscmp(v, L"en") != 0 : PRIMARYLANGID(GetUserDefaultUILanguage()) == LANG_CHINESE) && has_chinese_font();
+    }();
+    return zh;
 }
 
 namespace {

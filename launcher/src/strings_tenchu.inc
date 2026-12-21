@@ -24,10 +24,13 @@ X(AboutDesc,
   L"disc images. The US disc’s missions and two-player modes have been played, and Insignia and its leaderboards work there; the Japanese and English European games are tested up to the first level, the French one only to its start; writing saves is not checked yet. Your own legally obtained game image is required.")
 X(LegalText,
   L"本项目与 FromSoftware、K2、Activision 及 Microsoft 无关，也未获其认可。天诛（Tenchu）是其权利人的商标，Xbox 是 Microsoft 的商标。"
-  L"本程序不含游戏代码或数据，也不含 Microsoft Xbox 开发包的代码。请使用自己合法取得的游戏。",
+  L"本程序不含游戏代码或数据，也不含 Microsoft Xbox 开发包的代码。请使用自己合法取得的游戏。\n\n"
+  L"例外是启动器的背景图：游戏的标题画面，版权属于其权利人（FromSoftware、K2、Activision），仅作为本非商业粉丝移植的界面使用。",
   L"This project is not affiliated with or endorsed by FromSoftware, K2, Activision or Microsoft. Tenchu is a trademark "
   L"of its owner; Xbox is a trademark of Microsoft. This program contains no game code or data and no code from the "
-  L"Microsoft Xbox Development Kit. Please use your own legally obtained copy of the game.")
+  L"Microsoft Xbox Development Kit. Please use your own legally obtained copy of the game.\n\n"
+  L"The exception is the launcher’s background art, the game’s title screen, which belongs to its rights holders "
+  L"(FromSoftware, K2, Activision) and is used only as the interface of this non-commercial fan port.")
 X(HelpConsole,
   L"系统语言：初代 Xbox 主机设置里的 Language。欧版光盘启动时按它选择程序：法语启动法文版，英语启动英文版（其他语言会选哪一个还没测）。日版和美版是否读它还没测。\n\n"
   L"声音：主机的模拟音频输出。单声道把所有声音混成一路；立体声为默认；杜比环绕（Dolby Surround）把后方声道编码进两路立体声，接支持 Pro Logic 的功放可以解出后置。\n\n"

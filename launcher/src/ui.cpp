@@ -6,6 +6,7 @@ namespace launcher {
 App g;
 std::vector<Hit> g_hits;
 std::vector<Tip> g_tips;
+std::vector<std::wstring> g_overflow;
 std::map<std::string, std::map<std::string, std::string>> g_pending; // section -> hayabusa.ini key -> value not saved yet
 
 // The icon font: Segoe Fluent Icons comes with Windows 11 only. Windows 10 has the same icons at the same code points in
@@ -201,7 +202,7 @@ void show_page(Page p)
 void ask_yes(int ask)
 {
     if (ask == kAskUnsavedStart || ask == kAskUnsavedClose) { // save, then go on
-        save_settings();
+        if (!save_settings_or_say()) return; // not saved: neither starts nor closes over them
         if (ask == kAskUnsavedStart) launch_game();
         else PostMessageW(g.hwnd, WM_CLOSE, 0, 0);
     } else if (ask == kAskRestore || ask == kAskImport || ask == kAskImportFolder || ask == kAskExport || ask == kAskResign ||
@@ -238,6 +239,7 @@ void set_lang(Lang l)
     if (l == Lang::Zh && !zh_font()) return; // no Chinese font (Wine on Linux): the launcher stays in English
     g_lang = l;
     ini_set(L"lang", l == Lang::Zh ? L"zh" : L"en");
+    g.online_for.clear(); // what the game program answers is in this language too (loader player_text)
     update_title();
 }
 
@@ -282,6 +284,7 @@ void Painter::text(const std::wstring &s, D2D1_RECT_F r, float size, uint32_t co
             rt->GetTransform(&t); // the page's scroll: tips are kept where they are on the window
             D2D1_RECT_F w = {r.left + t._31, std::max(r.top + t._32, 0.0f), r.right + t._31, std::min(r.bottom + t._32, kH)};
             if (w.bottom > w.top) g_tips.push_back({w, s});
+            if (g_note_overflow) g_overflow.push_back(L"cut short: " + s);
         }
         release(whole);
         if (dots) {
@@ -304,8 +307,10 @@ void Painter::text(const std::wstring &s, D2D1_RECT_F r, float size, uint32_t co
             b->Release();
         }
         DWRITE_TEXT_METRICS m;
-        if (measuring && !s.empty() && SUCCEEDED(layout->GetMetrics(&m)))
-            content_bottom = std::max(content_bottom, r.top + m.top + m.height);
+        if (!s.empty() && SUCCEEDED(layout->GetMetrics(&m))) {
+            if (measuring) content_bottom = std::max(content_bottom, r.top + m.top + m.height);
+            if (g_note_overflow && m.height > r.bottom - r.top + 3) g_overflow.push_back(L"over by " + std::to_wstring((int)(m.height - (r.bottom - r.top))) + L": " + s);
+        }
         layout->Release();
     }
     release(dots);
@@ -467,7 +472,6 @@ void Painter::button(int id, D2D1_RECT_F r, const std::wstring &label, bool prim
          primary ? DWRITE_FONT_WEIGHT_SEMI_BOLD : DWRITE_FONT_WEIGHT_NORMAL, nullptr, DWRITE_TEXT_ALIGNMENT_CENTER);
 }
 
-// A card with a gold edge and a heading; returns the content's top
 // The width of a line of text
 float Painter::measure(const std::wstring &s, float size, DWRITE_FONT_WEIGHT weight)
 {
@@ -483,6 +487,30 @@ float Painter::measure(const std::wstring &s, float size, DWRITE_FONT_WEIGHT wei
     release(layout);
     release(fmt);
     return w;
+}
+
+float Painter::paragraph(const std::wstring &s, float x, float y, float width, float size, float line, float alpha, bool draw)
+{
+    IDWriteTextFormat *fmt = nullptr;
+    IDWriteTextLayout *layout = nullptr;
+    float height = 0;
+    if (SUCCEEDED(g.dw->CreateTextFormat(ui_font(), nullptr, DWRITE_FONT_WEIGHT_NORMAL, DWRITE_FONT_STYLE_NORMAL,
+                                         DWRITE_FONT_STRETCH_NORMAL, size, g_lang == Lang::Zh ? L"zh-cn" : L"en-us", &fmt))) {
+        if (line > 0) fmt->SetLineSpacing(DWRITE_LINE_SPACING_METHOD_UNIFORM, line, std::floor(line * 0.79f));
+        DWRITE_TEXT_METRICS m;
+        if (SUCCEEDED(g.dw->CreateTextLayout(s.c_str(), (UINT32)s.size(), fmt, width, 100000.0f, &layout)) && SUCCEEDED(layout->GetMetrics(&m)))
+            height = m.height;
+    }
+    ID2D1SolidColorBrush *b = nullptr;
+    if (draw && layout) rt->CreateSolidColorBrush(rgb(kBone, alpha), &b);
+    if (b) {
+        rt->DrawTextLayout({x, y}, layout, b);
+        if (measuring) content_bottom = std::max(content_bottom, y + height);
+    }
+    release(b);
+    release(layout);
+    release(fmt);
+    return height;
 }
 
 // A card with a gold edge and a heading, a "?" after it when help is set; returns the content's top
@@ -629,8 +657,10 @@ void Painter::ask_panel()
     const bool choose_move = g.ask == kAskMigrate && !g.migrate.moves.empty(); // the games stay, or move here
     const float below = (choose_console ? 84.0f : 0.0f) + (choose_move ? 84.0f : 0.0f); // the choices under the text
     const float pw = g.ask == kAskMigrate || g.ask == kAskMusicConvert ? 680.0f : 560.0f,
-                ph = g.ask == kAskMigrate ? 390.0f + below + (choose_move ? 23.0f * g.migrate.moves.size() : 0.0f)
-                   : g.ask == kAskMusicConvert ? 400.0f : g.ask == kAskDeleteAccount ? 360.0f : 300.0f;
+                least = g.ask == kAskMigrate ? 390.0f + below + (choose_move ? 23.0f * g.migrate.moves.size() : 0.0f)
+                      : g.ask == kAskMusicConvert ? 400.0f : g.ask == kAskDeleteAccount ? 360.0f : 300.0f,
+                // taller when its text is: a gap stays between the last line and the buttons
+                ph = std::min(kH - 16, std::max(least, 78 + paragraph(body_text, 0, 0, pw - 68, 14, 23, 1.0f, false) + 80 + below));
     const float px = (kW - pw) / 2, py = (kH - ph) / 2;
     D2D1_RECT_F p = {px, py, px + pw, py + ph};
     fill(p, 0x16141a, 0.98f, 6);
@@ -639,17 +669,7 @@ void Painter::ask_panel()
     g_hits.push_back({kHitNone, p});
     text(S(title), {p.left + 34, p.top + 22, p.right - 30, p.top + 58}, 19, kBone, 1.0f, DWRITE_FONT_WEIGHT_BOLD);
     fill({p.left + 34, p.top + 62, p.left + 64, p.top + 64}, kBlood);
-    IDWriteTextFormat *fmt = nullptr;
-    if (SUCCEEDED(g.dw->CreateTextFormat(ui_font(), nullptr,
-                                         DWRITE_FONT_WEIGHT_NORMAL, DWRITE_FONT_STYLE_NORMAL, DWRITE_FONT_STRETCH_NORMAL, 14,
-                                         g_lang == Lang::Zh ? L"zh-cn" : L"en-us", &fmt))) {
-        fmt->SetLineSpacing(DWRITE_LINE_SPACING_METHOD_UNIFORM, 23, 18);
-        ID2D1SolidColorBrush *b = nullptr;
-        rt->CreateSolidColorBrush(rgb(kBone, 0.92f), &b);
-        const wchar_t *s = body_text.c_str();
-        if (b) rt->DrawText(s, (UINT32)wcslen(s), fmt, {p.left + 34, p.top + 78, p.right - 34, p.bottom - 74 - below}, b), b->Release();
-        fmt->Release();
-    }
+    paragraph(body_text, p.left + 34, p.top + 78, pw - 68, 14, 23);
     if (choose_move) { // the default: they stay (the older launcher still finds them); moving needs room for the copies
         const float my = p.bottom - 150 - (choose_console ? 84 : 0);
         const bool can = migrate::can_move(g.migrate);
@@ -665,20 +685,21 @@ void Painter::ask_panel()
     bool unsaved_ask = g.ask == kAskUnsavedStart || g.ask == kAskUnsavedClose; // save / don't save; outside cancels
     const bool closing = g.ask == kAskCloseInstalling;
     const bool music_ask = g.ask == kAskMusicConvert || g.ask == kAskMusicClose || g.ask == kAskMusicStart;
-    const float yw = closing ? 180.0f : music_ask ? 150.0f : 120.0f; // its yes says what it stops
     const Str no = unsaved_ask ? Str::DontSave : closing ? (g.moving_games ? Str::KeepMoving : Str::KeepInstalling)
                  : g.ask == kAskMusicConvert ? Str::MusicLater : g.ask == kAskMusicClose ? Str::MusicKeepConverting
                  : g.ask == kAskMusicStart ? Str::MusicWait : Str::Cancel;
+    const wchar_t *yes = S(closing ? (g.moving_games ? Str::CloseStopMove : Str::CloseStopInstall) : g.ask == kAskDelete ? Str::MoveToBin : g.ask == kAskReset ? Str::ResetYes : unsaved_ask ? Str::Save
+             : g.ask == kAskRemoveDup ? Str::SavesDupRemove : g.ask == kAskDeleteAccount ? Str::DeleteAccountYes : g.ask == kAskCopy ? Str::CopyYes : g.ask == kAskMigrate ? Str::MigrateYes
+             : g.ask == kAskMusicConvert ? Str::MusicConvertNow : g.ask == kAskMusicClose ? Str::MusicCloseStop
+             : g.ask == kAskMusicStart ? Str::MusicStartAnyway : Str::Continue);
+    const float yw = std::max(closing ? 180.0f : music_ask ? 150.0f : 120.0f, // its yes says what it stops, on one line
+                              measure(yes, 15.5f, DWRITE_FONT_WEIGHT_SEMI_BOLD) + 28);
     button(unsaved_ask ? kHitAskAlt : kHitAskNo, {p.right - 34 - yw - 12 - 160, p.bottom - 56, p.right - 34 - yw - 12, p.bottom - 20},
            S(no), false, [ask = g.ask, unsaved_ask] {
                g.ask = 0;
                if (unsaved_ask) ask_alt(ask); // don't save, then go on
            });
-    button(kHitAskYes, {p.right - 34 - yw, p.bottom - 56, p.right - 34, p.bottom - 20},
-           S(closing ? (g.moving_games ? Str::CloseStopMove : Str::CloseStopInstall) : g.ask == kAskDelete ? Str::MoveToBin : g.ask == kAskReset ? Str::ResetYes : unsaved_ask ? Str::Save
-             : g.ask == kAskRemoveDup ? Str::SavesDupRemove : g.ask == kAskDeleteAccount ? Str::DeleteAccountYes : g.ask == kAskCopy ? Str::CopyYes : g.ask == kAskMigrate ? Str::MigrateYes
-             : g.ask == kAskMusicConvert ? Str::MusicConvertNow : g.ask == kAskMusicClose ? Str::MusicCloseStop
-             : g.ask == kAskMusicStart ? Str::MusicStartAnyway : Str::Continue), true, [ask = g.ask] {
+    button(kHitAskYes, {p.right - 34 - yw, p.bottom - 56, p.right - 34, p.bottom - 20}, yes, true, [ask = g.ask] {
                g.ask = 0;
                ask_yes(ask);
            });
@@ -801,7 +822,7 @@ float Painter::settings_page(Str title, Str heading, int rows, D2D1_RECT_F *card
     else text(S(Str::AppliesNext), note, 12.5f, kAsh, 0.85f);
     // Save / Discard (enabled with unsaved changes, on any page) and Restore defaults (this page only, reset_page)
     bool dirty = unsaved();
-    button(kHitSave, {x + w - 110, 66, x + w, 102}, S(Str::Save), true, [] { save_settings(); }, dirty);
+    button(kHitSave, {x + w - 110, 66, x + w, 102}, S(Str::Save), true, [] { save_settings_or_say(); }, dirty);
     button(kHitDiscard, {x + w - 110 - 10 - 120, 66, x + w - 120, 102}, S(Str::Discard), false, [] { discard_settings(); }, dirty);
     button(kHitResetPage, {x + w - 230 - 10 - 120, 66, x + w - 240, 102}, S(Str::ResetPage), false, [] { g.ask = kAskReset; });
     *card_out = {x, 124, x + w, 124 + 50 + rows * 40.0f + 8};
@@ -859,11 +880,15 @@ void Painter::drop_list(int id, float x, float y, const ListShape &sh, const Lis
     overlay = [this, id, box, sh, rows, sel, note, choose] {
         g_hits.push_back({kHitListClose, {0, 0, kW, kH}, close_list}); // outside the list: close it
         g_hits.push_back({id, box, close_list});                       // the box again: close it
-        const float rh = 30, note_h = note.empty() ? 0.0f : 40.0f;
+        const float rh = 30;
         float w = std::max(sh.list_w, sh.box_w);
+        for (const ListRow &row : rows) // wider for a longer wording (a path, longer still, is cut and has its tip)
+            if (!row.b.empty() && row.c.empty()) w = std::max(w, std::min(480.0f, sh.col_b + measure(row.b, 12.5f, DWRITE_FONT_WEIGHT_NORMAL) + 24));
+        const float note_h = note.empty() ? 0.0f : std::max(40.0f, paragraph(note, 0, 0, w - 28, 11.5f, 0, 1.0f, false) + 10);
         const int total = (int)rows.size();
-        const float space_below = kH - (box.bottom + 4) - 8;
-        const float space_above = box.top - 4 - 8;
+        const float sc = measuring ? g.page_scroll : 0; // the page is drawn moved up by it (the navigation's own list is not)
+        const float space_below = kH - (box.bottom - sc + 4) - 8;
+        const float space_above = box.top - sc - 4 - 8;
         const float full_h = total * rh + 8 + note_h;
         // Open upward when the list would run off the bottom and there is more room above.
         const bool up = full_h > space_below && space_above > space_below;
@@ -911,7 +936,7 @@ void Painter::drop_list(int id, float x, float y, const ListShape &sh, const Lis
             float ny = list.bottom - 4 - note_h;
             fill({list.left + 14, ny, list.right - 14, ny + 1}, kInk3);
             g_hits.push_back({kHitNone, {list.left, ny, list.right, list.bottom}, close_list});
-            text(note, {list.left + 14, ny + 6, list.right - 14, list.bottom - 2}, 11.5f, kAsh, 0.85f); // up to two lines
+            text(note, {list.left + 14, ny + 6, list.right - 14, list.bottom - 2}, 11.5f, kAsh, 0.85f);
         }
     };
 }
@@ -951,6 +976,7 @@ void Painter::draw()
 {
     g_hits.clear();
     g_tips.clear();
+    g_overflow.clear();
     background();
     nav();
     const std::function<void()> nav_list = std::move(overlay); // the series' list, open: over everything, not cut at the page's edge
@@ -972,7 +998,9 @@ void Painter::draw()
     else if (g.page == kControls) controls_page();
     else if (g.page == kOnline) online_page();
     else placeholder_page();
-    if (overlay) overlay(); // an open drop-down list, over the page
+    const std::function<void()> page_list = std::move(overlay); // taken out: --snap draws twice with one Painter
+    overlay = nullptr;
+    if (page_list) page_list(); // an open drop-down list, over the page
     // A list still open whose box this page does not draw (left open by another page): as with any open list, a click
     // anywhere only closes it
     else if (g.list_open && !nav_list) g_hits.push_back({kHitListClose, {0, 0, kW, kH}, close_list});
@@ -989,7 +1017,10 @@ void Painter::draw()
     g.page_max = content_bottom + 20 - kH; // a margin under the last thing; a few pixels more are not worth a scroll
     if (g.page_max < 12) g.page_max = 0;
     if (g.scroll_target > g.page_max) g.scroll_target = g.page_max;
-    if (g.page_scroll > g.page_max) g.page_scroll = g.page_max;
+    if (g.page_scroll > g.page_max) { // the page became shorter (saves removed, a list closed): drawn again where it now ends
+        g.page_scroll = g.page_max;
+        if (!g.snapping) InvalidateRect(g.hwnd, nullptr, FALSE);
+    }
     if (g.page_max > 0) { // a thin bar at the right edge: how much of the page shows, and where
         const float top = 10, track = kH - 20, thumb = std::max(40.0f, track * kH / (kH + g.page_max));
         float y = top + (track - thumb) * g.page_scroll / g.page_max;

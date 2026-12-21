@@ -1,5 +1,7 @@
 #include "app.h"
 
+#include <filesystem>
+
 namespace launcher {
 
 
@@ -10,14 +12,23 @@ std::wstring save_hdd()
 {
     std::wstring h = ini_get(L"hdd", (g.dir + L"\\savedata").c_str());
     if (h.size() < 2 || (h[1] != L':' && h[0] != L'\\')) h = g.dir + L"\\" + h;
-    return h;
+    wchar_t full[1024]; // one written with / or .. (launcher.ini is the player's to edit): as the game program takes it
+    const DWORD n = GetFullPathNameW(h.c_str(), 1024, full, nullptr);
+    return n && n < 1024 ? std::wstring(full, n) : h;
 }
 // Each game's backups: Ninja Gaiden's folders as before, Dead or Alive's by saves title (as its launcher kept them)
 std::wstring backup_root() { return g.dir + L"\\" + (game().backups ? std::wstring(game().backups) : L"savedata_backups\\" + saves_title()); }
 // Whether a game runs: its window class (d3d/host.cpp; every game program's). Never while a picture is drawn (--snap): the
 // pictures are compared with the earlier ones, and a test run of another game (the Dead or Alive checks) would show its note.
 bool game_running() { return !g.snapping && FindWindowW(L"BlackLoaderWindow", nullptr) != nullptr; }
-void open_folder(const std::wstring &dir) { ShellExecuteW(g.hwnd, L"open", dir.c_str(), nullptr, nullptr, SW_SHOWNORMAL); }
+// With the folders above it: a game's saves may be set anywhere, and most games' backups are a folder of savedata_backups, itself
+// not there before the first backup (CreateDirectory makes the last folder only, so the button did nothing)
+void open_folder(const std::wstring &dir)
+{
+    std::error_code ec;
+    std::filesystem::create_directories(dir, ec);
+    ShellExecuteW(g.hwnd, L"open", dir.c_str(), nullptr, nullptr, SW_SHOWNORMAL);
+}
 
 void refresh_saves()
 {

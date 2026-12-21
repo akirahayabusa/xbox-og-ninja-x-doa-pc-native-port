@@ -315,7 +315,9 @@ void udp(uint32_t src, uint32_t dst, const uint8_t *u, size_t len)
         dhcp(data, n);
         return;
     }
-    if (dst == 0xFFFFFFFF || (dst & 0xFF) == 0xFF || (dst >> 28) == 0xE) return; // broadcast / multicast: system link only
+    // broadcast / multicast: system link only. The two networks' own broadcast addresses, not every address ending in .255:
+    // on the internet that is a peer's like any other
+    if (dst == 0xFFFFFFFF || dst == (g_lan | ~g_lan_mask) || dst == (NET | 0xFF) || (dst >> 28) == 0xE) return;
     // DNS: every query goes to online_dns (Insignia's), whatever server the console's settings name; with
     // online_dns_mode = console it goes where they send it (manual DNS, e.g. the PC running InsigniaDNS) and only the
     // DHCP-given 10.0.2.3 is relayed
@@ -378,7 +380,8 @@ void dns_answer_log(const uint8_t *d, size_t len)
         if (type == 1 && rdlen == 4 && i + 14 <= len) {
             ips += (ips.empty() ? "" : ", ") + ip_str(rd32(d + i + 10));
             if ((rd32(d + i + 10) & 0xFFFE0000) == 0xC6120000) // 198.18.0.0/15: a proxy's fake-ip answer, not Insignia's
-                tell(TELL_FAKE_DNS, L"联网：DNS 被代理的 TUN 截走（198.18.x.x）：改用本地 InsigniaDNS.exe 或关掉 TUN");
+                tell(TELL_FAKE_DNS, player_text(L"联网：DNS 被代理的 TUN 截走（198.18.x.x）：改用本地 InsigniaDNS.exe 或关掉 TUN",
+                                                L"Online: a proxy's TUN answers the DNS (198.18.x.x): use InsigniaDNS.exe or turn the TUN off"));
         }
         i += 10 + rdlen;
     }
@@ -407,7 +410,7 @@ void drain(std::map<uint16_t, Flow> &table)
                     logf("[net] UDP %s:%u -> Xbox:%u (%s, %d bytes)", ip_str(ip).c_str(), port, f.guest_port,
                          f.received ? "new source" : "first reply", n);
                 if (port == 88) krb_error_log((const uint8_t *)buf.data(), n); // why Insignia refused a sign-in
-                if (port == 3074) tell(TELL_CONNECTED, L"联网：已连接 Insignia"); // the security gateway answered
+                if (port == 3074) tell(TELL_CONNECTED, player_text(L"联网：已连接 Insignia", L"Online: connected to Insignia")); // the security gateway answered
                 send_udp(ip, port, g_guest_ip, f.guest_port, (const uint8_t *)buf.data(), n);
             }
             f.received++;
@@ -438,10 +441,16 @@ void expire()
         uint32_t server = f.dns_servers.empty() ? g_dns_server : f.dns_servers[f.dns_try];
         logf("[net] DNS: no answer from %s in 4 s", ip_str(server).c_str());
         if (server != g_dns_server) QueueUserWorkItem(refresh_after_silence, nullptr, WT_EXECUTEDEFAULT);
-        std::wstring text = (g_cfg.online_dns_console && server != g_dns_server) || g_dns_pc
-            ? L"联网：DNS " + widen(ip_str(server)) + L" 没有回应（那台电脑上 InsigniaDNS.exe 开着吗？）"
-            : server == g_dns_server ? L"联网：Insignia 公网 DNS 没有回应，请检查网络"
-                                     : L"联网：本机 DNS " + widen(ip_str(server)) + L" 没有回应，请检查网络";
+        const std::wstring at = widen(ip_str(server));
+        std::wstring text;
+        if ((g_cfg.online_dns_console && server != g_dns_server) || g_dns_pc)
+            text = player_text(L"联网：DNS ", L"Online: the DNS ") + at +
+                   player_text(L" 没有回应（那台电脑上 InsigniaDNS.exe 开着吗？）", L" does not answer (is InsigniaDNS.exe running on that PC?)");
+        else if (server == g_dns_server)
+            text = player_text(L"联网：Insignia 公网 DNS 没有回应，请检查网络", L"Online: Insignia's DNS does not answer; check the network");
+        else
+            text = player_text(L"联网：本机 DNS ", L"Online: this PC's DNS ") + at +
+                   player_text(L" 没有回应，请检查网络", L" does not answer; check the network");
         tell(TELL_DNS_SILENT, text.c_str());
         f.asked = 0;
     }
@@ -944,7 +953,8 @@ void vnet_start()
     if (g_cfg.online_dns_pc && !g_dns_pc) { // no address (or not an IPv4 one): Insignia's instead
         g_dns_server = 0x2E6540AF;
         logf("[net] online_insigniadns \"%s\" is not an IPv4 address: DNS goes to Insignia's", dns.c_str());
-        tell(TELL_DNS_SILENT, L"联网：InsigniaDNS.exe 的地址无效，改用 Insignia 公网 DNS");
+        tell(TELL_DNS_SILENT, player_text(L"联网：InsigniaDNS.exe 的地址无效，改用 Insignia 公网 DNS",
+                                          L"Online: the InsigniaDNS.exe address is not valid; using Insignia's DNS"));
     }
     if (!g_cfg.online_dns_console && !g_dns_pc) {
         // The system DNS list: read on a thread-pool thread now and on Windows' notification thread after each

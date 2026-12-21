@@ -102,17 +102,22 @@ uint64_t be64(const uint8_t *p) { return (uint64_t)be32(p) << 32 | be32(p + 4); 
 
 // The disk's first CONFIG_AREA bytes from a qcow2 image (xemu's format; read only, unallocated clusters are zeros) or a
 // raw image
-bool read_config_area(const std::wstring &path, std::vector<uint8_t> &out, std::string &why)
+// why not: for the log, and for the player in the launcher (player_text)
+struct Why {
+    std::string log;
+    std::wstring player;
+};
+bool read_config_area(const std::wstring &path, std::vector<uint8_t> &out, Why &why)
 {
     uint8_t h[104];
     if (!read_file(path, 0, h, sizeof h)) {
-        why = "cannot read the file";
+        why = {"cannot read the file", player_text(L"文件打不开", L"the file cannot be opened")};
         return false;
     }
     out.assign(CONFIG_AREA, 0);
     if (memcmp(h, "QFI\xfb", 4)) { // a raw disk image
         if (!read_file(path, 0, out.data(), CONFIG_AREA)) {
-            why = "raw image shorter than 512 KB";
+            why = {"raw image shorter than 512 KB", player_text(L"文件太小，不是硬盘镜像", L"the file is too small for a hard disk image")};
             return false;
         }
         return true;
@@ -120,7 +125,9 @@ bool read_config_area(const std::wstring &path, std::vector<uint8_t> &out, std::
     uint32_t cluster_bits = be32(h + 20), crypt = be32(h + 32), l1_size = be32(h + 36);
     uint64_t l1_off = be64(h + 40);
     if (crypt || cluster_bits < 9 || cluster_bits > 21) {
-        why = crypt ? "encrypted qcow2" : "unexpected qcow2 cluster size";
+        why = {crypt ? "encrypted qcow2" : "unexpected qcow2 cluster size",
+               crypt ? player_text(L"镜像是加密的，不支持", L"the image is encrypted, which is not supported")
+                     : player_text(L"不支持这种 qcow2 格式", L"this kind of qcow2 is not supported")};
         return false;
     }
     uint32_t cs = 1u << cluster_bits, l2_entries = cs / 8;
@@ -135,19 +142,19 @@ bool read_config_area(const std::wstring &path, std::vector<uint8_t> &out, std::
             if (l2_off) {
                 if (l2_off != cached_l2) {
                     if (!read_file(path, l2_off, l2.data(), cs)) {
-                        why = "cannot read a qcow2 L2 table";
+                        why = {"cannot read a qcow2 L2 table", player_text(L"镜像不完整或已损坏", L"the image is incomplete or damaged")};
                         return false;
                     }
                     cached_l2 = l2_off;
                 }
                 uint64_t e = be64(&l2[8ull * l2i]);
                 if (e & (1ull << 62)) {
-                    why = "compressed qcow2 clusters (not supported)";
+                    why = {"compressed qcow2 clusters (not supported)", player_text(L"镜像是压缩的，不支持", L"the image is compressed, which is not supported")};
                     return false;
                 }
                 uint64_t host = e & 0x00FFFFFFFFFFFE00ull;
                 if (host && !(e & 1) && !read_file(path, host + within, out.data() + off, n)) {
-                    why = "cannot read a qcow2 data cluster";
+                    why = {"cannot read a qcow2 data cluster", player_text(L"镜像不完整或已损坏", L"the image is incomplete or damaged")};
                     return false;
                 }
             }
@@ -434,12 +441,12 @@ bool eeprom_hdkey(const uint8_t e[256], uint8_t hd[16])
 // Reads and checks the xemu EEPROM (hayabusa.ini online_eeprom) into e; "" or why not, for the player
 std::wstring xemu_eeprom(uint8_t e[256])
 {
-    if (g_cfg.online_eeprom.empty()) return L"没有选 xemu 的 EEPROM";
-    if (!read_file(g_cfg.online_eeprom, 0, e, 256)) return L"读不到 xemu 的 EEPROM";
+    if (g_cfg.online_eeprom.empty()) return player_text(L"没有选 xemu 的 EEPROM", L"no xemu EEPROM chosen");
+    if (!read_file(g_cfg.online_eeprom, 0, e, 256)) return player_text(L"读不到 xemu 的 EEPROM", L"the xemu EEPROM cannot be read");
     uint8_t dec[28];
     bool ok = kcrypto_selftest() && decrypt_eeprom(e, dec);
     SecureZeroMemory(dec, sizeof dec);
-    return ok ? L"" : L"xemu 的 EEPROM 无效";
+    return ok ? L"" : player_text(L"xemu 的 EEPROM 无效", L"the xemu EEPROM is not valid");
 }
 
 // Imports the console registered in xemu (hayabusa.ini online_eeprom and online_hdd, only read) into the port's own: the
@@ -447,7 +454,7 @@ std::wstring xemu_eeprom(uint8_t e[256])
 // port does not have yet (by account ID; one it has stays as it is: the port may have written it since), into free
 // slots. Only the same console (the same EEPROM): an account belongs to its console. The Xbox Live dashboard's files
 // are copied too (dashfonts.cpp; they never ship with the port). Lines for the launcher in r: imported / exists / full =
-// gamertag, error = why. false on an error (nothing changed then).
+// gamertag, error = why (in the player's language). false on an error (nothing changed then).
 bool import_xemu(std::string &r)
 {
     auto put = [&](const char *k, const std::string &v) { r += std::string(k) + " = " + v + "\n"; };
@@ -456,15 +463,18 @@ bool import_xemu(std::string &r)
         put("error", narrow(player));
         return false;
     };
-    if (process_running(L"xemu.exe")) return err("xemu is running", L"xemu 正在运行：先关掉它再导入（它可能正在写硬盘镜像）");
+    if (process_running(L"xemu.exe")) return err("xemu is running", player_text(L"xemu 正在运行：先关掉它再导入（它可能正在写硬盘镜像）",
+                                                                                   L"xemu is running: close it first (it may be writing the hard disk image)"));
     uint8_t e[256];
     std::wstring why_ee = xemu_eeprom(e);
     if (!why_ee.empty()) return err("the xemu EEPROM is missing or not valid", why_ee);
-    if (g_cfg.online_hdd.empty()) return err("no xemu hard disk image chosen", L"没有选 xemu 的硬盘镜像");
+    if (g_cfg.online_hdd.empty()) return err("no xemu hard disk image chosen", player_text(L"没有选 xemu 的硬盘镜像", L"no xemu hard disk image chosen"));
     std::vector<uint8_t> img;
-    std::string why;
-    if (!read_config_area(g_cfg.online_hdd, img, why)) return err("the xemu hard disk image: " + why, L"读不了 xemu 的硬盘镜像");
-    if (!sector_signed(img, 9)) return err("no machine account in the image", L"xemu 硬盘里没有注册过的主机：先在 xemu 里注册 Insignia");
+    Why why;
+    if (!read_config_area(g_cfg.online_hdd, img, why))
+        return err("the xemu hard disk image: " + why.log, player_text(L"读不了 xemu 的硬盘镜像：", L"the xemu hard disk image cannot be read: ") + why.player);
+    if (!sector_signed(img, 9)) return err("no machine account in the image", player_text(L"xemu 硬盘里没有注册过的主机：先在 xemu 里注册 Insignia",
+                                                                                                    L"no registered console on the xemu hard disk: register with Insignia in xemu first"));
     uint8_t mine[256];
     bool have_eeprom = read_file(local_eeprom_path(), 0, mine, sizeof mine);
     std::vector<uint8_t> c;
@@ -476,14 +486,17 @@ bool import_xemu(std::string &r)
     AcctConsts k = {};
     if (other) {
         if (st != 1 || memcmp(serial, mine + 0x34, 12))
-            return err("the port's console has no account store of its own", L"本地账户文件缺失或不配套（请回报）");
+            return err("the port's console has no account store of its own",
+                       player_text(L"本地账户文件缺失或不配套（请回报）", L"the account file here is missing or does not match (please report it)"));
         std::wstring p2 = host_full_path(g_cfg.hdd_dir) + L"\\Partition2";
         if (!dash_dir_ensure(g_cfg.online_hdd, p2, "xodash", L"xonlinedash.xbe") || !acct_consts(k))
-            return err("the dashboard the accounts' crypto needs is missing", L"导入到这台主机要用到 xemu 硬盘里的 Xbox Live 仪表盘，没找到");
+            return err("the dashboard the accounts' crypto needs is missing",
+                       player_text(L"导入到这台主机要用到 xemu 硬盘里的 Xbox Live 仪表盘，没找到",
+                                   L"moving accounts onto this console needs the Xbox Live dashboard on the xemu hard disk, which is not there"));
         if (!eeprom_hdkey(e, from_hd) || !eeprom_hdkey(mine, to_hd))
-            return err("an EEPROM does not verify", L"EEPROM 无效");
+            return err("an EEPROM does not verify", player_text(L"EEPROM 无效", L"the EEPROM is not valid"));
     } else if (st == 1 && memcmp(serial, e + 0x34, 12)) {
-        return err("the account store is another console's", L"本地账户属于另一台主机");
+        return err("the account store is another console's", player_text(L"本地账户属于另一台主机", L"the accounts here are another console's"));
     }
     bool fresh = !other && st != 1;
     if (fresh) {
@@ -511,6 +524,7 @@ bool import_xemu(std::string &r)
             if (!sector_signed(c, TABLE_SECTOR)) { // no table yet: the image's header and end mark, its entries cleared
                 memcpy(&c[TABLE_SECTOR * 512], &img[TABLE_SECTOR * 512], 512);
                 memset(&c[TABLE_SECTOR * 512 + 12], 0, 12 * SLOTS);
+                table = true; // its checksum is the image's, for its entries
             }
             if (other) {
                 if (!acct_move(img, i, from_hd, c, to, to_hd, k)) {
@@ -535,7 +549,8 @@ bool import_xemu(std::string &r)
     SecureZeroMemory(mine, sizeof mine);
     SecureZeroMemory(img.data(), img.size());
     SecureZeroMemory(c.data(), c.size());
-    if (!ok) return err("could not write the port's console files", L"写不了本地的主机文件（存档目录只读？）");
+    if (!ok) return err("could not write the port's console files",
+                        player_text(L"写不了本地的主机文件（存档文件夹只读？）", L"the console files here cannot be written (is the save folder read-only?)"));
     std::wstring p2 = host_full_path(g_cfg.hdd_dir) + L"\\Partition2";
     bool dash = dash_fonts_ensure(g_cfg.online_hdd, p2) && dash_dir_ensure(g_cfg.online_hdd, p2, "xodash", L"xonlinedash.xbe") &&
                 dash_file_ensure(g_cfg.online_hdd, p2, "xboxdash.xbe");
@@ -620,12 +635,12 @@ bool online_new_console(const std::wstring &out_path)
     std::vector<uint8_t> c;
     uint8_t serial[12];
     if (read_file(local_eeprom_path(), 0, e, sizeof e) || store_read(store_path(), c, serial) != 0) {
-        r = "error = " + narrow(L"本机已经有主机了") + "\n";
+        r = "error = " + narrow(player_text(L"本机已经有主机了", L"there is a console here already")) + "\n";
         return finish(false);
     }
     DeleteFileW(store_backup_path().c_str()); // an earlier console's, left behind: not to come back over this one
     if (!kcrypto_selftest() || !make_eeprom(e)) {
-        r = "error = " + narrow(L"生成主机失败（请回报）") + "\n";
+        r = "error = " + narrow(player_text(L"生成主机失败（请回报）", L"the console could not be generated (please report it)")) + "\n";
         return finish(false);
     }
     c.assign(CONFIG_AREA, 0); // no network settings (the defaults: DHCP), no machine account, no accounts yet
@@ -633,7 +648,7 @@ bool online_new_console(const std::wstring &out_path)
     SecureZeroMemory(e, sizeof e);
     if (!ok) {
         DeleteFileW(local_eeprom_path().c_str());
-        r = "error = " + narrow(L"写不了存档目录") + "\n";
+        r = "error = " + narrow(player_text(L"写不了存档文件夹", L"the save folder cannot be written")) + "\n";
         return finish(false);
     }
     logf("online: a new console of the port's own made in %s (not registered with Insignia yet)",
@@ -740,8 +755,15 @@ void online_setup_print(const char *msg)
 
 bool online_import(const std::wstring &out_path)
 {
+    // Not while a game, the dashboard or the Setup Assistant runs: it has the account store in memory and writes it whole when
+    // the console's config changes, over what is imported here (as online_delete_account)
     std::string r;
-    bool ok = import_xemu(r);
+    const bool busy = FindWindowW(L"BlackLoaderWindow", nullptr) != nullptr;
+    if (busy) {
+        logf("online: import from xemu: a game has the console open");
+        r = "error = " + narrow(player_text(L"有游戏或仪表盘正在运行，关掉它再导入", L"a game or the dashboard is running; close it first")) + "\n";
+    }
+    bool ok = !busy && import_xemu(r);
     FILE *f = nullptr;
     if (_wfopen_s(&f, out_path.c_str(), L"wb") || !f) return false;
     fputs(r.c_str(), f);
@@ -790,9 +812,9 @@ bool online_check(const std::wstring &out_path)
     SecureZeroMemory(e, sizeof e);
     SecureZeroMemory(mine, sizeof mine);
     std::vector<uint8_t> c;
-    std::string why;
+    Why why;
     if (g_cfg.online_hdd.empty()) put("hdd", "missing");
-    else if (!read_config_area(g_cfg.online_hdd, c, why)) put("hdd", why);
+    else if (!read_config_area(g_cfg.online_hdd, c, why)) put("hdd", narrow(why.player)); // the launcher shows it
     else {
         put("hdd", "ok");
         put("registered", sector_signed(c, 9) ? "1" : "0");
@@ -833,7 +855,7 @@ bool online_init()
     if (!g_cfg.online) return false;
     auto fail = [](const std::string &why, const wchar_t *player) {
         logc("online: off (%s); the game runs without a network", why.c_str());
-        g_off_reason = std::wstring(L"联网未开启：") + player;
+        g_off_reason = std::wstring(player_text(L"联网未开启：", L"Online play is off: ")) + player;
         return false;
     };
     // A program without the network library (Dead or Alive 3, Xtreme Beach Volleyball, the bundled arcade and Famicom
@@ -848,25 +870,26 @@ bool online_init()
     // One console identity must not be on Xbox Live twice: xemu running the same console (the one the port's was
     // imported from) would be logged off by this, or log this off. A console made in the port is not xemu's.
     const bool xemu_runs = process_running(L"xemu.exe");
-    const wchar_t *xemu_msg = L"xemu 正在运行，请先关掉它再启动游戏";
-    if (!kcrypto_selftest()) return fail("crypto self-test failed", L"加密自检失败（请回报）");
+    const wchar_t *xemu_msg = player_text(L"xemu 正在运行，请先关掉它再启动游戏", L"xemu is running; close it, then start the game");
+    if (!kcrypto_selftest()) return fail("crypto self-test failed", player_text(L"加密自检失败（请回报）", L"the encryption self-test failed (please report it)"));
     // The port's own console (hard disk folder). Not there yet but xemu's files chosen (players from before 2.2, or a
     // new save folder): imported from them once, as the launcher's import does.
     uint8_t serial[12];
     if (GetFileAttributesW(local_eeprom_path().c_str()) == INVALID_FILE_ATTRIBUTES || store_load(g_config, serial) != 1) {
         if (g_cfg.online_eeprom.empty() || g_cfg.online_hdd.empty())
-            return fail("no console of the port's own and no xemu files to import it from", L"还没有主机：在启动器「联网」页从 xemu 导入");
+            return fail("no console of the port's own and no xemu files to import it from", player_text(L"还没有主机：在启动器「联网」页新建，或从 xemu 导入",
+                                    L"no console yet: make one on the launcher's Online page, or import it from xemu"));
         if (xemu_runs) return fail("xemu is running; close it first (its disk image is read to import the console)", xemu_msg);
         std::string r;
         if (!import_xemu(r)) {
             size_t at = r.find("error = ");
             std::string why = at == std::string::npos ? "" : r.substr(at + 8, r.find('\n', at) - at - 8);
-            return fail("importing the console from xemu failed", (L"从 xemu 导入主机失败：" + widen(why)).c_str());
+            return fail("importing the console from xemu failed", (player_text(L"从 xemu 导入主机失败：", L"importing the console from xemu failed: ") + widen(why)).c_str());
         }
         logc("online: the console registered in xemu imported into %s (first start)", narrow(host_full_path(g_cfg.hdd_dir)).c_str());
     }
     if (!read_file(local_eeprom_path(), 0, g_eeprom, sizeof g_eeprom))
-        return fail("cannot read " + narrow(local_eeprom_path()), L"读不到本地的主机 EEPROM");
+        return fail("cannot read " + narrow(local_eeprom_path()), player_text(L"读不到本地的主机 EEPROM", L"the console's EEPROM file cannot be read"));
     if (xemu_runs) {
         uint8_t x[256];
         bool same = !g_cfg.online_eeprom.empty() && read_file(g_cfg.online_eeprom, 0, x, sizeof x) && !memcmp(x, g_eeprom, sizeof x);
@@ -876,10 +899,11 @@ bool online_init()
     }
     uint8_t dec[28];
     const char *ver = decrypt_eeprom(g_eeprom, dec);
-    if (!ver) return fail("online_eeprom.bin: the security section does not verify", L"本地的主机 EEPROM 无效");
+    if (!ver) return fail("online_eeprom.bin: the security section does not verify", player_text(L"本地的主机 EEPROM 无效", L"the console's EEPROM file is not valid"));
     if (store_load(g_config, serial) != 1 || memcmp(serial, g_eeprom + 0x34, 12)) {
         SecureZeroMemory(dec, sizeof dec);
-        return fail("online_accounts.bin is missing or another console's", L"本地账户文件缺失或属于另一台主机（在启动器「联网」页重新导入）");
+        return fail("online_accounts.bin is missing or another console's", player_text(L"本地账户文件缺失或属于另一台主机（在启动器「联网」页重新导入或重建）",
+                                L"the account file is missing or another console's (import again or Rebuild on the launcher's Online page)"));
     }
     int accounts = 0;
     for (int i = 0; i < SLOTS; i++) accounts += slot_used(g_config, i);
@@ -889,7 +913,8 @@ bool online_init()
     if (!sector_signed(g_config, 9) && !running_unknown() && !running_program(Program::Dashboard)) {
         SecureZeroMemory(dec, sizeof dec);
         return fail("no machine account in config sector 9 (console not registered?)",
-                    L"本机主机还没注册 Insignia（启动器「联网」页「注册主机」）");
+                    player_text(L"本机主机还没注册 Insignia（启动器「联网」页「注册主机」）",
+                                L"this console is not registered with Insignia yet (Register on the launcher's Online page)"));
     }
     if (!sector_signed(g_config, 9)) logc("online: the console is not registered with Insignia yet (no machine account)");
     memcpy(xk::XboxHDKey, dec + 8, 16);

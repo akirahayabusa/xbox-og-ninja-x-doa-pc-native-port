@@ -1,5 +1,6 @@
 #include "xbe_identity.h"
 #include "install.h"
+#include "strings.h"
 
 #include <windows.h>
 #include <bcrypt.h>
@@ -113,14 +114,14 @@ bool list(const std::wstring &iso, std::vector<Entry> &out, std::wstring *error)
 {
     HANDLE h = CreateFileW(iso.c_str(), GENERIC_READ, FILE_SHARE_READ, nullptr, OPEN_EXISTING, FILE_FLAG_SEQUENTIAL_SCAN, nullptr);
     if (h == INVALID_HANDLE_VALUE) {
-        *error = L"open";
+        *error = S(Str::WhyOpenImage);
         return false;
     }
     uint64_t part;
     uint32_t root, root_size;
     bool ok = find_partition(h, &part, &root, &root_size);
-    if (!ok) *error = L"not an Xbox disc image";
-    else if (!(ok = walk(h, part, root, root_size, L"", out, 0, 0))) *error = L"damaged directory";
+    if (!ok) *error = S(Str::NotAnImage);
+    else if (!(ok = walk(h, part, root, root_size, L"", out, 0, 0))) *error = S(Str::WhyImageDir);
     CloseHandle(h);
     return ok;
 }
@@ -380,13 +381,13 @@ bool remove_content(const std::wstring &hdd, const std::wstring &title, const st
     // only the update folder or a content id (16 hex digits) under this title's folder
     bool hex = id.size() == 16 && std::all_of(id.begin(), id.end(), [](wchar_t c) { return iswxdigit(c) != 0; });
     if (id != L"$u" && !hex) {
-        *error = L"not a content id: " + id;
+        *error = S_with(Str::WhyDelete, id);
         return false;
     }
     std::wstring dir = tdata(hdd, title) + (id == L"$u" ? std::wstring(L"\\$u") : L"\\$c\\" + id);
     if (!is_dir(dir)) return true;
     if (!remove_tree(dir)) {
-        *error = L"cannot delete " + dir + L" (is the game running?)";
+        *error = S_with(Str::WhyDelete, dir);
         return false;
     }
     return true;
@@ -396,7 +397,7 @@ bool remove_content(const std::wstring &hdd, const std::wstring &title, const st
 static bool copy_tree(const std::wstring &from, const std::wstring &to, std::wstring *error)
 {
     if (!make_dirs(to)) {
-        *error = L"cannot make " + to;
+        *error = S_with(Str::WhyMakeFolder, to);
         return false;
     }
     WIN32_FIND_DATAW fd;
@@ -408,7 +409,7 @@ static bool copy_tree(const std::wstring &from, const std::wstring &to, std::wst
         std::wstring a = from + L"\\" + fd.cFileName, b = to + L"\\" + fd.cFileName;
         if (fd.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) ok = copy_tree(a, b, error);
         else if (!CopyFileW(a.c_str(), b.c_str(), FALSE)) {
-            *error = L"cannot copy " + a;
+            *error = S_with(Str::WhyCopy, a);
             ok = false;
         } else {
             SetFileAttributesW(b.c_str(), FILE_ATTRIBUTE_NORMAL); // a read-only source stays writable here (the signature)
@@ -422,7 +423,7 @@ static bool copy_tree(const std::wstring &from, const std::wstring &to, std::wst
 static bool move_tree(const std::wstring &from, const std::wstring &to, std::wstring *error)
 {
     if (!make_dirs(to)) {
-        *error = L"cannot make " + to;
+        *error = S_with(Str::WhyMakeFolder, to);
         return false;
     }
     WIN32_FIND_DATAW fd;
@@ -434,7 +435,7 @@ static bool move_tree(const std::wstring &from, const std::wstring &to, std::wst
         const std::wstring a = from + L"\\" + fd.cFileName, b = to + L"\\" + fd.cFileName;
         if (fd.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) ok = move_tree(a, b, error);
         else if (SetFileAttributesW(b.c_str(), FILE_ATTRIBUTE_NORMAL), !MoveFileExW(a.c_str(), b.c_str(), MOVEFILE_REPLACE_EXISTING)) {
-            *error = L"cannot write " + b;
+            *error = S_with(Str::WhyWrite, b);
             ok = false;
         }
     } while (ok && FindNextFileW(h, &fd));
@@ -495,13 +496,13 @@ static bool copy_out(const DlcSource &s, const Entry &e, const std::wstring &dst
 {
     size_t slash = dst.find_last_of(L'\\');
     if (!make_dirs(dst.substr(0, slash))) {
-        *error = L"cannot make " + dst.substr(0, slash);
+        *error = S_with(Str::WhyMakeFolder, dst.substr(0, slash));
         return false;
     }
     if (!s.folder.empty()) {
         std::wstring from = s.folder + L"\\" + e.path;
         if (!CopyFileW(from.c_str(), dst.c_str(), FALSE)) {
-            *error = L"cannot copy " + from;
+            *error = S_with(Str::WhyCopy, from);
             return false;
         }
         SetFileAttributesW(dst.c_str(), FILE_ATTRIBUTE_NORMAL); // a read-only source stays writable here (the signature)
@@ -519,7 +520,7 @@ static bool copy_out(const DlcSource &s, const Entry &e, const std::wstring &dst
     }
     if (o != INVALID_HANDLE_VALUE) CloseHandle(o);
     if (h != INVALID_HANDLE_VALUE) CloseHandle(h);
-    if (!ok) *error = L"cannot copy " + e.path + L" out of the image";
+    if (!ok) *error = S_with(Str::WhyCopy, e.path);
     return ok;
 }
 
@@ -621,7 +622,7 @@ DlcResult install_dlc(const std::wstring &src, const std::wstring &hdd, Edition 
     }
     if (!any_update && packs.empty()) {
         r.state = DlcResult::NotInstaller;
-        r.error = L"no Hurricane Packs installer here (content\\$u and $c, or content\\uNTSC, uPAL and c)";
+        r.error = S(Str::DlcNotInstaller);
         return r;
     }
     std::wstring t = ng04_tdata(hdd);
@@ -636,7 +637,7 @@ DlcResult install_dlc(const std::wstring &src, const std::wstring &hdd, Edition 
     if (!update_dir.empty()) {
         // the update replaces the one installed (its files, of whichever edition, all of them)
         if (is_dir(t + L"\\$u") && !remove_tree(t + L"\\$u")) {
-            r.error = L"cannot delete " + t + L"\\$u (is the game running?)";
+            r.error = S_with(Str::WhyDelete, t + L"\\$u");
             return r;
         }
         if (!move_tree(stage.dir + L"\\$u", t + L"\\$u", &r.error)) return r;
@@ -652,12 +653,12 @@ bool export_dlc(const std::wstring &hdd, const std::wstring &dest, std::wstring 
     std::wstring t = ng04_tdata(hdd);
     bool have_u = is_dir(t + L"\\$u"), have_c = is_dir(t + L"\\$c");
     if (!have_u && !have_c) {
-        *error = L"nothing installed";
+        *error = S(Str::WhyNothingInstalled);
         return false;
     }
     std::wstring out = dest + L"\\Ninja Gaiden DLC Installer\\content";
     if (!make_dirs(out)) {
-        *error = L"cannot make " + out;
+        *error = S_with(Str::WhyMakeFolder, out);
         return false;
     }
     if (have_u && !copy_tree(t + L"\\$u", out + L"\\$u", error)) return false;
@@ -684,9 +685,9 @@ void extract(const std::wstring &iso, const std::wstring &dest, Progress &p)
         if (!e.dir) total += e.size, count++;
     p.total = total;
     p.file_count = count;
-    if (!make_dirs(dest)) return fail(L"cannot make " + dest);
+    if (!make_dirs(dest)) return fail(S_with(Str::WhyMakeFolder, dest));
     HANDLE h = CreateFileW(iso.c_str(), GENERIC_READ, FILE_SHARE_READ, nullptr, OPEN_EXISTING, FILE_FLAG_SEQUENTIAL_SCAN, nullptr);
-    if (h == INVALID_HANDLE_VALUE) return fail(L"cannot open the image");
+    if (h == INVALID_HANDLE_VALUE) return fail(S(Str::WhyOpenImage));
     std::vector<uint8_t> buf(4 << 20);
     for (const Entry &e : files) {
         if (p.cancel) {
@@ -696,7 +697,7 @@ void extract(const std::wstring &iso, const std::wstring &dest, Progress &p)
         }
         std::wstring out = dest + L"\\" + e.path;
         if (e.dir) {
-            if (!make_dirs(out)) return CloseHandle(h), fail(L"cannot make " + out);
+            if (!make_dirs(out)) return CloseHandle(h), fail(S_with(Str::WhyMakeFolder, out));
             continue;
         }
         {
@@ -704,7 +705,7 @@ void extract(const std::wstring &iso, const std::wstring &dest, Progress &p)
             p.message = e.path;
         }
         HANDLE o = CreateFileW(out.c_str(), GENERIC_WRITE, 0, nullptr, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
-        if (o == INVALID_HANDLE_VALUE) return CloseHandle(h), fail(L"cannot write " + out);
+        if (o == INVALID_HANDLE_VALUE) return CloseHandle(h), fail(S_with(Str::WhyWrite, out));
         uint64_t left = e.size, at = e.offset;
         bool ok = true;
         while (left && ok && !p.cancel) {
@@ -715,7 +716,7 @@ void extract(const std::wstring &iso, const std::wstring &dest, Progress &p)
             p.done += n;
         }
         CloseHandle(o);
-        if (!ok) return CloseHandle(h), fail(L"read / write error at " + e.path);
+        if (!ok) return CloseHandle(h), fail(S_with(Str::WhyReadWrite, e.path));
         p.files++;
     }
     CloseHandle(h);
@@ -768,11 +769,11 @@ bool install_update(const std::wstring &src, const std::wstring &hdd, std::wstri
         }
     if (u.empty() && is_file(src + L"\\doa2.xbe")) u = src;
     if (u.empty()) {
-        *error = L"no $u folder, and no doa2.xbe";
+        *error = S(Str::WhyNoUpdate);
         return false;
     }
     if (!known_update(u)) {
-        *error = L"doa2.xbe / doa1.xbe: missing or another build";
+        *error = S(Str::WhyUpdateOther);
         return false;
     }
     const std::wstring t = doa_tdata(hdd);
@@ -790,12 +791,12 @@ bool export_update(const std::wstring &hdd, const std::wstring &dest, std::wstri
     const std::wstring t = doa_tdata(hdd);
     bool have_u = is_dir(t + L"\\$u"), have_c = is_dir(t + L"\\$c");
     if (!have_u && !have_c) {
-        *error = L"nothing installed";
+        *error = S(Str::WhyNothingInstalled);
         return false;
     }
     std::wstring out = dest + L"\\" + kUpdateExport + L"\\content";
     if (!make_dirs(out)) {
-        *error = L"cannot make " + out;
+        *error = S_with(Str::WhyMakeFolder, out);
         return false;
     }
     if (have_u && !copy_tree(t + L"\\$u", out + L"\\$u", error)) return false;

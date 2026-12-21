@@ -335,6 +335,10 @@ void logv(const char *fmt, va_list ap);
 void logc(const char *fmt, ...); // the log file and the console: startup, setup errors, exit, crashes
 void make_learned_dir(); // g_cfg.learned_dir, before a learned file is written there
 void error_box(const std::string &text); // logc + a message box (not with --background); Chinese lines left out without a Chinese font
+// The player's language is Chinese: the launcher's choice (launcher.ini lang), else Windows'. For what a game program says of
+// itself outside the game's own pictures; the Alt+Enter note keeps to the game's language (d3d/host.cpp show_mode).
+bool player_chinese();
+inline const wchar_t *player_text(const wchar_t *zh, const wchar_t *en) { return player_chinese() ? zh : en; }
 [[noreturn]] void fatal(const char *fmt, ...);
 std::string narrow(const std::wstring &w);
 std::wstring widen(const std::string &s);
