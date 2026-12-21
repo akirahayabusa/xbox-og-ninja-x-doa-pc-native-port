@@ -64,6 +64,8 @@ struct Config {
     bool tex_pool = true;      // --no-tex-pool: no textures made ahead (d3d/texture.cpp texture pool; comparisons, a way out)
     bool cri_shared_counts = false; // --cri-shared-counts: the CRI lock's count wrappers as the game has them (kernel/cri_lock.cpp)
     bool honour_boost_off = false; // --honour-boost-off: a game's KeSetDisableBoostThread is done on the host too (kernel/k_thread.cpp)
+    int cri_unlock_stall = 0;     // --cri-unlock-stall-test N (tests): leaving the CRI lock, a thread at 0 or below sleeps 3 ms
+                                  // in the host, at most every N ms (kernel/cri_lock.cpp)
     bool cri_idle_lowered = true; // --cri-idle-as-game: the CRI idle thread keeps a priority given too late (kernel/cri_lock.cpp)
     bool starve_guard = true; // --no-starve-guard: kernel/starve_guard.cpp
     bool strict_order = true; // --loose-thread-order: a boosted game thread may outrank a higher one, where the game relies on
