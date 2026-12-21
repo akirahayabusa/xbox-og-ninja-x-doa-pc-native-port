@@ -45,10 +45,11 @@ SKIP = {v(k) for k in ('kHitStart', 'kHitPickIso', 'kHitPickDest', 'kHitPickGame
                        'kHitDnsFind', 'kHitPickDlcImage', 'kHitImportFolder', 'kHitMigrate') if k in val}
 SKIP |= {v('kHitWebsite') + i for i in range(v('kHitClearCache') - v('kHitWebsite'))} # the About page's links
 if 'kHitShortcut' in val: # a game's desktop shortcut (on the player's own desktop)
-    SKIP |= {v('kHitShortcut') + i for i in range(6)}
+    after = min(n for n in val.values() if n > v('kHitShortcut') and n != 0x7fff) # to the next id: a button a game
+    SKIP |= set(range(v('kHitShortcut'), after))
 # confirmations whose yes (or "don't save") starts something outside: an install, the game, the game program's own tasks
 ASK_YES_SKIP = {v(k) for k in ('kAskOverwrite', 'kAskNonEmpty', 'kAskUnsavedStart', 'kAskUninstall', 'kAskNewConsole',
-                               'kAskRebuildConsole', 'kAskMigrate') if k in val}
+                               'kAskRebuildConsole', 'kAskMigrate', 'kAskDeleteAccount', 'kAskMusicStart') if k in val}
 ASK_ALT_SKIP = {v('kAskUnsavedStart')}
 
 def read(state):
@@ -67,7 +68,7 @@ for f in sorted(os.listdir(hits_dir)):
     rows = read(state)
     # A state opened over a page (a confirmation, a panel, a list, the pad tab) clicks only what it adds: the page's own
     # areas are clicked in the page's state
-    m = re.match(r'^list-.*-(p\d)$', state)
+    m = re.match(r'^list-.*-(p\d(?:-end)?)$', state) or re.match(r'^(p\d)-end$', state)
     base = m.group(1) if m else 'p0' if state.startswith(('ask-', 'help-')) else 'p4' if state == 'p4-tab1' else None
     if base and os.path.exists(os.path.join(hits_dir, base + '.txt')):
         own = set(read(base))

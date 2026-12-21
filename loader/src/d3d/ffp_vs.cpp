@@ -20,6 +20,7 @@
 // blend weights in the vertex than the blend state takes.
 #include "d3d/ffp_vs.h"
 
+#include "d3d/device.h"
 #include "d3d/host.h"
 #include "d3d/shader_cache.h"
 #include "d3d/state.h"
@@ -425,7 +426,7 @@ void upload_ffp_vs_constants(IDirect3DDevice9 *d, const FfpVsState &st)
 {
     perf::DetScope ds(perf::kDetConstants);
     const M4 *T = g_st.transforms; // 0 view, 1 projection, 6-9 world 0-3
-    const M4 &V = T[0], &P = T[1];
+    const M4 &V = T[0], P = host_projection(T[1]);
     // The registers changed, as runs sent one call each: the groups below are touched in register order (the blend
     // matrices, computed with the transforms, last), so a group that starts at or next to the previous run's end
     // extends it (no registers between them sent for nothing)

@@ -8,7 +8,7 @@ demand after the first must be let go by the second), then a visibility test lef
 A game passes when, each time:
   - the Reset succeeds, and the old device is released with 0 references left;
   - the new device draws, and is not refused what the old one had (no failed CreateDeviceEx, no fall back to COPY);
-  - afterwards the game goes on: two pictures some seconds apart are not black and not the same;
+  - afterwards the game goes on: two pictures some seconds apart are not both black and not the same;
 and the run has no unimplemented function, no unhandled exception, and ends at its timeout.
 
 A menu's background can be a picture the game took once and does not draw again: up to 1.2.2 a Reset threw it away, and
@@ -165,10 +165,15 @@ def judge(text, shots):
             bad.append('no picture ' + name)
             continue
         seen[name] = look(path)
-        if sum(seen[name]) / len(seen[name]) < 2:
-            bad.append('picture %s is black' % name)
+    black = {name for name, p in seen.items() if sum(p) / len(p) < 2}
+    if '0_before' in black:
+        bad.append('picture 0_before is black: play was not reached')
     for k in ('1_new', '2_again', '3_reset'):
         a, b = seen.get(k + '_a'), seen.get(k + '_b')
+        # one black picture of the two can be the game's own cut: Dead or Alive 2 lost its fight, CONTINUE ran out, and the
+        # picture fell on the black before the title (2026-12-22)
+        if {k + '_a', k + '_b'} <= black:
+            bad.append('the pictures are black after %s' % k)
         if a and b and (len(a) != len(b) or sum(x != y for x, y in zip(a, b)) / len(a) < 0.01):
             bad.append('the picture stands after %s' % k)
     return bad

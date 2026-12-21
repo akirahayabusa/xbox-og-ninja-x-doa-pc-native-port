@@ -112,10 +112,15 @@ try {
     # and each page scrolled to its end (--snap-bottom): what lies below the window's first screen, as the Install page's
     # games list with its seventh game, which drew outside its card in 1.1.0
     foreach ($p in 0..8) { $shots.Add(@("p$p-end", @('--snap-bottom', "$p"))) }
+    # as if a game ran, and with a change not saved: their notes and refusals are longer than the page's usual words
+    foreach ($p in 0..8) { $shots.Add(@("p$p-run", @('--as-running', "$p"))) }
+    foreach ($p in 0..8) { $shots.Add(@("p$p-run-end", @('--as-running', '--snap-bottom', "$p"))) }
+    foreach ($p in 2, 3, 4, 6) { $shots.Add(@("p$p-unsaved", @('--as-unsaved', "$p"))) }
     if ($LauncherFull) {
-        foreach ($h in @('image', 'installed', 'register', 'dlc') + (0..27 | ForEach-Object { "$_" })) { $shots.Add(@("help-$h", @('--show-help', $h, '0'))) }
-        foreach ($a in 1..14) { $shots.Add(@("ask-$a", @('--show-ask', "$a", '0'))) }
-        foreach ($list in 'gpu', 'mode', 'aspect', 'window', 'shadow', 'aniso', 'aa', 'language', 'res', 'uninstall', 'padmap0') {
+        . "$PSScriptRoot\launcher_counts.ps1" # $asks confirmations, $helps settings' helps, as app.h has them
+        foreach ($h in @('image', 'installed', 'register', 'dlc') + (0..($helps - 1) | ForEach-Object { "$_" })) { $shots.Add(@("help-$h", @('--show-help', $h, '0'))) }
+        foreach ($a in 1..$asks) { $shots.Add(@("ask-$a", @('--show-ask', "$a", '0'))) }
+        foreach ($list in 'gpu', 'mode', 'aspect', 'window', 'shadow', 'aniso', 'aa', 'language', 'res', 'uninstall', 'padmap0', 'series') {
             foreach ($p in 1..4) { $shots.Add(@("list-$list-p$p", @('--tab', '1', '--show-list', $list, "$p"))) }
         }
         $shots.Add(@('pad-tab', @('--tab', '1', '4')))
@@ -132,11 +137,14 @@ try {
                 $opts = @($s[1] | Select-Object -SkipLast 1)
                 do {
                     Wait-NoGame
-                    $proc = Start-Process -FilePath $exe -ArgumentList (@('--module', $module, '--lang', $lang) + $opts + @('--snap', "`"$png`"", $page)) -WorkingDirectory $l -PassThru -Wait
+                    $proc = Start-Process -FilePath $exe -ArgumentList (@('--module', $module, '--lang', $lang, '--overflow', "`"$l\overflow.txt`"") + $opts + @('--snap', "`"$png`"", $page)) -WorkingDirectory $l -PassThru -Wait
                 } while (Game-Window)
                 if ($proc.ExitCode -or -not (Test-Path -LiteralPath $png) -or (Get-Item -LiteralPath $png).Length -lt 10000) {
                     throw "the launcher did not draw $($s[0]) of $module in $lang (exit $($proc.ExitCode))"
                 }
+                # every text fits its place (a folder's path cut short is meant: the mouse on it shows it whole)
+                $over = @([IO.File]::ReadAllLines("$l\overflow.txt") | Where-Object { $_ -notmatch '^cut short: [A-Za-z]:\\' })
+                if ($over) { throw "text that does not fit in $($s[0]) of $module in $lang`: $($over -join ' / ')" }
                 $n++
             }
         }

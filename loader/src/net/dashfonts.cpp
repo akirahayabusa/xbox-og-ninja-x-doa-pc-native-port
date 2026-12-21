@@ -11,9 +11,11 @@
 
 #include <windows.h>
 #include <bcrypt.h>
+#include <shlobj.h>
 
 #include <cstdio>
 #include <cstring>
+#include <functional>
 #include <vector>
 
 namespace {
@@ -102,6 +104,7 @@ struct Fatx {
     Disk &d;
     uint64_t part, fat, data;
     uint32_t cluster = 0, fat_w = 2;
+    bool damaged = false; // a directory that could not be read to its end
 
     Fatx(Disk &disk, uint64_t offset, uint64_t size) : d(disk), part(offset)
     {
@@ -109,6 +112,7 @@ struct Fatx {
         if (!d.read(part, sb, sizeof sb) || memcmp(sb, "FATX", 4)) return;
         uint32_t spc;
         memcpy(&spc, sb + 8, 4);
+        if (spc > 0x800) return; // no FATX has clusters of over 1 MB (the Xbox's C: 16 KB): a damaged image
         cluster = spc * 512;
         if (!cluster) return;
         uint64_t n = size / cluster;
@@ -133,7 +137,10 @@ struct Fatx {
         std::vector<Entry> out;
         std::vector<uint8_t> b(cluster);
         for (uint32_t c = first, guard = 0; !last(c) && guard < 4096; c = next(c), guard++) {
-            if (!d.read(data + (uint64_t)(c - 1) * cluster, b.data(), cluster)) break;
+            if (!d.read(data + (uint64_t)(c - 1) * cluster, b.data(), cluster)) {
+                damaged = true;
+                break;
+            }
             for (uint32_t i = 0; i + 64 <= cluster; i += 64) {
                 uint8_t len = b[i];
                 if (len == 0x00 || len == 0xFF) return out;
@@ -181,41 +188,6 @@ bool has_xtf(const std::wstring &dir)
 
 } // namespace
 
-bool dash_fonts_ensure(const std::wstring &image, const std::wstring &partition2)
-{
-    std::wstring dest = partition2 + L"\\fonts";
-    if (has_xtf(dest)) return true;
-    if (image.empty()) {
-        logf("dash fonts: none in %s and no registered hard disk image (hayabusa.ini online_hdd) to take them from",
-             narrow(dest).c_str());
-        return false;
-    }
-    Disk d;
-    std::string why;
-    if (!d.open(image, why)) {
-        logf("dash fonts: %s (%s)", why.c_str(), narrow(image).c_str());
-        return false;
-    }
-    Fatx c(d, 0x8CA80000ull, 0x1F400000ull); // C:, the dashboard's partition
-    if (!c.cluster) {
-        logf("dash fonts: the image has no FATX C: partition (%s)", narrow(image).c_str());
-        return false;
-    }
-    CreateDirectoryW(partition2.c_str(), nullptr);
-    CreateDirectoryW(dest.c_str(), nullptr);
-    int copied = 0;
-    for (const Fatx::Entry &e : c.list(1)) {
-        if (!e.dir || _stricmp(e.name.c_str(), "fonts")) continue;
-        for (const Fatx::Entry &f : c.list(e.first)) {
-            if (f.dir) continue;
-            if (c.copy(f, dest + L"\\" + widen(f.name))) copied++;
-            else logf("dash fonts: could not copy %s", f.name.c_str());
-        }
-    }
-    logf("dash fonts: %d file(s) of C:\\fonts copied from %s into %s", copied, narrow(image).c_str(), narrow(dest).c_str());
-    return copied > 0;
-}
-
 namespace {
 
 // Copies the FATX directory starting at cluster first into the host folder to, recursively; false on any failure
@@ -230,7 +202,7 @@ bool copy_tree(Fatx &c, uint32_t first, const std::wstring &to, int depth, int &
         }
         if (!e.dir) files++;
     }
-    return true;
+    return !c.damaged;
 }
 
 void remove_tree(const std::wstring &dir)
@@ -251,10 +223,35 @@ void remove_tree(const std::wstring &dir)
 
 } // namespace
 
-bool dash_dir_ensure(const std::wstring &image, const std::wstring &partition2, const char *dir, const wchar_t *needed)
+namespace {
+
+// Whether a folder has what it is wanted for: the program or the sound named, or any font
+using Whole = std::function<bool(const std::wstring &dir)>;
+Whole holds(const wchar_t *file)
 {
-    std::wstring dest = partition2 + L"\\" + widen(dir), part = dest + L".part";
-    if (GetFileAttributesW((dest + L"\\" + needed).c_str()) != INVALID_FILE_ATTRIBUTES) return true;
+    return [file](const std::wstring &dir) { return GetFileAttributesW((dir + L"\\" + file).c_str()) != INVALID_FILE_ATTRIBUTES; };
+}
+
+// The folder dest made by copy(dest.part), and put in place only when all of it is there: a copy that stopped half way (a full
+// disk, an image gone) leaves nothing that would pass for the folder at the next start
+bool make_whole(const std::wstring &dest, const Whole &whole, const std::function<bool(const std::wstring &part)> &copy)
+{
+    const std::wstring part = dest + L".part";
+    remove_tree(part); // what an interrupted copy left
+    bool ok = copy(part) && whole(part);
+    if (ok) {
+        remove_tree(dest); // a folder without what is wanted of it
+        ok = MoveFileW(part.c_str(), dest.c_str()) != 0;
+    }
+    if (!ok) remove_tree(part);
+    return ok;
+}
+
+// The folder dir of the image's C: in partition2, copied when it is not there whole
+bool dir_from_image(const std::wstring &image, const std::wstring &partition2, const char *dir, const Whole &whole)
+{
+    const std::wstring dest = partition2 + L"\\" + widen(dir);
+    if (whole(dest)) return true;
     if (image.empty()) {
         logf("dash: no %s and no registered hard disk image (hayabusa.ini online_hdd) to take it from", narrow(dest).c_str());
         return false;
@@ -272,21 +269,27 @@ bool dash_dir_ensure(const std::wstring &image, const std::wstring &partition2, 
     }
     for (const Fatx::Entry &e : c.list(1)) {
         if (!e.dir || _stricmp(e.name.c_str(), dir)) continue;
-        CreateDirectoryW(partition2.c_str(), nullptr);
-        remove_tree(part); // what an interrupted copy left
+        SHCreateDirectoryExW(nullptr, partition2.c_str(), nullptr); // the hard disk folder too: no game may have run yet
         int files = 0;
-        bool ok = copy_tree(c, e.first, part, 0, files) && GetFileAttributesW((part + L"\\" + needed).c_str()) != INVALID_FILE_ATTRIBUTES;
-        if (ok) {
-            remove_tree(dest); // a folder without the needed file
-            ok = MoveFileW(part.c_str(), dest.c_str()) != 0;
-        }
-        if (!ok) remove_tree(part);
+        const bool ok = make_whole(dest, whole, [&](const std::wstring &part) { return copy_tree(c, e.first, part, 0, files); });
         logf("dash: C:\\%s %s (%d files) from %s into %s", dir, ok ? "copied" : "NOT copied", files, narrow(image).c_str(),
              narrow(dest).c_str());
         return ok;
     }
     logf("dash: the image's C: has no %s folder (%s)", dir, narrow(image).c_str());
     return false;
+}
+
+} // namespace
+
+bool dash_dir_ensure(const std::wstring &image, const std::wstring &partition2, const char *dir, const wchar_t *needed)
+{
+    return dir_from_image(image, partition2, dir, holds(needed));
+}
+
+bool dash_fonts_ensure(const std::wstring &image, const std::wstring &partition2)
+{
+    return dir_from_image(image, partition2, "fonts", has_xtf);
 }
 
 namespace {
@@ -316,36 +319,16 @@ bool host_exists(const std::wstring &p) { return GetFileAttributesW(p.c_str()) !
 
 bool dash_from_folder(const std::wstring &root, const std::wstring &partition2)
 {
-    CreateDirectoryW(partition2.c_str(), nullptr);
-    bool ok = true;
-    // C:\fonts: its .xtf files
-    std::wstring fonts = partition2 + L"\\fonts";
-    if (!has_xtf(fonts)) {
-        CreateDirectoryW(fonts.c_str(), nullptr);
-        WIN32_FIND_DATAW fd;
-        HANDLE h = FindFirstFileW((root + L"\\fonts\\*.xtf").c_str(), &fd);
-        int copied = 0;
-        if (h != INVALID_HANDLE_VALUE) {
-            do copied += CopyFileW((root + L"\\fonts\\" + fd.cFileName).c_str(), (fonts + L"\\" + fd.cFileName).c_str(), FALSE) != 0;
-            while (FindNextFileW(h, &fd));
-            FindClose(h);
-        }
-        logf("dash: %d font file(s) copied from %s\\fonts", copied, narrow(root).c_str());
-        ok = has_xtf(fonts);
-    }
-    // C:\xodash, whole (through xodash.part, as from an image)
-    std::wstring xo = partition2 + L"\\xodash", part = xo + L".part";
-    if (ok && !host_exists(xo + L"\\xonlinedash.xbe")) {
-        remove_tree(part);
+    SHCreateDirectoryExW(nullptr, partition2.c_str(), nullptr); // the hard disk folder too: no game may have run yet
+    auto dir = [&](const wchar_t *name, const Whole &whole) {
+        const std::wstring dest = partition2 + L"\\" + name, from = root + L"\\" + name;
+        if (whole(dest)) return true;
         int files = 0;
-        ok = copy_host_tree(root + L"\\xodash", part, 0, files) && host_exists(part + L"\\xonlinedash.xbe");
-        if (ok) {
-            remove_tree(xo);
-            ok = MoveFileW(part.c_str(), xo.c_str()) != 0;
-        }
-        if (!ok) remove_tree(part);
-        logf("dash: %s\\xodash %s (%d files)", narrow(root).c_str(), ok ? "copied" : "NOT copied", files);
-    }
+        const bool ok = make_whole(dest, whole, [&](const std::wstring &part) { return copy_host_tree(from, part, 0, files); });
+        logf("dash: %s %s (%d files)", narrow(from).c_str(), ok ? "copied" : "NOT copied", files);
+        return ok;
+    };
+    bool ok = dir(L"fonts", has_xtf) && dir(L"xodash", holds(L"xonlinedash.xbe"));
     // C:\xboxdash.xbe
     std::wstring xd = partition2 + L"\\xboxdash.xbe";
     if (ok && !host_exists(xd)) {
@@ -355,18 +338,7 @@ bool dash_from_folder(const std::wstring &root, const std::wstring &partition2)
         logf("dash: %s\\xboxdash.xbe %s", narrow(root).c_str(), ok ? "copied" : "NOT copied");
     }
     // C:\Audio, the sounds: not needed to run (silent without them)
-    std::wstring au = partition2 + L"\\Audio", aupart = au + L".part";
-    if (ok && !host_exists(au + L"\\" + DASH_AUDIO_FILE) && host_exists(root + L"\\Audio")) {
-        remove_tree(aupart);
-        int files = 0;
-        bool a = copy_host_tree(root + L"\\Audio", aupart, 0, files) && host_exists(aupart + L"\\" + DASH_AUDIO_FILE);
-        if (a) {
-            remove_tree(au);
-            a = MoveFileW(aupart.c_str(), au.c_str()) != 0;
-        }
-        if (!a) remove_tree(aupart);
-        logf("dash: %s\\Audio %s (%d files)", narrow(root).c_str(), a ? "copied" : "NOT copied", files);
-    }
+    if (ok && host_exists(root + L"\\Audio")) dir(L"Audio", holds(DASH_AUDIO_FILE));
     return ok;
 }
 
@@ -391,7 +363,7 @@ bool dash_file_ensure(const std::wstring &image, const std::wstring &partition2,
     }
     for (const Fatx::Entry &e : c.list(1)) {
         if (e.dir || _stricmp(e.name.c_str(), name)) continue;
-        CreateDirectoryW(partition2.c_str(), nullptr);
+        SHCreateDirectoryExW(nullptr, partition2.c_str(), nullptr); // the hard disk folder too: no game may have run yet
         bool ok = c.copy(e, part) && MoveFileExW(part.c_str(), dest.c_str(), MOVEFILE_REPLACE_EXISTING) != 0;
         if (!ok) DeleteFileW(part.c_str());
         logf("dash: C:\\%s %s from %s into %s", name, ok ? "copied" : "NOT copied", narrow(image).c_str(), narrow(dest).c_str());

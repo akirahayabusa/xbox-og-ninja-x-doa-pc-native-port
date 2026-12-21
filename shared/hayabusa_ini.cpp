@@ -1,5 +1,12 @@
 #include "hayabusa_ini.h"
 
+#include "keynames.h"
+
+#ifndef NOMINMAX
+#define NOMINMAX
+#endif
+#include <windows.h>
+
 #include <cstdio>
 #include <cstring>
 
@@ -24,9 +31,10 @@ const char *const kGlobal[] = {
 struct Game {
     const char *section;
     const char *lacks;
+    const padlayout::PlayerKeys *keys;
 };
 const Game kGames[] = {
-#define G(section, lacks) {section, lacks},
+#define G(section, lacks, keys) {section, lacks, &padlayout::keys},
 #include "known_games.inc"
 #undef G
 };
@@ -60,6 +68,10 @@ std::string header_of(const std::string &line)
     return t.size() > 2 && t.front() == '[' && t.back() == ']' ? trim(t.substr(1, t.size() - 2)) : "";
 }
 
+// The launcher and a game may have the file at the same moment: a few short tries before giving up
+constexpr int kTries = 10;
+constexpr DWORD kTryWaitMs = 20;
+
 const std::vector<std::string> *section_lines(const File &f, const char *section)
 {
     for (const auto &s : f.sections)
@@ -70,6 +82,13 @@ const std::vector<std::string> *section_lines(const File &f, const char *section
 } // namespace
 
 const std::vector<const char *> &game_sections() { return kSections; }
+
+const padlayout::PlayerKeys &player_keys(const char *section)
+{
+    for (const Game &g : kGames)
+        if (!strcmp(g.section, section)) return *g.keys;
+    return padlayout::kPlayerKeys;
+}
 
 bool is_global(const std::string &key)
 {
@@ -146,17 +165,50 @@ bool load(const std::wstring &path, File *f)
     std::vector<std::string> in;
     char buf[1024];
     while (fgets(buf, sizeof buf, fp)) in.push_back(buf);
+    const bool whole = !ferror(fp);
     fclose(fp);
+    if (!whole) return false; // part of the file is not its settings
     *f = parse(in);
+    carry_player_keys(*f);
     return true;
+}
+
+bool load_for_change(const std::wstring &path, File *f)
+{
+    for (int i = 0; i < kTries; i++) {
+        if (i) Sleep(kTryWaitMs);
+        if (load(path, f)) {
+            if (f->head.empty() && f->sections.empty()) f->head = new_head();
+            return true;
+        }
+        if (GetFileAttributesW(path.c_str()) != INVALID_FILE_ATTRIBUTES) continue;
+        const DWORD e = GetLastError();
+        if (e != ERROR_FILE_NOT_FOUND && e != ERROR_PATH_NOT_FOUND) continue;
+        f->head = new_head();
+        return true;
+    }
+    return false;
 }
 
 bool save(const std::wstring &path, const File &f)
 {
+    const std::wstring part = path + L".tmp";
     FILE *fp = nullptr;
-    if (_wfopen_s(&fp, path.c_str(), L"w") || !fp) return false;
+    for (int i = 0; i < kTries && !fp; i++) { // another program saving has it open for a moment
+        if (i) Sleep(kTryWaitMs);
+        if (_wfopen_s(&fp, part.c_str(), L"w")) fp = nullptr;
+    }
+    if (!fp) return false;
     for (const std::string &l : lines(f)) fprintf(fp, "%s\n", l.c_str());
-    return fclose(fp) == 0;
+    bool ok = !ferror(fp);
+    ok = fclose(fp) == 0 && ok;
+    for (int i = 0; ok; i++) {
+        if (MoveFileExW(part.c_str(), path.c_str(), MOVEFILE_REPLACE_EXISTING)) return true;
+        ok = i + 1 < kTries;
+        if (ok) Sleep(kTryWaitMs);
+    }
+    DeleteFileW(part.c_str());
+    return false;
 }
 
 std::vector<std::string> lines_for(const File &f, const char *section)
@@ -196,6 +248,53 @@ void split_old_values(File &f)
         for (const std::string &l : old)
             if (applies(s, key_of(l), value_of(l))) mine.push_back(l);
         f.sections.push_back({s, mine});
+    }
+}
+
+void carry_player_keys(File &f)
+{
+    using namespace padlayout;
+    for (auto &s : f.sections) {
+        if (applies(s.first.c_str(), "kb_a", "")) continue; // one keyboard player: these lines are its own
+        const uint16_t(&second)[kInputs][2] = player_keys(s.first.c_str())[1];
+        uint16_t keys[kInputs][2];
+        memcpy(keys, kDefaults, sizeof keys);
+        std::vector<std::string> add;
+        bool carried = false;
+        for (const std::string &l : s.second) {
+            const std::string k = key_of(l), v = value_of(l);
+            carried |= !k.compare(0, 4, "kp1_") || !k.compare(0, 4, "kp2_") ||
+                       (k.size() > 5 && !k.compare(0, 3, "pad") && k[3] >= '1' && k[3] <= '4' && k[4] == '_');
+            for (int i = 0; i < kInputs; i++) {
+                if (k == std::string("kb_") + kIni[i]) {
+                    const size_t comma = v.find(',');
+                    keys[i][0] = keynames::from_ini(v.substr(0, comma));
+                    keys[i][1] = comma == std::string::npos ? 0 : keynames::from_ini(v.substr(comma + 1));
+                } else if (k == std::string("padmap_") + kIni[i] && v != kIni[i]) {
+                    for (char p = '1'; p <= '4'; p++) add.push_back(std::string("pad") + p + "_" + kIni[i] + " = " + v);
+                }
+            }
+        }
+        if (carried) continue;
+        auto line = [&add](const char *prefix, int i, const uint16_t (&k)[2]) {
+            add.push_back(std::string(prefix) + kIni[i] + " = " + keynames::ini_name(k[0]) + (k[1] ? "," + keynames::ini_name(k[1]) : ""));
+        };
+        if (memcmp(keys, kDefaults, sizeof keys)) {
+            for (int i = 0; i < kInputs; i++) line("kp1_", i, keys[i]);
+            for (int i = 0; i < kInputs; i++) { // one key means one input: player 2's go where player 1 has them
+                uint16_t left[2] = {0, 0};
+                int n = 0;
+                for (uint16_t k : second[i]) {
+                    bool taken = false;
+                    for (const auto &a : keys) taken |= k && (a[0] == k || a[1] == k);
+                    if (k && !taken) left[n++] = k;
+                }
+                if (memcmp(left, second[i], sizeof left)) line("kp2_", i, left);
+            }
+        }
+        size_t at = s.second.size();
+        while (at > 0 && trim(s.second[at - 1]).empty()) at--;
+        s.second.insert(s.second.begin() + at, add.begin(), add.end());
     }
 }
 

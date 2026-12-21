@@ -6,6 +6,7 @@
 //   file, as the known builds are told by it; an XBE's identity (xbe_identity.h): extract-xiso's changed byte put back,
 //   nothing else touched.
 #include <windows.h>
+#include <shellapi.h>
 
 #include <cstdio>
 #include <cstring>
@@ -13,6 +14,7 @@
 #include <string>
 #include <vector>
 
+#include "command_line.h"
 #include "hayabusa_ini.h"
 #include "keynames.h"
 #include "padlayout.h"
@@ -69,6 +71,47 @@ static void xbe_identity_tests()
     if (!xbe_sha256_file(L"").empty()) fail("identity", "no file");
 }
 
+// The file itself: a save that cannot be made leaves the old one whole, and a file that cannot be read is not taken for
+// a missing one (its settings would be saved over)
+static void hayabusa_ini_file_tests()
+{
+    using namespace hini;
+    const std::wstring path = L"shared_tests_hayabusa.ini", part = path + L".tmp";
+    auto there = [](const std::wstring &p) { return GetFileAttributesW(p.c_str()) != INVALID_FILE_ATTRIBUTES; };
+    auto msaa = [&] {
+        File f;
+        return load(path, &f) ? get(f, "black", "msaa") : std::string("unreadable");
+    };
+    SetFileAttributesW(path.c_str(), FILE_ATTRIBUTE_NORMAL);
+    DeleteFileW(path.c_str());
+    File f;
+    if (!load_for_change(path, &f) || f.head != new_head()) fail("no file", "not a new one's head");
+    set_line(f, "black", "msaa", "msaa = 4");
+    if (!save(path, f) || there(part)) fail("save", "not saved, or its part file left");
+    expect("saved", msaa(), "4");
+
+    File g;
+    if (!load_for_change(path, &g)) fail("load_for_change", "a readable file refused");
+    set_line(g, "black", "msaa", "msaa = 8");
+    SetFileAttributesW(path.c_str(), FILE_ATTRIBUTE_READONLY);
+    if (save(path, g) || there(part)) fail("read-only", "said to be saved, or its part file left");
+    expect("read-only: the old settings stay", msaa(), "4");
+    SetFileAttributesW(path.c_str(), FILE_ATTRIBUTE_NORMAL);
+
+    HANDLE h = CreateFileW(path.c_str(), GENERIC_READ, 0, nullptr, OPEN_EXISTING, 0, nullptr); // another program has it
+    File held;
+    if (load_for_change(path, &held)) fail("held open", "taken for a missing file");
+    if (save(path, g)) fail("held open", "said to be saved");
+    CloseHandle(h);
+    expect("held open: the old settings stay", msaa(), "4");
+    if (!save(path, g)) fail("free again", "not saved");
+    expect("free again", msaa(), "8");
+
+    fclose(_wfopen(path.c_str(), L"w"));
+    if (!load_for_change(path, &f) || f.head != new_head()) fail("an empty file", "not a new one's head");
+    DeleteFileW(path.c_str());
+}
+
 static void hayabusa_ini_tests()
 {
     using namespace hini;
@@ -98,8 +141,8 @@ static void hayabusa_ini_tests()
     expect("Tenchu 3 takes the old values it has", get(f, "tenchu3", "msaa"), "4");
     expect("Tenchu 3 has no picture shape (4:3 only)", get(f, "tenchu3", "aspect"), "");
     expect("Tenchu 3 has no screen-flash setting", get(f, "tenchu3", "move_flash"), "");
-    expect("Tenchu 3 has the one keyboard player's keys", get(f, "tenchu3", "kb_a"), "J");
-    expect("Tenchu 3 has no second keyboard player", get(f, "tenchu3", "kp1_a"), "");
+    expect("Tenchu 3: Ninja Gaiden's keys are not its", get(f, "tenchu3", "kb_a"), "");
+    expect("Tenchu 3 has a player's keys as DOA", get(f, "tenchu3", "kp1_a"), "K");
     expect("Tenchu 3: a global key", get(f, "tenchu3", "language"), "2");
     if (f.sections.size() != game_sections().size()) fail("the split", std::to_string(f.sections.size()) + " sections");
     for (const std::string &l : f.head)
@@ -165,10 +208,48 @@ static void hayabusa_ini_tests()
         applies_is("a key: Tenchu 3 lacks it", "tenchu3", k, "1", false);
     applies_is("a key: Tenchu 3 has no 16:9", "tenchu3", "aspect", "16:9", false);
     applies_is("a key: Tenchu 3 has no 4:3 line either (its only shape)", "tenchu3", "aspect", "4:3", false);
-    for (const char *k : {"kp1_a", "kp2_a", "pad1_a", "pad2_a", "pad3_a", "pad4_a"})
-        applies_is("a prefix: Tenchu 3 has one keyboard player and one remapping", "tenchu3", k, "B", false);
-    for (const char *k : {"kb_a", "padmap_a", "pad_ports", "pad_swap", "msaa", "scale", "shadow", "online"})
+    for (const char *k : {"kb_a", "padmap_a"})
+        applies_is("a prefix: Tenchu 3 has two keyboard players and a remapping for each pad", "tenchu3", k, "B", false);
+    for (const char *k : {"kp1_a", "kp2_a", "pad1_a", "pad2_a", "pad3_a", "pad4_a", "pad_ports", "pad_swap", "msaa", "scale", "shadow", "online"})
         applies_is("Tenchu 3 keeps it", "tenchu3", k, "1", true);
+
+    // Tenchu 3's settings from before it had two keyboard players (1.2.3): what was changed stays the player's
+    const std::vector<std::string> before = {"[black]", "kb_a = Space", "padmap_a = b",
+                                             "[tenchu3]", "kb_a = Space", "kb_b = I", "kb_x = J,Num1", "padmap_a = b", "padmap_b = a", ""};
+    File t = parse(before);
+    carry_player_keys(t);
+    expect("carried: a changed key is player 1's", get(t, "tenchu3", "kp1_a"), "Space");
+    expect("carried: two keys", get(t, "tenchu3", "kp1_x"), "J,Num1");
+    expect("carried: a key left as it was, the old default with it", get(t, "tenchu3", "kp1_lup"), "W");
+    expect("carried: player 2 loses the key player 1 has", get(t, "tenchu3", "kp2_x"), keynames::ini_name(0xBC));
+    expect("carried: and the arrows, player 1's right stick", get(t, "tenchu3", "kp2_lup"), "none");
+    expect("carried: player 2's others are the defaults", get(t, "tenchu3", "kp2_a"), "");
+    for (const char *k : {"pad1_a", "pad2_a", "pad3_a", "pad4_a"}) expect("carried: every pad's remapping", get(t, "tenchu3", k), "b");
+    expect("carried: the old line stays", get(t, "tenchu3", "kb_a"), "Space");
+    expect("carried: not Ninja Gaiden's", get(t, "black", "kp1_a"), "");
+    const std::vector<std::string> once = lines(t);
+    carry_player_keys(t);
+    if (lines(t) != once) fail("carried", "a second time");
+    File u = parse({"[tenchu3]", "kb_a = L", "kb_lup = W"}); // as the game writes them with nothing changed
+    carry_player_keys(u);
+    expect("carried: nothing changed, the new defaults", get(u, "tenchu3", "kp1_a"), "");
+    File w = parse({"[tenchu3]", "kb_a = Space", "kp1_a = P"});
+    carry_player_keys(w);
+    expect("carried: not over the player's new keys", get(w, "tenchu3", "kp1_a") + get(w, "tenchu3", "kp1_b"), "P");
+}
+
+// command_line.h: what a program is started with is what it reads back, a folder with a backslash at its end included
+static void quoted_tests()
+{
+    const std::vector<std::wstring> args = {L"--hdd", L"D:\\", L"D:\\my saves\\", L"C:\\a b\\c.xbe", L"", L"plain", L"a \"quoted\" word", L"back\\\"slash", L"\\\\server\\share\\\\"};
+    std::wstring line = L"program.exe";
+    for (const std::wstring &a : args) line += L" " + quoted(a);
+    int n = 0;
+    wchar_t **got = CommandLineToArgvW(line.c_str(), &n);
+    bool same = got && n == (int)args.size() + 1;
+    for (size_t i = 0; same && i < args.size(); i++) same = args[i] == got[i + 1];
+    if (!same) fail("quoted", "a command line does not give back its arguments");
+    LocalFree(got);
 }
 
 int main()
@@ -207,6 +288,23 @@ int main()
         if (!padlayout::kDefaults[i][0]) fail("an input without a default key", padlayout::kIni[i]);
     }
 
+    // two players on one keyboard, each table: no key twice
+    for (const auto *t : {&padlayout::kPlayerKeys, &padlayout::kPlayerKeysStick}) {
+        std::set<uint16_t> used;
+        for (const auto &player : *t)
+            for (const auto &input : player)
+                for (uint16_t k : input) {
+                    if (!k) continue;
+                    if (!used.insert(k).second) fail("a players' default key on two inputs", keynames::ini_name(k));
+                }
+    }
+    // Tenchu 3's player 1 has the one player's keys, but for the camera (the right stick, the last four)
+    for (int i = 0; i < padlayout::kInputs - 4; i++)
+        if (memcmp(padlayout::kPlayerKeysStick[0][i], padlayout::kDefaults[i], sizeof padlayout::kDefaults[i]))
+            fail("a key of Tenchu 3's player 1 is not 1.2.3's", padlayout::kIni[i]);
+    if (&hini::player_keys("tenchu3") != &padlayout::kPlayerKeysStick || &hini::player_keys("doa2u") != &padlayout::kPlayerKeys)
+        fail("the players' default keys", "Tenchu 3 walks with the stick, Dead or Alive with the D-pad");
+
     // SHA-256
     if (sha256_hex("abc", 3) != "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad") fail("sha256", "abc");
     if (sha256_hex("", 0) != "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855") fail("sha256", "empty");
@@ -221,8 +319,10 @@ int main()
     DeleteFileW(path);
     if (!sha256_file(L"").empty()) fail("sha256", "no file");
 
+    quoted_tests();
     xbe_identity_tests();
     hayabusa_ini_tests();
+    hayabusa_ini_file_tests();
 
     if (g_failed) {
         printf("shared_tests: %d failed\n", g_failed);

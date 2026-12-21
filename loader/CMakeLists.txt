@@ -2,13 +2,13 @@ cmake_minimum_required(VERSION 3.24)
 if(POLICY CMP0184)
   cmake_policy(SET CMP0184 NEW) # MSVC_RUNTIME_CHECKS property
 endif()
-project(black_loader VERSION 1.2.3 LANGUAGES C CXX) # XBOX OG NINJA x DOA from 1.0.0 (the user, 2026-12-12; Ninja Gaiden alone ended at 3.0.0): the release number (About box, first log line); a 4th part for a fix release
+project(black_loader VERSION 1.2.5 LANGUAGES C CXX) # XBOX OG NINJA x DOA from 1.0.0 (the user, 2026-12-12; Ninja Gaiden alone ended at 3.0.0): the release number (About box, first log line); a 4th part for a fix release
 if(PROJECT_VERSION_TWEAK STREQUAL "")
   set(NGB_VERSION_TWEAK 0)
 else()
   set(NGB_VERSION_TWEAK ${PROJECT_VERSION_TWEAK})
 endif()
-set(NGB_VERSION_STRING "1.2.3") # test packages carry -tN (1.1.5-t..1.1.8-t, 2.2.0-t1, -t2); releases none
+set(NGB_VERSION_STRING "1.2.5") # test packages carry -tN (1.1.5-t..1.1.8-t, 2.2.0-t1, -t2); releases none
 
 if(NOT CMAKE_SIZEOF_VOID_P EQUAL 4)
   message(FATAL_ERROR "The loader must be 32-bit: configure with -A Win32 (or use the 'win32' preset).")
@@ -240,14 +240,14 @@ target_link_libraries(launcher PRIVATE launcher_pads)
 # and the layout (tests/shared_tests.cpp). Not packed.
 add_executable(shared_tests ../tests/shared_tests.cpp ../shared/keynames.cpp ../shared/sha256.cpp ../shared/xbe_identity.cpp
   ../shared/hayabusa_ini.cpp)
-target_link_libraries(shared_tests PRIVATE bcrypt)
+target_link_libraries(shared_tests PRIVATE bcrypt shell32)
 target_include_directories(shared_tests PRIVATE ../shared)
 target_compile_options(shared_tests PRIVATE /W3 /utf-8 /EHsc)
 add_custom_command(TARGET shared_tests POST_BUILD COMMAND shared_tests COMMENT "shared tests")
 add_dependencies(launcher shared_tests)
 # The launcher's readers of files a player brings (saves, disc images), given damaged ones (tests/player_files_test.cpp)
 add_executable(player_files_test ../tests/player_files_test.cpp ../launcher/src/saves.cpp ../launcher/src/install.cpp
-  ../shared/sha256.cpp ../shared/xbe_identity.cpp)
+  ../launcher/src/strings.cpp ../shared/sha256.cpp ../shared/xbe_identity.cpp)
 target_link_libraries(player_files_test PRIVATE bcrypt shell32)
 target_include_directories(player_files_test PRIVATE ../shared)
 target_compile_definitions(player_files_test PRIVATE UNICODE _UNICODE WIN32_LEAN_AND_MEAN NOMINMAX _CRT_SECURE_NO_WARNINGS _WIN32_WINNT=0x0A00 WINVER=0x0A00)
@@ -272,6 +272,13 @@ target_include_directories(thunk_test PRIVATE src)
 target_compile_options(thunk_test PRIVATE /W3 /utf-8 /EHsc)
 add_custom_command(TARGET thunk_test POST_BUILD COMMAND thunk_test COMMENT "thunk test")
 add_dependencies(hayabusa thunk_test)
+# The texture cache's contents check sees a new picture in every format's data (d3d/tex_hash.h)
+add_executable(tex_hash_test ../tests/tex_hash_test.cpp)
+target_include_directories(tex_hash_test PRIVATE src)
+target_compile_definitions(tex_hash_test PRIVATE _CRT_SECURE_NO_WARNINGS)
+target_compile_options(tex_hash_test PRIVATE /W3 /utf-8 /EHsc)
+add_custom_command(TARGET tex_hash_test POST_BUILD COMMAND tex_hash_test COMMENT "tex_hash test")
+add_dependencies(hayabusa tex_hash_test)
 # The 3D voices' filter, four samples at a time, against the plain one (audio/hrtf.cpp process): the same to the bit
 add_executable(hrtf_test ../tests/hrtf_test.cpp src/audio/hrtf.cpp)
 target_include_directories(hrtf_test PRIVATE src)
@@ -310,6 +317,10 @@ if(Python3_FOUND)
   add_custom_target(check_layers COMMAND Python3::Interpreter -I "${CMAKE_CURRENT_SOURCE_DIR}/../tools/check_layers.py"
                     COMMENT "layer rules")
   add_dependencies(hayabusa check_layers)
+  # The launcher's texts: no series shown another's (tools/check_launcher_texts.py)
+  add_custom_target(check_launcher_texts COMMAND Python3::Interpreter -I "${CMAKE_CURRENT_SOURCE_DIR}/../tools/check_launcher_texts.py"
+                    COMMENT "launcher texts")
+  add_dependencies(launcher check_launcher_texts)
 else()
   message(WARNING "no Python found: tools/check_layers.py does not run with the build")
 endif()

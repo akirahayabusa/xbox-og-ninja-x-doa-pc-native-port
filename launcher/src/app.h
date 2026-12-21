@@ -110,6 +110,7 @@ struct App {
     std::vector<saves::Backup> backups;
     bool saves_read = false;
     bool snap_bottom = false; // --snap-bottom (tests, with --snap): the page drawn scrolled to its end
+    bool as_running = false; // --as-running (tests): the pages drawn as if a game ran
     int ctl_tab = 0;      // the Controls page's tab: the keyboards (1, or 2 with ports), then the pads (1, or 4); ctl_*()
     std::vector<pads::Pad> pads; // the controllers connected, read while a pad's tab is open (kTimerPads)
     int virtual_pads = 0, virtual_unknown = 0; // --virtual-pads, --virtual-unknown (tests: pads SDL makes up)
@@ -190,7 +191,7 @@ enum {
     kHitDupRemove = 1900, // + row of the Saves page's same-number list (App::dup_rows): its Remove
     kHitUninstall = 2000, // Ninja Gaiden 2004's content to uninstall: its drop-down list (+ 1 + row)
     kHitModule = 3000, // + GameId: the game switch
-    kHitSeries = 3010, // + Series: the series switch
+    kHitSeries = 3010, // the series' drop-down list (+ 1 + Series)
     kHitLibrary = 3020, // + GameId: a row of the Install page's list of the games
     kHitCopyFrom = 3030, // a settings page's Copy from list (+ 1 + row)
     kHitShortcut = 3040, // + GameId: its desktop shortcut (the Install page's list of the games)
@@ -212,6 +213,7 @@ constexpr StartToggle kStartToggles[] = {
 constexpr int kDupRowsMax = 60; // same-number rows with a Remove button (30 numbers; more than two a number is rare)
 // Ids in a range must not run into the next fixed id (2.2.8's kHitClearCache once put Export on Open folder's 500).
 static_assert(kHitClearCache < kHitOpenSaves && kHitExport < kHitRestore, "button ids overlap");
+static_assert(kHitModule + kGameCount <= kHitSeries && kHitSeries + 1 + kSeriesCount <= kHitLibrary, "button ids overlap");
 static_assert(kHitDeleteAccount + 8 <= kHitDupRemove && kHitPadMap + 16 * 16 + 16 < kHitDupRemove && kHitDupRemove + kDupRowsMax <= kHitUninstall, "button ids overlap");
 constexpr int kMsaaLevels[3] = {2, 4, 8}; // the anti-aliasing list's MSAA rows (hayabusa.ini msaa)
 // Render resolution: "the window's size" or 1x to 10x the game's buffer (GameInfo::buffer_w x buffer_h: the one it
@@ -352,6 +354,8 @@ extern const wchar_t *g_icon_font;
 extern bool g_fonts_basic;
 extern std::wstring g_zh_family;
 extern std::wstring g_hits_out;
+extern bool g_note_overflow; // --overflow (tests, main.cpp)
+extern std::vector<std::wstring> g_overflow;
 
 // prefs.cpp
 std::wstring render_size(double scale, int aspect);
@@ -379,8 +383,8 @@ std::wstring settings_path();
 std::string game_ini_saved(const char *key);
 std::string game_ini(const char *key);
 std::string game_ini_of(int module, const char *key);
-void game_ini_write_in(const char *section, const char *key, const std::string &value);
-void game_ini_write(const char *key, const std::string &value);
+bool game_ini_write(const char *key, const std::string &value);
+void game_ini_set_now(const char *key, const std::string &value);
 void game_ini_set(const char *key, const std::string &value);
 void forget_pending(const char *key);
 void write_gpu_preference(int v);
@@ -388,7 +392,8 @@ void carry_over_gpu_preference();
 int gpu_preference_saved();
 int gpu_preference();
 void set_gpu_preference(int v);
-void save_settings();
+bool save_settings();
+bool save_settings_or_say();
 void discard_settings();
 const std::vector<GpuChoice> &gpu_choices();
 int gpu_choice_index(bool saved = false);
@@ -485,7 +490,7 @@ bool dns_ask(const std::string &server, bool pc, std::wstring *out);
 std::wstring save_hdd();
 std::wstring backup_root();
 bool game_running();
-void open_folder(const std::wstring &dir);
+void open_folder(const std::wstring &dir); // one of the port's, made first when it is not there yet
 void refresh_saves();
 void saves_result(bool ok, const std::wstring &msg);
 void saves_action(int what);

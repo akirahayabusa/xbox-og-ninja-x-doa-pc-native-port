@@ -48,6 +48,10 @@ struct Painter {
     // The width of a line of text
     float measure(const std::wstring &s, float size, DWRITE_FONT_WEIGHT weight);
 
+    // Text over several lines, `line` apart, from (x, y) down as far as it goes; returns its height. draw false: only that, for a card or a box made to hold it (a height written down holds only the
+    // wording and the language it was made for). line 0: the font's own, as text() draws
+    float paragraph(const std::wstring &s, float x, float y, float width, float size, float line, float alpha = 0.92f, bool draw = true);
+
     // A card with a gold edge and a heading, a "?" after it when help is set; returns the content's top
     float card(D2D1_RECT_F c, const std::wstring &heading, int help = 0, bool shared = false);
     // "All games" after a setting shared by every game (docs/37 §8); a click explains (its help). Returns its right edge

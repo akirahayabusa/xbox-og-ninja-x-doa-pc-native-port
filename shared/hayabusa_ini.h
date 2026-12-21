@@ -11,8 +11,10 @@
 // before, or a black.ini carried over) is read as every game's starting values; the first write turns it into
 // sections: each game gets the old values that apply to it, and the head keeps only the global keys.
 // Used by the game programs (loader settings.cpp), the launcher and tests/shared_tests.cpp; nothing here touches a
-// file except load and save.
+// file except load, load_for_change and save.
 #pragma once
+
+#include "padlayout.h"
 
 #include <string>
 #include <utility>
@@ -27,6 +29,8 @@ struct File {
 
 // The games' sections, in file order (shared/known_games.inc)
 const std::vector<const char *> &game_sections();
+// A game's two keyboard players' default keys (kp1_*, kp2_*), one table for its program and the launcher
+const padlayout::PlayerKeys &player_keys(const char *section);
 // A key all games share (lives in the head)
 bool is_global(const std::string &key);
 // Whether a game's section keeps this line when the old values are shared out (a key or value the game does not
@@ -42,7 +46,12 @@ std::vector<std::string> new_head();
 
 File parse(const std::vector<std::string> &lines);
 std::vector<std::string> lines(const File &f); // the whole file again, one line each
-bool load(const std::wstring &path, File *f);  // false: no file (f left empty)
+bool load(const std::wstring &path, File *f);  // false: no file, or it cannot be read (f left empty)
+// The file as it is now, to change and save. No file, or an empty one: a new one's head, true. There but not readable
+// (another program has it open, a disk error): false, and it must not be saved over: its settings would be lost.
+bool load_for_change(const std::wstring &path, File *f);
+// The whole file, written beside it and then put in its place, so a write that fails half way (a full disk, the power)
+// leaves the old one. false: not saved, the old one as it was (read-only, held open by another program)
 bool save(const std::wstring &path, const File &f);
 
 // The lines a game reads, in order (a later line of the same key wins): the head's global keys, then its section's
@@ -56,5 +65,10 @@ void set_line(File &f, const char *section, const std::string &key, const std::s
 // The one-time change of a file without sections: every game a section with the old values that apply to it, the
 // head left with its comments and the global keys. Nothing when the file has sections already.
 void split_old_values(File &f);
+// A game that got a second keyboard player and a remapping for each pad (it lacks kb_* now: Tenchu 3, since 1.2.4): the
+// keys its one player had changed (kb_*) become player 1's (kp1_*), each taken from player 2 where that player has it by
+// default, and its pads' one remapping (padmap_*) every pad's (pad1_* .. pad4_*). The old lines stay for an older version.
+// Nothing where the old values are the defaults, nor once the section has a line of the new kind. load does this.
+void carry_player_keys(File &f);
 
 } // namespace hini

@@ -4,7 +4,8 @@ set(NGB_TENCHU_TABLES
   src/games/tenchu/programs.cpp
 )
 list(APPEND NGB_GAME_TABLE_SOURCES ${NGB_TENCHU_TABLES})
-target_sources(hayabusa PRIVATE ${NGB_TENCHU_TABLES})
+target_sources(hayabusa PRIVATE ${NGB_TENCHU_TABLES} src/games/tenchu/tenchu.cpp)
+list(APPEND NGB_GAME_INSTALLS install_tenchu) # its module's install (games/games.cpp kModules)
 # TENCHU_ICON, Tenchu 3's: 天诛 (larger, thinner-edged at 16 and 24 px) on Dead or Alive's plate with an indigo bar, drawn by
 # tools/make_doa_icon.ps1 (no game art; the user chose the indigo one, 2026-12-14).
 set(TENCHU_ICON "${CMAKE_CURRENT_SOURCE_DIR}/../launcher_tenchu/art/icon.ico" CACHE FILEPATH "Tenchu 3's .ico; empty: no icon")

@@ -180,16 +180,16 @@ std::string game_ini_of(int module, const char *key)
 }
 std::string game_ini(const char *key) { return game_ini_of(g.module, key); }
 
-// Sets key = value in hayabusa.ini for a game (its section; a global key in the head), keeping every other line (the
+// Sets key = value in hayabusa.ini for the shown game (its section; a global key in the head), keeping every other line (the
 // game writes the file on exit too)
-void game_ini_write_in(const char *section, const char *key, const std::string &value)
+// false: not saved (hini::save), the file as it was
+bool game_ini_write(const char *key, const std::string &value)
 {
     hini::File f;
-    if (!hini::load(settings_path(), &f)) f.head = hini::new_head();
-    hini::set_line(f, section, key, std::string(key) + " = " + value);
-    hini::save(settings_path(), f);
+    if (!hini::load_for_change(settings_path(), &f)) return false;
+    hini::set_line(f, ini_section(), key, std::string(key) + " = " + value);
+    return hini::save(settings_path(), f);
 }
-void game_ini_write(const char *key, const std::string &value) { game_ini_write_in(ini_section(), key, value); }
 
 // A change on a settings page: kept until saved (no change when it is the saved value)
 void game_ini_set(const char *key, const std::string &value)
@@ -201,16 +201,47 @@ void game_ini_set(const char *key, const std::string &value)
 // A setting written at once (the Start page's): no change of it left to save
 void forget_pending(const char *key) { g_pending[pending_section(key)].erase(key); }
 
+static void say_not_saved() { MessageBoxW(g.hwnd, S(Str::SettingsNotSaved), window_title().c_str(), MB_OK | MB_ICONWARNING); }
+
+// A setting of the Start page: in hayabusa.ini at once
+void game_ini_set_now(const char *key, const std::string &value)
+{
+    if (!game_ini_write(key, value)) return say_not_saved();
+    forget_pending(key);
+}
+
+// A program's value there: "name=value;" parts, of which GpuPreference is one. Windows' graphics settings keep others in
+// it (AutoHDREnable, SwapEffectUpgradeEnable): "" when it has none
+static std::wstring gpu_value(HKEY k, const std::wstring &exe)
+{
+    wchar_t v[512] = L"";
+    DWORD size = sizeof v - sizeof(wchar_t), type;
+    return RegQueryValueExW(k, exe.c_str(), nullptr, &type, (BYTE *)v, &size) || type != REG_SZ ? L"" : v;
+}
+// That value with another GpuPreference, its other parts kept
+static std::wstring with_gpu_preference(const std::wstring &value, int v)
+{
+    std::wstring out = L"GpuPreference=" + std::to_wstring(v) + L";";
+    for (size_t at = 0; at < value.size();) {
+        size_t end = value.find(L';', at);
+        if (end == std::wstring::npos) end = value.size();
+        const std::wstring part = value.substr(at, end - at);
+        if (!part.empty() && part.compare(0, 14, L"GpuPreference=")) out += part + L";";
+        at = end + 1;
+    }
+    return out;
+}
+
 void write_gpu_preference(int v) // 2 high performance, 1 power saving, 0 let Windows decide
 {
     HKEY k;
-    if (RegCreateKeyExW(HKEY_CURRENT_USER, L"Software\\Microsoft\\DirectX\\UserGpuPreferences", 0, nullptr, 0, KEY_SET_VALUE,
-                        nullptr, &k, nullptr))
+    if (RegCreateKeyExW(HKEY_CURRENT_USER, L"Software\\Microsoft\\DirectX\\UserGpuPreferences", 0, nullptr, 0,
+                        KEY_QUERY_VALUE | KEY_SET_VALUE, nullptr, &k, nullptr))
         return;
-    wchar_t s[32];
-    swprintf(s, 32, L"GpuPreference=%d;", v);
-    for (int m = 0; m < kGameCount; m++) // one setting for every game's program (a global setting, docs/37)
-        RegSetValueExW(k, game_exe_of(m).c_str(), 0, REG_SZ, (const BYTE *)s, (DWORD)((wcslen(s) + 1) * sizeof(wchar_t)));
+    for (int m = 0; m < kGameCount; m++) { // one setting for every game's program (a global setting, docs/37)
+        const std::wstring s = with_gpu_preference(gpu_value(k, game_exe_of(m)), v);
+        RegSetValueExW(k, game_exe_of(m).c_str(), 0, REG_SZ, (const BYTE *)s.c_str(), (DWORD)((s.size() + 1) * sizeof(wchar_t)));
+    }
     RegCloseKey(k);
 }
 
@@ -222,15 +253,11 @@ void carry_over_gpu_preference()
     HKEY k;
     if (RegOpenKeyExW(HKEY_CURRENT_USER, L"Software\\Microsoft\\DirectX\\UserGpuPreferences", 0, KEY_QUERY_VALUE | KEY_SET_VALUE, &k))
         return;
-    wchar_t old[64] = L"";
-    DWORD size = sizeof old - sizeof(wchar_t), type;
-    if (!RegQueryValueExW(k, (g.dir + L"\\Ninja Gaiden Black Any.exe").c_str(), nullptr, &type, (BYTE *)old, &size) && type == REG_SZ)
-        for (int m = 0; m < kGameCount; m++) {
-            wchar_t cur[64];
-            DWORD n = sizeof cur;
-            if (RegQueryValueExW(k, game_exe_of(m).c_str(), nullptr, nullptr, (BYTE *)cur, &n) == ERROR_FILE_NOT_FOUND)
-                RegSetValueExW(k, game_exe_of(m).c_str(), 0, REG_SZ, (const BYTE *)old, (DWORD)((wcslen(old) + 1) * sizeof(wchar_t)));
-        }
+    const std::wstring old = gpu_value(k, g.dir + L"\\Ninja Gaiden Black Any.exe");
+    if (!old.empty())
+        for (int m = 0; m < kGameCount; m++)
+            if (RegQueryValueExW(k, game_exe_of(m).c_str(), nullptr, nullptr, nullptr, nullptr) == ERROR_FILE_NOT_FOUND)
+                RegSetValueExW(k, game_exe_of(m).c_str(), 0, REG_SZ, (const BYTE *)old.c_str(), (DWORD)((old.size() + 1) * sizeof(wchar_t)));
     RegCloseKey(k);
 }
 
@@ -245,12 +272,10 @@ int gpu_preference_saved()
     for (int m = 0; m < kGameCount; m++)
         if (m != g.module) order.push_back(m);
     for (int m : order) {
-        wchar_t v[64] = L"";
-        DWORD size = sizeof v - sizeof(wchar_t), type;
-        if (RegQueryValueExW(k, game_exe_of(m).c_str(), nullptr, &type, (BYTE *)v, &size)) continue;
-        const wchar_t *p = wcsstr(v, L"GpuPreference=");
-        if (p) {
-            pref = _wtoi(p + 14);
+        const std::wstring v = gpu_value(k, game_exe_of(m));
+        const size_t at = v.find(L"GpuPreference=");
+        if (at != std::wstring::npos) {
+            pref = _wtoi(v.c_str() + at + 14);
             break;
         }
     }
@@ -261,14 +286,30 @@ int gpu_preference_saved()
 int gpu_preference() { return g_pending_gpu >= 0 ? g_pending_gpu : gpu_preference_saved(); }
 void set_gpu_preference(int v) { g_pending_gpu = v == gpu_preference_saved() ? -1 : v; }
 
-// Save: the settings pages' changes into hayabusa.ini and Windows' preference; discard: forget them
-void save_settings()
+// Save: the settings pages' changes into hayabusa.ini and Windows' preference; discard: forget them. false: the file
+// could not be saved, the changes are still there to save
+bool save_settings()
 {
+    hini::File f;
+    if (!hini::load_for_change(settings_path(), &f)) return false;
+    bool any = false;
     for (const auto &s : g_pending) // every game's changes (a global key's section is "": set_line puts it in the head)
-        for (const auto &kv : s.second) game_ini_write_in(s.first.empty() ? ini_section() : s.first.c_str(), kv.first.c_str(), kv.second);
+        for (const auto &kv : s.second) {
+            hini::set_line(f, s.first.empty() ? ini_section() : s.first.c_str(), kv.first, kv.first + " = " + kv.second);
+            any = true;
+        }
+    if (any && !hini::save(settings_path(), f)) return false;
     g_pending.clear();
     if (g_pending_gpu >= 0) write_gpu_preference(g_pending_gpu);
     g_pending_gpu = -1;
+    return true;
+}
+// The same, saying so when they are not saved
+bool save_settings_or_say()
+{
+    const bool ok = save_settings();
+    if (!ok) say_not_saved();
+    return ok;
 }
 void discard_settings()
 {
@@ -360,7 +401,7 @@ static std::string kb_value(uint16_t k0, uint16_t k1)
 uint16_t kb_key(int player, int input, int slot)
 {
     std::string v = game_ini(kb_ini(player, input).c_str());
-    if (v.empty()) return game().two_boards ? padlayout::kPlayerKeys[player][input][slot] : padlayout::kDefaults[input][slot];
+    if (v.empty()) return game().two_boards ? hini::player_keys(game().section)[player][input][slot] : padlayout::kDefaults[input][slot];
     size_t comma = v.find(',');
     return keynames::from_ini(slot == 0 ? v.substr(0, comma) : comma == std::string::npos ? "" : v.substr(comma + 1));
 }
@@ -493,10 +534,11 @@ static std::vector<KeyDefault> page_keys(Page p, const GameInfo &gi)
     }
     if (p != kControls) return out;
     const bool two = gi.two_boards;
+    const padlayout::PlayerKeys &keys = hini::player_keys(gi.section);
     for (int pl = 0; pl < (two ? 2 : 1); pl++)
         for (int i = 0; i < padlayout::kInputs; i++)
             out.push_back({kb_ini(two, pl, i),
-                           two ? kb_value(padlayout::kPlayerKeys[pl][i][0], padlayout::kPlayerKeys[pl][i][1])
+                           two ? kb_value(keys[pl][i][0], keys[pl][i][1])
                                  : kb_value(padlayout::kDefaults[i][0], padlayout::kDefaults[i][1]),
                            false, nullptr});
     for (int pl = 0; pl < (two ? kPadPlayers : 1); pl++)
@@ -528,11 +570,12 @@ void reset_page(Page p)
 }
 
 // Copy from: whether another game's settings on page p can be copied to the shown one (controls only between games
-// with one keyboard and pad layout: their keys differ)
+// with one keyboard and pad layout, and one table of default keys: their keys differ)
 bool can_copy(Page p, int from)
 {
     if (from < 0 || from >= kGameCount || from == g.module) return false;
-    return p == kDisplay || p == kGraphics || (p == kControls && kGames[from].two_boards == game().two_boards);
+    return p == kDisplay || p == kGraphics || (p == kControls && kGames[from].two_boards == game().two_boards &&
+                                                   &hini::player_keys(kGames[from].section) == &hini::player_keys(game().section));
 }
 
 // Copy from: another game's settings on page p (its page's values: changed or saved, the default where it has none)

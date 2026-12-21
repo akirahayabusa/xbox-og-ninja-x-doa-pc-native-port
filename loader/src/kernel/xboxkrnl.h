@@ -182,6 +182,7 @@ NTSTATUS ksync_wait_object(void *object, bool alertable, const LARGE_INTEGER *ti
 void ksync_signal_object(void *object);
 void *ksync_event_object(HANDLE handle); // ObReferenceObjectByHandle of an event handle: its KEVENT
 void ksync_handle_closed(HANDLE handle);
+void ksync_handle_duplicated(HANDLE from, HANDLE to); // an event's type goes with its copy
 
 // Threads (k_thread.cpp)
 NTSTATUS kthread_create(HANDLE *out_handle, DWORD *out_tid, uint32_t stack_size, uint32_t tls_size, uint32_t start_routine,

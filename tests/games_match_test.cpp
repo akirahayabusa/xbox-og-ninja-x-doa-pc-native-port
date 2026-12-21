@@ -44,7 +44,7 @@ void same(const launcher::GameInfo &g, const char *what, const std::string &laun
 }
 
 const char *const kSections[] = {
-#define G(section, lacks) section,
+#define G(section, lacks, keys) section,
 #include "known_games.inc"
 #undef G
 };

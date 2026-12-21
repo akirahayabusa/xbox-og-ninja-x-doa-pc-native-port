@@ -206,6 +206,7 @@ struct Config {
     bool ms_copy = true;       // press-file "cfg:mscopy:0": CopyRects counts a multisampled back buffer in Xbox pixels, not its
                                // samples (d3d/device.cpp bb_samples; Tenchu 3's cutscenes then fill half the screen)
     bool keep_pictures = true; // press-file "cfg:keeppics:0": a Reset drops what the render targets hold (d3d/device.cpp recover_device)
+    bool lock_writes = true; // press-file "cfg:lockwrites:0": a locked back buffer is uploaded even when nothing was written into it (d3d/device.cpp)
     bool ms_stencil = true;    // press-file "cfg:msstencil:0": the 2D with the stencil on is drawn without MSAA too (d3d/draw.cpp begin_draw)
     bool draw_copy = true;     // press-file "cfg:drawcopy:0": scaled copies between host textures by StretchRect, not a draw
     bool rt_unbind_epoch = true; // press-file "cfg:rtunbind:0": a render target left for another does not count as changed, as
@@ -293,6 +294,8 @@ struct Config {
     bool draw_ring = true;        // press-file "cfg:ring:0": indexed draws through DrawIndexedPrimitiveUP again (d3d/draw.cpp)
     bool tex_periodic = false;    // press-file "cfg:texperiodic:1": also re-hash stable textures every 16th frame (write-watch fallback)
     bool tex_every_frame = false; // press-file "cfg:texcheck:1": check every texture's contents every frame (diagnosis of stale images)
+    bool tex_hash_moving = true;  // press-file "cfg:texhash:0": the contents check reads the first dword of each group again (d3d/tex_hash.h)
+    bool far_one = true;       // press-file "cfg:farone:0": a projection's _33 a rounding step from 1 is sent as the game has it (d3d/device.cpp host_projection)
     int zmode = 3;             // press-file "cfg:zmode:N": fixed-function sampling of a depth-format header (0 depth, 1 bytes, 2 shadow func vs 0, 3 back buffer colour)
     bool no_rdtsc = false;     // --no-rdtsc: leave rdtsc to the host TSC (diagnosis)
     bool host_ffp = false;     // --host-ffp: fixed-function draws use the host's pixel pipeline, not the generated stage shader
@@ -332,6 +335,10 @@ void logv(const char *fmt, va_list ap);
 void logc(const char *fmt, ...); // the log file and the console: startup, setup errors, exit, crashes
 void make_learned_dir(); // g_cfg.learned_dir, before a learned file is written there
 void error_box(const std::string &text); // logc + a message box (not with --background); Chinese lines left out without a Chinese font
+// The player's language is Chinese: the launcher's choice (launcher.ini lang), else Windows'. For what a game program says of
+// itself outside the game's own pictures; the Alt+Enter note keeps to the game's language (d3d/host.cpp show_mode).
+bool player_chinese();
+inline const wchar_t *player_text(const wchar_t *zh, const wchar_t *en) { return player_chinese() ? zh : en; }
 [[noreturn]] void fatal(const char *fmt, ...);
 std::string narrow(const std::wstring &w);
 std::wstring widen(const std::string &s);

@@ -124,6 +124,17 @@ void *ksync_event_object(HANDLE handle)
     return e;
 }
 
+void ksync_handle_duplicated(HANDLE from, HANDLE to)
+{
+    EnterCriticalSection(&g_disp);
+    auto it = g_event_type.find(from);
+    if (it != g_event_type.end()) {
+        const uint32_t type = it->second;
+        g_event_type[to] = type;
+    }
+    LeaveCriticalSection(&g_disp);
+}
+
 void ksync_handle_closed(HANDLE handle)
 {
     EnterCriticalSection(&g_disp);

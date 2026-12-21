@@ -104,6 +104,17 @@ int main()
     }
     check("the players' key lines read back", read, 2 * padkeys::kInputs);
     check("keys used twice", twice, 0);
+
+    // a game that walks with the left stick (Tenchu 3): both players at once
+    padkeys::set_player_defaults(padlayout::kPlayerKeysStick);
+    const std::initializer_list<int> walk = {'W', 'H', 'U', VK_LEFT, VK_DELETE};
+    p1 = press(0, walk), p2 = press(1, walk);
+    check("stick: player 1 walks up", p1.ly, 32767);
+    check("stick: player 1's next item", p1.buttons, 0x8);
+    check("stick: player 1 looks left", p1.rx, -32768);
+    check("stick: player 2 walks left", p2.lx, -32768);
+    check("stick: player 2's item before", p2.buttons, 0x4);
+    check("stick: not each other's", p1.lx | p2.ly, 0);
     printf(g_failed ? "%d FAILED\n" : "all passed\n", g_failed);
     return g_failed != 0;
 }

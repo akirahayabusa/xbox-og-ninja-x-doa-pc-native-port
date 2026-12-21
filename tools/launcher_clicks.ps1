@@ -32,9 +32,13 @@ if ([NgbClicks.W]::FindWindowW('BlackLoaderWindow', [NullString]::Value) -ne [In
 $states = [ordered]@{}
 foreach ($p in 0..8) { $states["p$p"] = @("$p") }
 $states['p4-tab1'] = @('--tab', '1', '4')
-foreach ($a in 1..18) { $states["ask-$a"] = @('--show-ask', "$a", '0') }
-foreach ($h in @('image', 'installed', 'register', 'dlc') + (0..27 | ForEach-Object { "$_" })) { $states["help-$h"] = @('--show-help', $h, '0') }
-foreach ($l in 'gpu', 'mode', 'aspect', 'window', 'shadow', 'aniso', 'aa', 'language', 'res', 'uninstall', 'padmap0') {
+foreach ($p in 0..8) { $states["p$p-end"] = @('--snap-bottom', "$p") } # what lies below a page's first screen
+$states['list-gpu-p3-end'] = @('--snap-bottom', '--show-list', 'gpu', '3')
+# every confirmation and every setting's help there is, counted in app.h
+. "$PSScriptRoot\launcher_counts.ps1"
+foreach ($a in 1..$asks) { $states["ask-$a"] = @('--show-ask', "$a", '0') }
+foreach ($h in @('image', 'installed', 'register', 'dlc') + (0..($helps - 1) | ForEach-Object { "$_" })) { $states["help-$h"] = @('--show-help', $h, '0') }
+foreach ($l in 'gpu', 'mode', 'aspect', 'window', 'shadow', 'aniso', 'aa', 'language', 'res', 'uninstall', 'padmap0', 'series') {
     foreach ($p in 1..4) { $states["list-$l-p$p"] = @('--tab', '1', '--show-list', $l, "$p") }
 }
 

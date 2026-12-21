@@ -195,10 +195,18 @@ are kept as `.old` and a new console is made, to be registered again.
 **With xemu running**: a console imported from xemu is the same console as xemu's, so the game stays offline while xemu
 runs (one console cannot sign in twice); a console made in the port is not affected.
 
-**When the update fails in the game**: if Dead or Alive 1 / 2 Ultimate's online update stops halfway, does not install, or
-the game asks for it again every time, close the game, delete the `$t` folder in `savedata\cache_dou\Partition5` (where the game
-downloads the update to; no saves are there), and start the game again to update. The update can also be installed on the
-launcher's Install page from a folder another player exported.
+**When the update fails in the game**: if a game's online update stops halfway, does not install, or the game asks for it
+again every time, close the game, delete the folder named `$t` (where the game downloads the update to; no saves are there), and
+start the game again to update. Every Xbox game that updates uses it; it is in one of `Partition3`, `Partition4` and
+`Partition5` (which depends on what ran before), so delete it in whichever has one:
+
+| Game | Where to look for `$t` |
+|---|---|
+| Ninja Gaiden Black, Ninja Gaiden (2004) | `savedata\Partition3` to `Partition5` |
+| Dead or Alive 1 and 2 Ultimate | `savedata\cache_dou\Partition3` to `Partition5` |
+| Tenchu: Return from Darkness | `savedata\cache_tenchu3\Partition3` to `Partition5` |
+
+Ninja Gaiden (2004)'s and Dead or Alive 1 and 2 Ultimate's updates can also be installed on the launcher's Install page.
 
 **Do you need InsigniaDNS.exe?** Not by default. First, two things with nearly the same name:
 
@@ -278,13 +286,20 @@ series:
   the Xbox system language itself. The launcher knows the image by its `default.xbe`, installs it to `game_tenchu3\`; the
   program is `Tenchu Return from Darkness.exe`.
 - **Picture**: 4:3 only, no widescreen, so the launcher's aspect list has only 4:3; no voice.
-- **Controllers**: one each for two players: the one whose A picks the mode is player 1, START on another joins as player 2
-  in a two-player mode. To play as two with one controller and the keyboard, choose "Swap 1P / 2P" on the Controls page:
-  each then has a port of its own. All controllers can also drive player 1.
+- **Controllers and keyboard**: in co-op and versus each player has a controller or a set of keys: the one whose A picks the
+  mode is player 1, START from the other joins as player 2 in a two-player mode. Two can share one keyboard, or one plays on a
+  controller and one on the keyboard (a single controller is player 1; "Swap 1P / 2P" on the Controls page makes it player 2);
+  each player's controller has remapped buttons of its own. This game walks with the left stick and changes items with the
+  D-pad. The default keys: player 1's are the earlier versions' (W S A D move, T G F H change the item, J K L I are X Y A B,
+  O and Q the left and right triggers, B is Start) but for the camera, now on Y M U P (up, down, left, right), since the arrows
+  are player 2's to walk with; player 2 moves with the arrows, Delete and Page Down change the item, number pad 1 2 3 5 are X Y A B, 4 6 the
+  triggers, + is Start. All can be changed. Keys and remapped buttons changed in an earlier version are kept for player 1
+  (the buttons for every controller).
 - **Online**: tested by the author on the US disc: signing in to Insignia from XBOX LIVE on the title menu and the
   leaderboards work. The Japanese and European discs are untested.
-- **Not tested yet**: controllers and saving in a full playthrough; no comparison with xemu's pictures or sound; the
-  shaders made ahead (`seed\`) end at the first mission's opening, so a later scene hitches the first time; no launcher picture of its own yet (the series' name and stripes instead). With a
+- **Not tested yet**: a playthrough from beginning to end (some missions and the two-player modes of the US disc have been
+  played); real controllers; writing saves; no comparison with xemu's pictures or sound; the
+  shaders made ahead (`seed\`) end at the first mission's opening, so a later scene hitches the first time. With a
   problem, please attach `logs\tenchu3.log`.
 
 Details and evidence: `project/docs/39_天诛3静态分析.md`, `project/docs/40_天诛3移植计划.md`.
@@ -446,7 +461,8 @@ data, or code from the Microsoft Xbox Development Kit. Please use your own legal
 
 The exceptions are the pictures in `launcher/art/` and the programs' icons:
 - the launcher's backgrounds: Ninja Gaiden's taken from the author's own website (its Ryu Hayabusa key art is Koei
-  Tecmo's); Dead or Alive's screenshots of the games running in this port, Koei Tecmo's artwork;
+  Tecmo's); Dead or Alive's screenshots of the games running in this port, Koei Tecmo's artwork; Tenchu's the US game's title
+  screen running in this port, its rights holders' artwork;
 - the icons: Ninja Gaiden's the game's Dragon Sword texture on a plate drawn by the author (`tools/make_icons.py`);
   Dead or Alive's "DOA" lettering drawn by the author (`tools/make_doa_icon.ps1`), Tenchu's 天诛 lettering on the same
   plate with an indigo bar (the same script) and the launcher's 隼 over two crossed bars, drawn by the author

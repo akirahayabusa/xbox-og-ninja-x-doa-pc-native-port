@@ -1,4 +1,5 @@
 #include "app.h"
+#include "command_line.h"
 
 #include <functiondiscoverykeys_devpkey.h>
 #include <mmdeviceapi.h>
@@ -40,10 +41,10 @@ std::map<std::string, std::vector<std::string>> online_tool(const wchar_t *optio
     DeleteFileW(out.c_str());
     // the save folder the game will be started with (launch_game): the port's own console is there; or hdd_dir's
     const std::wstring hdd_used = hdd_dir.empty() ? ini_get(L"hdd", (g.dir + L"\\savedata").c_str()) : hdd_dir;
-    std::wstring cmd = L"\"" + game_exe() + L"\" --background --hdd \"" + hdd_used + L"\"";
-    if (!ee.empty()) cmd += L" --online-eeprom \"" + from_utf8(ee) + L"\"";
-    if (!hdd.empty()) cmd += L" --online-hdd \"" + from_utf8(hdd) + L"\"";
-    cmd += std::wstring(L" ") + option + L" \"" + out + L"\" \"" + g.game + L"\""; // option may carry an argument before out
+    std::wstring cmd = quoted(game_exe()) + L" --background --hdd " + quoted(hdd_used);
+    if (!ee.empty()) cmd += L" --online-eeprom " + quoted(from_utf8(ee));
+    if (!hdd.empty()) cmd += L" --online-hdd " + quoted(from_utf8(hdd));
+    cmd += std::wstring(L" ") + option + L" " + quoted(out) + L" " + quoted(g.game); // option may carry an argument before out
     STARTUPINFOW si = {sizeof si};
     PROCESS_INFORMATION pi = {};
     if (!CreateProcessW(nullptr, &cmd[0], nullptr, nullptr, FALSE, CREATE_NO_WINDOW, nullptr, g.dir.c_str(), &si, &pi)) return r;
@@ -126,7 +127,7 @@ void new_console()
 // program's --online-delete-account); what happened in the console's row
 void delete_account()
 {
-    auto r = online_tool((L"--online-delete-account \"" + g.delete_account + L"\"").c_str(), L"online_delete.txt", 15000);
+    auto r = online_tool((L"--online-delete-account " + quoted(g.delete_account)).c_str(), L"online_delete.txt", 15000);
     wchar_t b[256];
     if (r.count("deleted")) swprintf(b, 256, S(Str::AccountDeleted), g.delete_account.c_str()), local_note(b, true);
     else {
@@ -208,12 +209,12 @@ void register_console()
         }
     }
     std::wstring hdd = ini_get(L"hdd", (g.dir + L"\\savedata").c_str());
-    std::wstring cmd = L"\"" + game_exe() + L"\" --hdd \"" + hdd + L"\" --online --force";
+    std::wstring cmd = quoted(game_exe()) + L" --hdd " + quoted(hdd) + L" --online --force";
     std::string mode = game_ini("online_dns_mode"), addr = game_ini("online_insigniadns");
-    if (!mode.empty()) cmd += L" --online-dns-mode " + from_utf8(mode);
-    if (!addr.empty()) cmd += L" --online-insigniadns " + from_utf8(addr);
+    if (!mode.empty()) cmd += L" --online-dns-mode " + quoted(from_utf8(mode));
+    if (!addr.empty()) cmd += L" --online-insigniadns " + quoted(from_utf8(addr));
     CreateDirectoryW((g.dir + L"\\logs").c_str(), nullptr);
-    cmd += L" --log \"" + g.dir + L"\\logs\\insignia-setup.log\" \"" + xbe + L"\"";
+    cmd += L" --log " + quoted(g.dir + L"\\logs\\insignia-setup.log") + L" " + quoted(xbe);
     STARTUPINFOW si = {sizeof si};
     PROCESS_INFORMATION pi = {};
     if (!CreateProcessW(nullptr, &cmd[0], nullptr, nullptr, FALSE, 0, nullptr, g.dir.c_str(), &si, &pi)) return;
@@ -245,30 +246,42 @@ void open_dashboard()
     const bool need_audio = !exists(hdd + L"\\Partition2\\Audio\\mainaudio\\Global A Button Select.wav") &&
                             (need_files || game_ini("online_dash_audio_asked") != "1");
     if (need_files || need_audio) {
-        std::wstring image = from_utf8(game_ini("online_hdd"));
-        if (!need_files) game_ini_set("online_dash_audio_asked", "1");
-        if (image.empty() || !exists(image)) {
+        if (!need_files) game_ini_write("online_dash_audio_asked", "1"); // at once: not a change of the player's to save
+        auto ask = [](std::wstring *image) {
             // an image, or in a copy of an Xbox's C: (FTP from a real Xbox) its xboxdash.xbe or xodash\xonlinedash.xbe:
             // the game program takes the three from that folder (net/dashfonts.cpp dash_from_folder)
             COMDLG_FILTERSPEC spec = {S(Str::DashFilter), L"*.qcow2;*.img;*.bin;*.raw;xboxdash.xbe;xonlinedash.xbe"};
-            if (!pick(false, &image, &spec)) {
-                if (need_files) return;
-                image.clear(); // no sounds this time: open it silent
-            }
-            size_t slash = image.find_last_of(L"\\/");
-            std::wstring name = slash == std::wstring::npos ? image : image.substr(slash + 1);
-            if (!_wcsicmp(name.c_str(), L"xboxdash.xbe")) image.resize(slash);
+            if (!pick(false, image, &spec)) return false;
+            size_t slash = image->find_last_of(L"\\/");
+            std::wstring name = slash == std::wstring::npos ? *image : image->substr(slash + 1);
+            if (!_wcsicmp(name.c_str(), L"xboxdash.xbe")) image->resize(slash);
             else if (!_wcsicmp(name.c_str(), L"xonlinedash.xbe")) {
-                image.resize(slash);                      // ...\xodash
-                image.resize(image.find_last_of(L"\\/")); // ...: the copy of C:
+                image->resize(slash);                       // ...\xodash
+                image->resize(image->find_last_of(L"\\/")); // ...: the copy of C:
             }
-        }
-        auto r = image.empty() ? decltype(online_tool(L"", L"", 0)){}
-                               : online_tool((L"--online-dash-from \"" + image + L"\"").c_str(), L"online_dash.txt", 120000);
-        if (need_files && (!r.count("dashboard") || r["dashboard"][0] != "ok" || !exists(xbe))) {
+            return true;
+        };
+        auto take = [&xbe](const std::wstring &image) {
+            auto r = online_tool((L"--online-dash-from " + quoted(image)).c_str(), L"online_dash.txt", 120000);
+            return r.count("dashboard") && r["dashboard"][0] == "ok" && exists(xbe);
+        };
+        // The xemu image chosen for importing first, without asking; it may hold no dashboard (xemu's own empty disk):
+        // then, as with none chosen, the player's
+        std::wstring image = from_utf8(game_ini("online_hdd"));
+        const bool chosen = !image.empty() && exists(image);
+        bool got = chosen && take(image);
+        if (!got && need_files && chosen) { // why another file is asked for, behind the file window
             local_note(S(Str::DashMissing));
-            return;
+            if (!g.hwnd) return; // --snap: nobody to ask
+            InvalidateRect(g.hwnd, nullptr, FALSE);
+            UpdateWindow(g.hwnd);
         }
+        if (!got && (need_files || !chosen)) {
+            if (ask(&image)) got = take(image);
+            else if (need_files) return;
+        }
+        if (need_files && !got) return local_note(S(Str::DashMissing));
+        local_note({}); // got, or without its sounds: open it
     }
     // the launch data of a title asking for its XBOX LIVE menu (LDT_LAUNCH_DASHBOARD 1, reason 0xC; loader kernel/k_misc.cpp
     // dashboard_open): B at that menu ends the dashboard, back here. With the main dashboard's (type 2, title FFFE0000)
@@ -285,12 +298,12 @@ void open_dashboard()
         fwrite(page.data(), 1, page.size(), f);
         fclose(f);
     } else return;
-    std::wstring cmd = L"\"" + game_exe() + L"\" --hdd \"" + hdd + L"\" --online";
+    std::wstring cmd = quoted(game_exe()) + L" --hdd " + quoted(hdd) + L" --online";
     std::string mode = game_ini("online_dns_mode"), addr = game_ini("online_insigniadns");
-    if (!mode.empty()) cmd += L" --online-dns-mode " + from_utf8(mode);
-    if (!addr.empty()) cmd += L" --online-insigniadns " + from_utf8(addr);
+    if (!mode.empty()) cmd += L" --online-dns-mode " + quoted(from_utf8(mode));
+    if (!addr.empty()) cmd += L" --online-insigniadns " + quoted(from_utf8(addr));
     CreateDirectoryW((g.dir + L"\\logs").c_str(), nullptr);
-    cmd += L" --log \"" + g.dir + L"\\logs\\dashboard.log\" --launch-data \"" + page_file + L"\" \"" + xbe + L"\"";
+    cmd += L" --log " + quoted(g.dir + L"\\logs\\dashboard.log") + L" --launch-data " + quoted(page_file) + L" " + quoted(xbe);
     STARTUPINFOW si = {sizeof si};
     PROCESS_INFORMATION pi = {};
     if (!CreateProcessW(nullptr, &cmd[0], nullptr, nullptr, FALSE, 0, nullptr, g.dir.c_str(), &si, &pi)) return;

@@ -1695,6 +1695,10 @@ int backbuffer_height() { return g_height; }
 // Back buffers drawn by the CPU: the SNES programs bundled with Ninja Gaiden Black lock the back buffer
 // (GetBackBuffer2 + D3DSurface_LockRect) and write the picture into its memory, with no draw call. The memory is
 // guest RAM, the picture shown is the host render target, so a locked back buffer is uploaded before the Swap.
+// A lock alone is not a picture: Dead or Alive 2 Ultimate and Xtreme lock the back buffer after a change of
+// supersampling only to read its pitch, and then CopyRects the last picture into it (0x17A2B0 in Xtreme). The memory
+// then holds what the CPU wrote there long ago, in the other layout, and one frame was torn into stripes (docs/04
+// section 13). So the upload also asks whether the memory was written.
 std::atomic<bool> g_bb_cpu_written;
 IDirect3DTexture9 *g_bb_cpu_sys, *g_bb_cpu_def;
 uint32_t g_bb_cpu_w, g_bb_cpu_h;
@@ -1703,7 +1707,7 @@ void backbuffer_cpu_lock()
     static bool noted;
     if (!noted) {
         noted = true;
-        logf("[d3d] the back buffer is locked by the title: drawn by the CPU, uploaded at each Swap");
+        logf("[d3d] the back buffer is locked by the title: what the CPU writes there is uploaded at each Swap");
     }
     g_bb_cpu_written = true;
 }
@@ -1722,6 +1726,11 @@ void upload_cpu_backbuffer()
     surface_size(g_backbuffer, &w, &h);
     uint32_t pitch = (((g_backbuffer->Size >> SIZE_PITCH_SHIFT) & 0xFF) + 1) * 64;
     uint32_t fmt = (g_backbuffer->Format >> FMT_FORMAT_SHIFT) & 0xFF;
+    if (g_cfg.lock_writes && !memory_written_this_frame(g_backbuffer->Data, pitch * h * g_ss_y)) {
+        static bool noted;
+        if (!noted) noted = true, logf("[d3d] the back buffer was locked and not written (frame %u): the picture drawn stays", g_frame_count.load());
+        return;
+    }
     if (w != g_bb_cpu_w || h != g_bb_cpu_h) {
         if (g_bb_cpu_sys) g_bb_cpu_sys->Release();
         g_bb_cpu_sys = nullptr;
@@ -2691,7 +2700,10 @@ void release_loader_shaders()
 void resend_game_state(IDirect3DDevice9 *d)
 {
     forget_sent_state();
-    for (int i = 0; i < 10; i++) d->SetTransform(kTransforms[i], &g_st.transforms[i]);
+    for (int i = 0; i < 10; i++) {
+        const D3DMATRIX m = i == 1 ? host_projection(g_st.transforms[i]) : g_st.transforms[i];
+        d->SetTransform(kTransforms[i], &m);
+    }
     g_host_xf_stale = 0;
     if (g_material_set) d->SetMaterial(&g_material);
     for (auto &kv : g_lights) d->SetLight(kv.first, &kv.second);
@@ -3184,13 +3196,30 @@ void host_transform_changed(int i, const D3DMATRIX *m)
 }
 } // namespace
 
+// A projection whose far plane is beyond what a float holds has _33 = far / (far - near) at 1 or a step or two from it:
+// Tenchu 3's is 1.00000012. The vertex's depth and its distance (w) then differ by a constant only, but the pipeline
+// makes each from its own four products, and with _33 not exactly 1 the two sums are rounded apart. Tenchu's levels are
+// 15,000 units from the origin, where that is about 0.002 units, some 40 steps of the 24-bit depth at 700 units away:
+// more than the 24 or so between a lit wall and the dark one 1.45 units behind it, so black patches flew over the walls
+// whenever the camera moved (docs/04 14). With _33 = 1 both sums are rounded the same; the depth moves by at most 8
+// steps. Projections with a nearer far plane are left alone. cfg:farone:0 sends the game's own.
+D3DMATRIX host_projection(const D3DMATRIX &P)
+{
+    D3DMATRIX m = P;
+    if (g_cfg.far_one && P._34 == 1.0f && P._44 == 0.0f && P._13 == 0.0f && P._23 == 0.0f && P._14 == 0.0f && P._24 == 0.0f &&
+        std::fabs(P._33 - 1.0f) < 5e-7f)
+        m._33 = 1.0f;
+    return m;
+}
+
 void flush_host_transforms(IDirect3DDevice9 *d)
 {
     while (g_host_xf_stale) {
         unsigned long i;
         _BitScanForward(&i, g_host_xf_stale);
         g_host_xf_stale &= g_host_xf_stale - 1;
-        d->SetTransform(kTransforms[i], &g_st.transforms[i]);
+        const D3DMATRIX m = i == 1 ? host_projection(g_st.transforms[i]) : g_st.transforms[i];
+        d->SetTransform(kTransforms[i], &m);
     }
 }
 
