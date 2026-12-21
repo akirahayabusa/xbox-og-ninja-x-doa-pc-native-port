@@ -1,0 +1,71 @@
+// The pass scheduler: which of the game's threads runs is decided by the console's rules (kernel/pass_rules.h), not by
+// Windows' priorities (project/docs/49; --pass-scheduler, off by default).
+//
+// There is one pass. Only the game thread that holds it runs the game's code or the port's code standing in for its
+// libraries; every other one sleeps on an event of its own until it is given the pass. The threads that do what the console
+// does in an interrupt (vertical blank, DPCs) and the port's own helpers need none.
+//
+// Where the pass is given up: in the game's own waits, in the port's waits that stand for one of the console's (HostWait:
+// files, Present, the vertical blank, the GPU's answers), and at the end of a kernel or library call when a thread of a
+// higher priority has become ready meanwhile. Never with a lock of the port's held, never at IRQL 2 or above.
+#pragma once
+
+#include "kernel/xboxkrnl.h"
+
+#include <vector>
+
+struct XThread;
+
+namespace pass {
+
+extern bool g_on;                          // set once, before the first game thread
+extern volatile uint8_t g_switch_due; // another thread should take over at the next chance
+inline bool on() { return g_on; }
+
+bool start(const std::vector<uint32_t> &kernel_imports); // --pass-scheduler; false: not for this program (logged)
+
+// A game thread's life. created: it may run once the rules let it; wait_first: it waits for that, on itself
+void created(XThread *t, bool suspended);
+void wait_first(XThread *t);
+void ended(XThread *t); // no more game code on it
+
+void check_slow();
+inline void check() { if (g_switch_due) check_slow(); } // the end of a kernel or library call
+
+// The thread waits in the host for something that is a wait on the console too. Nothing where it holds no pass.
+class HostWait {
+public:
+    explicit HostWait(int increment = 1); // the priority increment of the console's wake: 1 for a disk, an event
+    ~HostWait();
+    int increment;
+
+private:
+    XThread *me_;
+    HostWait(const HostWait &) = delete;
+    HostWait &operator=(const HostWait &) = delete;
+};
+
+// The kernel's calls
+NTSTATUS wait_object(void *object, bool alertable, const LARGE_INTEGER *timeout);
+void wait_satisfied(); // a wait of the host's that was over at once
+NTSTATUS delay(bool alertable, const LARGE_INTEGER *interval);
+NTSTATUS yield();
+int32_t set_event(void *object, int increment);
+void timer_expired(void *object);
+int32_t release_semaphore(void *object, int increment, int32_t adjustment);
+int set_base_priority(XThread *t, int increment);
+void set_boost_off(XThread *t, bool off);
+NTSTATUS suspend(XThread *t, uint32_t *before);
+void resume(XThread *t, uint32_t *before);
+
+// A wait of the port's own: until `done`, looked at now and after each pulse of the same key
+void wait_until(const void *key, bool (*done)(const void *), const void *what);
+void pulse(const void *key, int increment);
+
+// An asynchronous file call's completion routine: Windows runs it in the middle of the thread's wait, without the pass
+void *apc_routine(void *routine, void *&context);
+
+[[noreturn]] void stop_here(); // the thread waits for the program's end (on or off)
+void dump();                   // the threads' places, to the log
+
+} // namespace pass

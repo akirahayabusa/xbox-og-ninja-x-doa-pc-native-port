@@ -7,6 +7,7 @@
 #include "image.h"
 #include "kernel/kexports.h"
 #include "kernel/nt.h"
+#include "kernel/pass.h"
 #include "xthread.h"
 
 #include <algorithm>
@@ -103,6 +104,23 @@ NTSTATUS wait_result(DWORD r)
 
 } // namespace
 
+// A wait on Windows' objects, `wait` called with its timeout. With the pass scheduler: once without waiting; the pass is
+// given up only where it has to wait
+template <class F> static NTSTATUS host_wait(LARGE_INTEGER *timeout, F wait)
+{
+    if (!pass::on()) return wait(timeout);
+    LARGE_INTEGER now = {};
+    NTSTATUS s = wait(&now);
+    if (s != XSTATUS_TIMEOUT || (timeout && !timeout->QuadPart)) {
+        pass::wait_satisfied();
+        return s;
+    }
+    pass::HostWait given_up;
+    s = wait(timeout);
+    if (s == XSTATUS_TIMEOUT) given_up.increment = 0;
+    return s;
+}
+
 // The KEVENT for an event handle (ObReferenceObjectByHandle), made on first use
 void *ksync_event_object(HANDLE handle)
 {
@@ -160,11 +178,15 @@ NTSTATUS ksync_wait_object(void *object, bool alertable, const LARGE_INTEGER *ti
 {
     kthread_creator_waits();
     auto *h = (XDISPATCHER_HEADER *)object;
-    if (HANDLE ph = proxy_handle(object)) return wait_result(WaitForSingleObjectEx(ph, ktimeout_ms(timeout), alertable));
+    auto wait_handle = [&](HANDLE handle) {
+        return host_wait((LARGE_INTEGER *)timeout, [&](LARGE_INTEGER *t) { return wait_result(WaitForSingleObjectEx(handle, ktimeout_ms(t), alertable)); });
+    };
+    if (HANDLE ph = proxy_handle(object)) return wait_handle(ph);
     if (h->Type == XOBJ_THREAD) {
         if (XThread *t = xthread_from_kthread(object))
-            return wait_result(WaitForSingleObjectEx(t->host_handle, ktimeout_ms(timeout), alertable));
+            return wait_handle(t->host_handle);
     }
+    if (pass::on()) return pass::wait_object(object, alertable, timeout);
     DWORD ms = ktimeout_ms(timeout);
     // the deadline on a 1 ms clock: on GetTickCount64 (~15.6 ms steps) a 1-2 ms timeout ran until the next step.
     // The game's and XAPI's own KeWaitForSingleObject calls all wait without a timeout (docs/07 #6).
@@ -193,9 +215,14 @@ NTSTATUS ksync_wait_object(void *object, bool alertable, const LARGE_INTEGER *ti
     }
 }
 
-void ksync_signal_object(void *object)
+void ksync_signal_object(void *object, int increment)
 {
     auto *h = (XDISPATCHER_HEADER *)object;
+    if (pass::on()) {
+        if (h->Type == XOBJ_TIMER_NOTIFICATION || h->Type == XOBJ_TIMER_SYNCHRONIZATION) pass::timer_expired(object);
+        else pass::set_event(object, increment);
+        return;
+    }
     EnterCriticalSection(&g_disp);
     h->SignalState = 1;
     g_gen[object]++;
@@ -228,6 +255,7 @@ NTSTATUS __stdcall NtSetEvent(HANDLE EventHandle, int32_t *PreviousState)
     LONG prev = 0;
     NTSTATUS s = host::NtSetEvent(EventHandle, &prev);
     if (PreviousState) *PreviousState = prev;
+    pass::check();
     return s;
 }
 
@@ -281,14 +309,14 @@ NTSTATUS __stdcall NtWaitForSingleObject(HANDLE Handle, BOOLEAN Alertable, LARGE
 {
     KTRACE("%p, %u, %lld", Handle, Alertable, Timeout ? Timeout->QuadPart : -1LL);
     kthread_creator_waits();
-    return host::NtWaitForSingleObject(Handle, Alertable, Timeout);
+    return host_wait(Timeout, [&](LARGE_INTEGER *t) { return host::NtWaitForSingleObject(Handle, Alertable, t); });
 }
 
 NTSTATUS __stdcall NtWaitForSingleObjectEx(HANDLE Handle, uint8_t WaitMode, BOOLEAN Alertable, LARGE_INTEGER *Timeout)
 {
     KTRACE("%p, %u, %u, %lld", Handle, WaitMode, Alertable, Timeout ? Timeout->QuadPart : -1LL);
     kthread_creator_waits();
-    return host::NtWaitForSingleObject(Handle, Alertable, Timeout);
+    return host_wait(Timeout, [&](LARGE_INTEGER *t) { return host::NtWaitForSingleObject(Handle, Alertable, t); });
 }
 
 // Ninja Gaiden Black's bundled NES / SNES programs (NinjaTomoe.xbe, NinjaTrilogy.xbe) import it; Xbox WaitAll = 0 and
@@ -298,12 +326,16 @@ NTSTATUS __stdcall NtWaitForMultipleObjectsEx(uint32_t Count, HANDLE *Handles, u
 {
     KTRACE("%u, %p, %u, %u, %u, %lld", Count, Handles, WaitType, WaitMode, Alertable, Timeout ? Timeout->QuadPart : -1LL);
     kthread_creator_waits();
-    return host::NtWaitForMultipleObjects(Count, Handles, (int)WaitType, Alertable, Timeout);
+    return host_wait(Timeout, [&](LARGE_INTEGER *t) { return host::NtWaitForMultipleObjects(Count, Handles, (int)WaitType, Alertable, t); });
 }
 
 int32_t __stdcall KeSetEvent(XKEVENT *Event, int32_t Increment, BOOLEAN Wait)
 {
     KTRACE("%p, %d, %u", Event, Increment, Wait);
+    if (pass::on()) {
+        if (HANDLE h = proxy_handle(Event)) SetEvent(h);
+        return pass::set_event(Event, Increment);
+    }
     EnterCriticalSection(&g_disp);
     int32_t prev = Event->Header.SignalState;
     Event->Header.SignalState = 1;
@@ -446,7 +478,8 @@ void __stdcall RtlEnterCriticalSection(XRTL_CRITICAL_SECTION *cs)
         return;
     }
     kthread_creator_waits();
-    WaitForSingleObject(cs_event(cs), INFINITE);
+    if (pass::on()) pass::wait_object(&cs->Synchronization, false, nullptr); // the console's own way (0x80023410 on)
+    else WaitForSingleObject(cs_event(cs), INFINITE);
     cs->OwningThread = me;
     cs->RecursionCount = 1;
 }
@@ -459,7 +492,9 @@ void __stdcall RtlLeaveCriticalSection(XRTL_CRITICAL_SECTION *cs)
         return;
     }
     cs->OwningThread = nullptr;
-    if (InterlockedDecrement((volatile LONG *)&cs->LockCount) >= 0) SetEvent(cs_event(cs));
+    if (InterlockedDecrement((volatile LONG *)&cs->LockCount) < 0) return;
+    if (pass::on()) pass::set_event(&cs->Synchronization, 1); // KeSetEvent(cs, 1), 0x8002344B
+    else SetEvent(cs_event(cs));
 }
 
 // nxdk programs (the Insignia Setup Assistant) make and release these themselves; waits go through KeWaitFor*
@@ -485,6 +520,7 @@ void __stdcall KeInitializeSemaphore(XKSEMAPHORE *Semaphore, int32_t Count, int3
 int32_t __stdcall KeReleaseSemaphore(XKSEMAPHORE *Semaphore, int32_t Increment, int32_t Adjustment, BOOLEAN Wait)
 {
     KTRACE("%p, %d, %d, %u", Semaphore, Increment, Adjustment, Wait);
+    if (pass::on()) return pass::release_semaphore(Semaphore, Increment, Adjustment);
     EnterCriticalSection(&g_disp);
     int32_t prev = Semaphore->Header.SignalState;
     Semaphore->Header.SignalState = prev + Adjustment;

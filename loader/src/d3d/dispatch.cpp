@@ -14,6 +14,7 @@
 #include "game_load.h"
 #include "hooks.h"
 #include "image.h"
+#include "kernel/pass.h"
 #include "net/nvnet.h"
 #include "net/online.h"
 #include "xbe.h"
@@ -42,7 +43,7 @@ std::atomic<bool> g_unimplemented_hit{false};
 extern "C" void __stdcall rt_lib_unimplemented(uint32_t index, const uint32_t *frame, uint32_t eax, uint32_t ecx,
                                                     uint32_t edx)
 {
-    if (g_unimplemented_hit.exchange(true)) Sleep(INFINITE);
+    if (g_unimplemented_hit.exchange(true)) pass::stop_here();
     const LibFunc &f = g_funcs[index];
     XThread *t = xthread_current_or_null();
     const XbeSection *sec = image_xbe() ? image_xbe()->section_containing(f.addr) : nullptr;
@@ -58,9 +59,9 @@ extern "C" void __stdcall rt_lib_unimplemented(uint32_t index, const uint32_t *f
          frame[4], frame[5], frame[6]);
     log_stack_trace(frame);
     xd3d::screenshot_now("stop");
-    if (dashboard_back_to_game("a library function not done here")) Sleep(INFINITE); // the Xbox Live dashboard: the game again
+    if (dashboard_back_to_game("a library function not done here")) pass::stop_here(); // the Xbox Live dashboard: the game again
     request_exit(0, "reached an unimplemented library function");
-    Sleep(INFINITE);
+    pass::stop_here();
 }
 
 namespace {

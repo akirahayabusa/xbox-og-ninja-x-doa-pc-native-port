@@ -19,6 +19,7 @@
 #include "port_files.h"
 #include "settings.h"
 #include "kernel/ktable.h"
+#include "kernel/pass.h"
 #include "kernel/xboxkrnl.h"
 #include "net/nvnet.h"
 #include "nv2a_display.h"
@@ -120,6 +121,7 @@ void usage()
            "                    CPU until it moves itself to the game's; over --no-creator-first and the default\n"
            "  --no-creator-first (comparison) a new game thread starts at once, not when its creator first waits\n"
            "                    (as on the console)\n"
+           "  --pass-scheduler  (in development) the game's threads take turns by the console's rules, not Windows' priorities\n"
            "  --no-file-attr-mask (comparison) file attributes go to Windows as the game gave them (DOAX's soundtracks: refused)\n"
            "  --thread-yield-after-create (tests) the creator gives up its time right after it lets a new thread go\n"
            "  --offline-net-stub (comparison) online play off: XNetStartup and WSAStartup report no network, not\n"
@@ -362,6 +364,7 @@ bool parse_args()
         else if (a == L"--no-callback-tls") g_cfg.callback_tls = false;
         else if (a == L"--thread-resume-first") g_cfg.thread_resume_first = true;
         else if (a == L"--no-creator-first") g_cfg.creator_first = false;
+        else if (a == L"--pass-scheduler") g_cfg.pass_scheduler = true;
         else if (a == L"--thread-yield-after-create") g_cfg.thread_yield_test = true;
         else if (a == L"--no-file-attr-mask") g_cfg.file_attr_mask = false;
         else if (a == L"--music-convert-at") {
@@ -876,6 +879,7 @@ int run(void *reserve, unsigned reserve_size)
     int patched = patch_fs_accesses(g_xbe);
     if (profile && patched != profile->fs_patch_count)
         logf("warning: expected %d fs patches for this build, made %d", profile->fs_patch_count, patched);
+    if (g_cfg.pass_scheduler) pass::start(g_xbe.kernel_imports()); // before the first thunk and the first thread
     if (!kernel_resolve_thunks(g_xbe)) return 1;
     if (!kfile_init()) return 1;
     online_init(); // before the hooks: online play keeps the game's own XNetStartup (d3d/dispatch.cpp)
@@ -936,6 +940,7 @@ int run(void *reserve, unsigned reserve_size)
         // process here, with the timeout's code, as nothing more can be logged.
         auto dump_all = [](void *) -> DWORD {
             logf("timeout: the game's threads, as they stand");
+            pass::dump();
             dump_threads();
             return 0;
         };

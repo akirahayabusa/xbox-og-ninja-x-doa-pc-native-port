@@ -11,6 +11,7 @@
 #include "games/games.h"
 #include "image.h"
 #include "kernel/nt.h"
+#include "kernel/pass.h"
 #include "net/online.h"
 #include "perf.h"
 namespace xd3d { void texture_note_write(const void *p, uint32_t len); void flash_note_read(uint32_t bytes); } // d3d/texture.cpp, d3d/device.cpp
@@ -57,6 +58,7 @@ struct HandleInfo {
     std::string xbox_path;
     const Mount *mount;
     bool raw_volume;
+    bool sync; // opened for synchronous use: its reads and writes wait for the disk
 };
 
 struct LinkObject {
@@ -175,10 +177,10 @@ NTSTATUS resolve(HANDLE root, const XANSI_STRING *name, Resolved &r)
     return XSTATUS_SUCCESS;
 }
 
-void remember(HANDLE h, const Resolved &r)
+void remember(HANDLE h, const Resolved &r, bool sync)
 {
     std::lock_guard<std::recursive_mutex> g(g_mutex);
-    g_handles[h] = HandleInfo{r.xbox_path, r.mount, r.raw_volume};
+    g_handles[h] = HandleInfo{r.xbox_path, r.mount, r.raw_volume, sync};
 }
 
 const HandleInfo *handle_info(HANDLE h, HandleInfo &copy)
@@ -194,6 +196,15 @@ std::string handle_desc(HANDLE h)
 {
     HandleInfo hi;
     return handle_info(h, hi) ? hi.xbox_path : std::string("?");
+}
+
+// A read or write of a file: one opened for synchronous use waits for the disk
+template <class F> NTSTATUS disk_call(HANDLE file, F call)
+{
+    HandleInfo hi;
+    if (!pass::on() || !handle_info(file, hi) || !hi.sync) return call();
+    pass::HostWait disk;
+    return call();
 }
 
 bool is_link_handle(HANDLE h) { return (uint32_t)(uintptr_t)h >= 0x7F000000 && (uint32_t)(uintptr_t)h < 0x7F100000; }
@@ -365,10 +376,13 @@ NTSTATUS open_common(const char *what, HANDLE *FileHandle, ACCESS_MASK access, X
     host::OBJECT_ATTRIBUTES hoa;
     host::init_oa(hoa, &us);
     HANDLE h = nullptr;
-    s = host::NtCreateFile(&h, a, &hoa, (host::IO_STATUS_BLOCK *)iosb, alloc, attrs, sh, d, o, nullptr, 0);
+    {
+        pass::HostWait disk;
+        s = host::NtCreateFile(&h, a, &hoa, (host::IO_STATUS_BLOCK *)iosb, alloc, attrs, sh, d, o, nullptr, 0);
+    }
     if (NT_OK(s)) {
         *FileHandle = h;
-        remember(h, r);
+        remember(h, r, (o & (OPT_SYNC_ALERT | OPT_SYNC_NONALERT)) != 0);
     }
     const uint32_t fail_run = note_open_result(req, NT_OK(s));
     const bool quiet = !NT_OK(s) && fail_run > 20 && fail_run % 10000 != 0;
@@ -498,10 +512,14 @@ NTSTATUS __stdcall NtReadFile(HANDLE FileHandle, HANDLE Event, void *ApcRoutine,
         memset(Buffer, 0, Length);
         xd3d::texture_note_write(Buffer, Length);
         host::IO_STATUS_BLOCK hio{};
-        NTSTATUS s = host::NtReadFile(FileHandle, nullptr, nullptr, nullptr, &hio, Buffer, Length, ByteOffset, nullptr);
-        if (s == XSTATUS_PENDING) {
-            WaitForSingleObject(FileHandle, INFINITE);
-            s = hio.Status;
+        NTSTATUS s;
+        {
+            pass::HostWait disk;
+            s = host::NtReadFile(FileHandle, nullptr, nullptr, nullptr, &hio, Buffer, Length, ByteOffset, nullptr);
+            if (s == XSTATUS_PENDING) {
+                WaitForSingleObject(FileHandle, INFINITE);
+                s = hio.Status;
+            }
         }
         if (s == (NTSTATUS)0xC0000011 /* END_OF_FILE */) s = XSTATUS_SUCCESS;
         if (hi.mount->partition == 0 && ByteOffset && NT_OK(s)) online_partition0_read(ByteOffset->QuadPart, (uint8_t *)Buffer, Length);
@@ -514,8 +532,11 @@ NTSTATUS __stdcall NtReadFile(HANDLE FileHandle, HANDLE Event, void *ApcRoutine,
     xd3d::texture_note_write(Buffer, Length); // the texture cache re-checks textures in this memory (d3d/texture.cpp)
     xd3d::flash_note_read(Length);
     perf::add_file_read(Length); // [hitch] lines count the frame's reads
-    NTSTATUS s = host::NtReadFile(FileHandle, Event, ApcRoutine, ApcContext, (host::IO_STATUS_BLOCK *)IoStatusBlock, Buffer, Length,
-                                  ByteOffset, nullptr);
+    void *const routine = pass::apc_routine(ApcRoutine, ApcContext);
+    NTSTATUS s = disk_call(FileHandle, [&] {
+        return host::NtReadFile(FileHandle, Event, routine, ApcContext, (host::IO_STATUS_BLOCK *)IoStatusBlock, Buffer, Length,
+                                ByteOffset, nullptr);
+    });
     KTRACE("%p '%s', ev %p, apc %p, %p, len 0x%x, off %lld) -> 0x%08x (", FileHandle, handle_desc(FileHandle).c_str(), Event,
            ApcRoutine, Buffer, Length, ByteOffset ? ByteOffset->QuadPart : -1LL, s);
     if (!NT_OK(s) && s != XSTATUS_PENDING && s != (NTSTATUS)0xC0000011 /* END_OF_FILE */) {
@@ -537,8 +558,11 @@ NTSTATUS __stdcall NtWriteFile(HANDLE FileHandle, HANDLE Event, void *ApcRoutine
         complete(IoStatusBlock, XSTATUS_SUCCESS, Length, Event);
         return XSTATUS_SUCCESS;
     }
-    NTSTATUS s = host::NtWriteFile(FileHandle, Event, ApcRoutine, ApcContext, (host::IO_STATUS_BLOCK *)IoStatusBlock, Buffer, Length,
-                                   ByteOffset, nullptr);
+    void *const routine = pass::apc_routine(ApcRoutine, ApcContext);
+    NTSTATUS s = disk_call(FileHandle, [&] {
+        return host::NtWriteFile(FileHandle, Event, routine, ApcContext, (host::IO_STATUS_BLOCK *)IoStatusBlock, Buffer, Length,
+                                 ByteOffset, nullptr);
+    });
     KTRACE("%p '%s', ev %p, apc %p, %p, len 0x%x, off %lld) -> 0x%08x (", FileHandle, handle_desc(FileHandle).c_str(), Event,
            ApcRoutine, Buffer, Length, ByteOffset ? ByteOffset->QuadPart : -1LL, s);
     if (!NT_OK(s) && s != XSTATUS_PENDING) logf("[k] NtWriteFile('%s') failed 0x%08x", handle_desc(FileHandle).c_str(), s);
@@ -616,7 +640,8 @@ NTSTATUS __stdcall NtSetInformationFile(HANDLE FileHandle, XIO_STATUS_BLOCK *IoS
         memcpy(&buf[12], r.host_nt.data(), r.host_nt.size() * 2);
         s = host::NtSetInformationFile(FileHandle, (host::IO_STATUS_BLOCK *)IoStatusBlock, buf.data(), (ULONG)buf.size(), 10);
         logf("[k] rename '%s' -> '%s': 0x%08x", handle_desc(FileHandle).c_str(), r.xbox_path.c_str(), s);
-        if (NT_OK(s)) remember(FileHandle, r);
+        HandleInfo was;
+        if (NT_OK(s)) remember(FileHandle, r, handle_info(FileHandle, was) && was.sync);
         return s;
     }
     default:

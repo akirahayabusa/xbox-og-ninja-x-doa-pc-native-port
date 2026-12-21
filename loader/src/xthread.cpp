@@ -1,6 +1,7 @@
 #include "xthread.h"
 #include "game_cpu.h"
 #include "game_features.h"
+#include "kernel/pass.h"
 
 #include "xbe.h"
 
@@ -154,9 +155,13 @@ XThread *xthread_from_handle(HANDLE h)
 {
     if (h == (HANDLE)(LONG_PTR)-2) return xthread_current();
     DWORD tid = GetThreadId(h);
-    if (!tid) return nullptr;
+    return tid ? xthread_by_tid(tid) : nullptr;
+}
+
+XThread *xthread_by_tid(DWORD host_tid)
+{
     std::lock_guard<std::mutex> g(g_reg_mutex);
-    auto it = g_by_tid.find(tid);
+    auto it = g_by_tid.find(host_tid);
     return it == g_by_tid.end() ? nullptr : it->second;
 }
 
@@ -191,6 +196,7 @@ void xthread_lower_irql(uint8_t new_irql)
         g_dispatch_owner.store(nullptr, std::memory_order_relaxed);
         LeaveCriticalSection(&g_dispatch_lock);
         give_back_priority(t, kLentDispatch);
+        pass::check(); // the console's KfLowerIrql runs the thread that became ready meanwhile
     }
 }
 

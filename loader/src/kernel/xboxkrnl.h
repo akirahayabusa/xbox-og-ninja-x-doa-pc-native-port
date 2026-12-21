@@ -179,7 +179,7 @@ bool kdpc_insert(XKDPC *dpc, void *arg1, void *arg2);
 
 // Dispatcher-object waits (k_sync.cpp)
 NTSTATUS ksync_wait_object(void *object, bool alertable, const LARGE_INTEGER *timeout);
-void ksync_signal_object(void *object);
+void ksync_signal_object(void *object, int increment = 0); // the increment: what a woken thread's priority gets (KeSetEvent)
 void *ksync_event_object(HANDLE handle); // ObReferenceObjectByHandle of an event handle: its KEVENT
 void ksync_handle_closed(HANDLE handle);
 void ksync_handle_duplicated(HANDLE from, HANDLE to); // an event's type goes with its copy

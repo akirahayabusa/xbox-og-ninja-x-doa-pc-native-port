@@ -1,0 +1,89 @@
+// Who runs: the console kernel's rules for its threads, as plain data (project/docs/49). No Windows, no game: what the
+// pass scheduler (kernel/pass.cpp) does on the host is decided here, and tests/pass_rules_test.cpp checks it alone.
+//
+// Written from the 5838 kernel's code (addresses at each function); the console has one CPU and three places for a thread
+// that can run: current (it runs), standby (it takes over as soon as the current one's kernel call or time ends) and the
+// ready lists, one for each priority.
+#pragma once
+
+#include <cstdint>
+#include <vector>
+
+struct PassThread {
+    enum State : uint8_t {
+        kNew,       // not in the scheduler
+        kReady,     // in the list of its priority
+        kStandby,   // chosen to run next
+        kRunning,   // the current one
+        kWaiting,   // for an object, a time or the host
+        kSuspended, // could run, but is suspended
+        kEnded
+    };
+    State state = kNew;
+    bool foreign = true;     // a thread of the port's that waits for an object: no priority, let go at once
+    bool boost_off = false;  // KTHREAD.DisableBoost (+0x73)
+    bool preempted = false;  // it lost the CPU: back to the front of its list, not the end (+0x76)
+    int8_t saturation = 0;   // KeSetBasePriorityThread with 16 or more, -16 or less (+0x31): 1, -1
+    int base = 8;            // BasePriority (+0x70); the process's own is 8 (KeInitializeProcess, 0x8001C861)
+    int priority = 8;        // Priority (+0x32): the base and what a wake added
+    int quantum = 60;        // what is left of its time, in thirds of a millisecond (+0x6C)
+    int suspended = 0;       // SuspendCount (+0x75)
+    int32_t status = 0;      // how its last wait ended
+    const void *object = nullptr; // what it waits for; null: only for a time, or for the host
+    int64_t due = 0;         // when the wait ends anyway (the caller's clock); 0: never
+    void *owner = nullptr;   // the scheduler's
+    PassThread *prev = nullptr, *next = nullptr; // its ready list
+    PassThread *grant_next = nullptr;
+};
+
+class PassRules {
+public:
+    static constexpr int kQuantum = 60;    // KPROCESS.ThreadQuantum (0x8001AF14): 20 ms; no game sets another (docs/49 Q7)
+    static constexpr int kWaitCharge = 10; // what a wait costs of it
+    static constexpr int32_t kTimeout = 0x102;
+
+    PassThread *current = nullptr;
+    PassThread *standby = nullptr;
+    PassThread *granted = nullptr; // threads that may go on since the caller last took this list (grant_next)
+
+    void create(PassThread *t, bool suspended);
+    void end(); // the current one ends
+
+    // Between kernel calls: the standby one takes over from the current. False: there is none
+    bool dispatch();
+
+    // The current one's own calls. True: it does not run on now (not current, or not any more)
+    bool yield();      // NtYieldExecution; false: nothing else to run
+    bool delay_zero(); // KeDelayExecutionThread whose time is already over
+    void wait_done();  // a wait that was satisfied at once, or had no time to wait
+    void wait_host();  // it waits for something of the host's; wake() ends it
+    void quantum_used(int units); // time it ran
+
+    int set_base(PassThread *t, int increment); // KeSetBasePriorityThread: the increment before
+    int suspend(PassThread *t);                 // the count before; -1: it is at its limit, unchanged
+    int resume(PassThread *t);                  // the count before
+
+    // Objects of the program's memory: a DISPATCHER_HEADER, Type at +0 and SignalState at +4
+    bool wait_object(PassThread *t, void *object, int64_t due); // true: satisfied at once
+    void wait_time(PassThread *t, int64_t due);
+    void wait_key(PassThread *t, const void *key);              // the port's own: until pulse(key)
+    int32_t set_event(void *object, int increment);             // KeSetEvent: the state before
+    void timer_expired(void *object);
+    int32_t release_semaphore(void *object, int increment, int32_t adjustment);
+    void pulse(const void *key, int increment);
+    void wake(PassThread *t, int32_t status, int increment);
+    int64_t expire(int64_t now); // ends the waits due by now; when the next is due, 0: none is
+
+private:
+    PassThread *head_[32] = {}, *tail_[32] = {};
+    std::vector<PassThread *> waiting_; // in the order their waits began
+
+    void insert(PassThread *t, bool front);
+    void unlink(PassThread *t);
+    PassThread *find_ready(int lowest);
+    void ready(PassThread *t);
+    void run(PassThread *t);
+    void leave_cpu();
+    void set_priority(PassThread *t, int priority);
+    void wait_test(void *object, int increment);
+};

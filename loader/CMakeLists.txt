@@ -109,6 +109,8 @@ add_library(hayabusa SHARED
   src/xdk/x4928.cpp
   src/xdk/xdk.cpp
   src/kernel/cri_lock.cpp
+  src/kernel/pass.cpp
+  src/kernel/pass_rules.cpp
   src/kernel/starve_guard.cpp
   src/d3d/device.cpp
   src/d3d/frame_clock.cpp
@@ -330,6 +332,13 @@ target_include_directories(status_dos_test PRIVATE src)
 target_compile_options(status_dos_test PRIVATE /W3 /utf-8 /EHsc)
 add_custom_command(TARGET status_dos_test POST_BUILD COMMAND status_dos_test COMMENT "status_dos test")
 add_dependencies(hayabusa status_dos_test)
+
+# The console's rules for which thread runs (kernel/pass_rules.cpp), alone (tests/pass_rules_test.cpp; docs/49)
+add_executable(pass_rules_test ../tests/pass_rules_test.cpp src/kernel/pass_rules.cpp)
+target_include_directories(pass_rules_test PRIVATE src)
+target_compile_options(pass_rules_test PRIVATE /W3 /utf-8 /EHsc)
+add_custom_command(TARGET pass_rules_test POST_BUILD COMMAND pass_rules_test COMMENT "pass rules test")
+add_dependencies(hayabusa pass_rules_test)
 
 # The keyboard's two players and the players' pad remapping (input/padkeys.cpp), alone, with a keyboard of its own
 # (tests/padkeys_test.cpp, from doa-native: DOA's release ran it)

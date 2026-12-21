@@ -12,6 +12,7 @@
 #pragma once
 
 #include "common.h"
+#include "kernel/pass_rules.h"
 
 #include <atomic>
 #include <vector>
@@ -54,6 +55,8 @@ struct XThread {
     HANDLE hold_timer = nullptr;
     LARGE_INTEGER held_since = {}; // when it was kept back (the log's "let go after ... ms")
     volatile long held = 0;
+    PassThread pass;         // its place in the pass scheduler, and what it sleeps on there (kernel/pass.h)
+    HANDLE pass_go = nullptr;
     uint32_t start_routine = 0, start_context = 0, system_routine = 0;
     char name[32] = {};
 };
@@ -69,6 +72,7 @@ XThread *xthread_current();                // current context, creating one for 
 XThread *xthread_current_or_null();
 XThread *xthread_from_kthread(const void *kthread);
 XThread *xthread_from_handle(HANDLE h);
+XThread *xthread_by_tid(DWORD host_tid);
 void xthread_register(XThread *t);
 std::vector<XThread *> xthread_all();
 bool strict_thread_order(); // the game relies on the console's thread order and has it here (kernel/k_thread.cpp)
