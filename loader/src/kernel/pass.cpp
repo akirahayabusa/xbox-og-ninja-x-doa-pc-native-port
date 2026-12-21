@@ -477,6 +477,7 @@ bool start()
         logf("[pass] no threads for its clock (error %lu): the game's threads run as without it", GetLastError());
         return false;
     }
+    if (g_cfg.pass_trace) g_rules.clock = now_100ns;
     g_charged = now_100ns();
     g_on = true;
     xd3d::thunk_exit_check(&g_switch_due, &g_check_saved);

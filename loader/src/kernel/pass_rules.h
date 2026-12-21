@@ -38,6 +38,7 @@ struct PassThread {
     void *owner = nullptr;   // the scheduler's
     PassThread *prev = nullptr, *next = nullptr; // its ready list
     PassThread *grant_next = nullptr;
+    int64_t ready_at = 0, ready_time = 0; // with a clock: since when it could run without running; that time, summed
 };
 
 class PassRules {
@@ -53,6 +54,7 @@ public:
     PassThread *standby = nullptr;
     uint32_t runs = 0;             // how often another thread began to run
     PassThread *granted = nullptr; // threads that may go on since the caller last took this list (grant_next)
+    int64_t (*clock)() = nullptr;  // tests: with one, each thread's ready_time is kept
 
     void create(PassThread *t, bool suspended);
     void end(); // the current one ends

@@ -1,6 +1,7 @@
 #include "kernel/pass_rules.h"
 
 #include <algorithm>
+#include <utility>
 
 namespace {
 
@@ -57,6 +58,7 @@ void PassRules::insert(PassThread *t, bool front)
 {
     const int p = t->priority;
     t->state = PassThread::kReady;
+    if (clock && !t->ready_at) t->ready_at = clock();
     t->prev = front ? nullptr : tail_[p];
     t->next = front ? head_[p] : nullptr;
     (t->prev ? t->prev->next : head_[p]) = t;
@@ -89,6 +91,7 @@ void PassRules::run(PassThread *t)
     if (!t) return;
     runs++;
     t->state = PassThread::kRunning;
+    if (clock && t->ready_at) t->ready_time += clock() - std::exchange(t->ready_at, 0);
     t->grant_next = granted;
     granted = t;
 }
@@ -223,6 +226,7 @@ int PassRules::set_base(PassThread *t, int increment)
 // end takes one step of a boost back. (KiUnwaitThread's PriorityDecrement, +0x72, is only ever written 0 in this kernel.)
 void PassRules::wake(PassThread *t, int32_t status, int increment)
 {
+    if (clock && !t->foreign && !t->ready_at) t->ready_at = clock();
     waiting_.erase(std::remove(waiting_.begin(), waiting_.end(), t), waiting_.end());
     t->status = status | (t->abandoned ? kAbandoned : 0);
     t->abandoned = false;
