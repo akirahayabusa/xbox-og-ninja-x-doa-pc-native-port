@@ -14,6 +14,8 @@
 // file except load and save.
 #pragma once
 
+#include "padlayout.h"
+
 #include <string>
 #include <utility>
 #include <vector>
@@ -27,6 +29,8 @@ struct File {
 
 // The games' sections, in file order (shared/known_games.inc)
 const std::vector<const char *> &game_sections();
+// A game's two keyboard players' default keys (kp1_*, kp2_*), one table for its program and the launcher
+const padlayout::PlayerKeys &player_keys(const char *section);
 // A key all games share (lives in the head)
 bool is_global(const std::string &key);
 // Whether a game's section keeps this line when the old values are shared out (a key or value the game does not
@@ -56,5 +60,10 @@ void set_line(File &f, const char *section, const std::string &key, const std::s
 // The one-time change of a file without sections: every game a section with the old values that apply to it, the
 // head left with its comments and the global keys. Nothing when the file has sections already.
 void split_old_values(File &f);
+// A game that got a second keyboard player and a remapping for each pad (it lacks kb_* now: Tenchu 3, since 1.2.4): the
+// keys its one player had changed (kb_*) become player 1's (kp1_*), each taken from player 2 where that player has it by
+// default, and its pads' one remapping (padmap_*) every pad's (pad1_* .. pad4_*). The old lines stay for an older version.
+// Nothing where the old values are the defaults, nor once the section has a line of the new kind. load does this.
+void carry_player_keys(File &f);
 
 } // namespace hini

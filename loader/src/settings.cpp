@@ -45,6 +45,7 @@ void settings_cli_flag(const char *key, const std::string &value) { g_flag_lines
 void settings_load(const char *section)
 {
     if (section) g_section = section;
+    padkeys::set_player_defaults(hini::player_keys(g_section.c_str())); // before its lines: each replaces one
     // --background (scripted runs) reads no hayabusa.ini, so a test's settings come only from its command line; --set
     // gives any of them in hayabusa.ini's own form (2026-11-16: a settings sweep wrote hayabusa.ini, and every run of it
     // ran with the defaults)

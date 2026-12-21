@@ -31,9 +31,9 @@ const saves::SignedPart kDoaxParts[2] = {{0x08, 0x60, 0x2178}, {0x21e0, 0x2238, 
 const saves::Signing kSignDoax[] = {{L"doaxuser.dat", 0x2ba8, true, kDoaxParts, 2}, {}};
 
 const SeriesInfo kSeries[] = {
-    {L"\x5FCD\x8005\x9F99\x5251\x4F20", L"NINJA GAIDEN", 26, Str::SeriesNg, Str::SeriesNg, L"last_ng", kBlack},
-    {nullptr, L"DEAD OR ALIVE", 25, Str::SeriesDoaTab, Str::SeriesDoa, L"last_doa", kDoa2}, // 2 Ultimate first, as its launcher had it
-    {nullptr, L"TENCHU", 26, Str::SeriesTenchu, Str::SeriesTenchu, L"last_tenchu", kTenchu3},
+    {L"\x5FCD\x8005\x9F99\x5251\x4F20", L"NINJA GAIDEN", 26, Str::SeriesNg, L"last_ng", kBlack},
+    {nullptr, L"DEAD OR ALIVE", 25, Str::SeriesDoa, L"last_doa", kDoa2}, // 2 Ultimate first, as its launcher had it
+    {nullptr, L"TENCHU", 26, Str::SeriesTenchu, L"last_tenchu", kTenchu3},
 };
 
 // Ninja Gaiden's launcher.ini keys hold the default.xbe's path (game, game_ng04), Dead or Alive's the folder (game_dou,
@@ -116,20 +116,20 @@ const GameInfo kGames[] = {
     }(),
     [] { // Tenchu 3 (project/docs/40): its Japanese, US and European discs. As its program (loader games/tenchu/programs.cpp):
          // launcher.ini game_tenchu3 holds the folder, the program its default.xbe (the European one starts UK.xbe or
-         // France.xbe by the console's language). A port for each pad (its versus play), the keyboard player 1's
-         // (the loader's default), no communicator; Xbox Live: the Online switch (the user signed in to Insignia and saw the
+         // France.xbe by the console's language). A port for each pad and two keyboard players (its co-op and
+         // versus; loader games/tenchu/tenchu.cpp), no communicator; Xbox Live: the Online switch (the user signed in to Insignia and saw the
          // leaderboards on the US disc, 2026-12-13, run/t3_online), no UPnP (no matches between players known);
-         // nothing known to sign its saves, so no re-sign; no key art of its own yet (the user's pictures to come)
+         // nothing known to sign its saves, so no re-sign; the US disc's title screen behind it
         GameInfo g = {};
         g.series = kSeriesTenchu; g.key = L"tenchu3"; g.section = "tenchu3"; g.exe = L"Tenchu Return from Darkness.exe";
         g.folder_key = L"game_tenchu3"; g.key_holds_folder = true; g.folder = L"game_tenchu3"; g.xbe = L"default.xbe";
         g.title_id = L"46530005"; g.log = L"tenchu3.log"; g.brand = L"RETURN FROM DARKNESS";
         g.kicker = L"TENCHU 3  \x00B7  NATIVE PC PORT"; g.tab = Str::TabTenchu3; g.name = Str::NameTenchu3;
         g.title = Str::TitleTenchu3; g.subtitle = Str::SubTenchu3; g.is_this = Str::GameIsTenchu3;
-        g.help_from_image = Str::HelpFromImageTenchu3; g.hero = 0; g.hero_h = 450; g.extra = Extra::None;
+        g.help_from_image = Str::HelpFromImageTenchu3; g.hero = IDR_HERO_TENCHU3; g.hero_h = 506; g.extra = Extra::None;
         g.buffer_w = 640; // all four programs, the European disc's (PAL) too: run/t3_snd7, t3_us1, t3_eu2, t3_fr2
         g.aspects = kAspectsTenchu; g.aspect_count = 1; g.aspect_note = Str::AspectNoteTenchu3;
-        g.pad_ports = true; g.online = true;
+        g.pad_ports = g.two_boards = true; g.online = true;
         return g;
     }(),
 };

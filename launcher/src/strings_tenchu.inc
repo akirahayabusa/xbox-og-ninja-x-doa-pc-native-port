@@ -126,24 +126,62 @@ X(HelpOnline,
   L"用你自己的 Insignia 账号在游戏标题菜单的「XBOX LIVE」里登录、查看排行榜。游戏用的是存档目录里的主机身份（online_eeprom.bin）和账号（online_accounts.bin），有两种来源：在本页「新建主机」再「注册主机」；或点「从 xemu 导入」，复制你在 xemu 里注册好的那台主机和它的账号（xemu 的文件只读，不会被修改，也不会上传到别处）。\n\n"
   L"存档目录里的 online_eeprom.bin 就是你的主机身份：不要把它发给别人。\n\n"
   L"默认关闭；关闭时游戏看到的是一台没插网线的主机，选「XBOX LIVE」会提示没有账号，按 B 返回。用的是从 xemu 导入的主机时，xemu 在运行就不会开联网，因为同一台主机不能同时登录两次。\n\n"
-  L"实测：美版登录和排行榜正常；日版、欧版的联网还没有测过。",
+  L"实测：美版登录和排行榜正常；日版、欧版的联网还没有测过。\n\n" UPDATE_FAILED_ZH,
   L"Sign in with your own Insignia account in XBOX LIVE on the game\u2019s title menu and see the leaderboards. The game uses the console identity (online_eeprom.bin) and accounts (online_accounts.bin) in the save folder, from either of two places: New console, then Register, on this page; or Import, which copies the console you registered in xemu and its accounts (xemu\u2019s files are only read, never changed or sent anywhere).\n\n"
   L"online_eeprom.bin in the save folder is your console\u2019s identity: do not give it to anyone.\n\n"
   L"Off by default; off, the game sees a console with no network cable: XBOX LIVE says there is no account, and B goes back. With a console imported from xemu, the port stays offline while xemu runs, since one console cannot sign in twice.\n\n"
-  L"Tested: signing in and the leaderboards on the US disc; the Japanese and European discs\u2019 online play is not tested yet.")
+  L"Tested: signing in and the leaderboards on the US disc; the Japanese and European discs\u2019 online play is not tested yet.\n\n" UPDATE_FAILED_EN)
+// The Controls page: two keyboard players and a remapping for each pad, as Dead or Alive's (GameHooks::two_boards)
+X(ResetControls,
+  L"把「控制」页恢复为默认：两位玩家的键盘用默认键位，手柄按钮不重映射，每个手柄一位玩家。\n"
+  L"\n"
+  L"按「保存」后才会生效；其他页的设定不受影响。",
+  L"Back to the Controls page's defaults: both players' default keys, no remapped controller buttons, a player "
+  L"for each controller.\n"
+  L"\n"
+  L"It takes effect once saved; the other pages keep their settings.")
+X(HelpKeyboard,
+  L"两位玩家可以同时用一个键盘，各有自己的键位，始终都有效。每个按键会直接按下手柄上对应的输入，每个输入可以设两个键；同一个键只能给一位玩家的一个输入。\n"
+  L"\n"
+  L"这一作走路用左摇杆，十字键是换道具，所以默认键位和死或生不同：玩家 1 用 WASD 移动，T G F H 换道具，Y M U P 是右摇杆（上下左右），J K L I 是 X Y A B，O 是左扳机，Q 是右扳机，B 是 Start；玩家 2 用方向键移动，Delete 和 Page Down 换道具，小键盘 1 2 3 5 是 X Y A B，4 6 是扳机，9 0 / * 是右摇杆，+ 是 Start。"
+  L"没有小键盘时，玩家 2 还可以用 , . / ; 和 [ ]，' 是 Start。用小键盘要打开 NumLock。\n"
+  L"\n"
+  L"键盘与手柄可以同时使用；只有游戏窗口在最前面时按键才有效。普通键盘同时按下很多键时可能漏键，这是键盘本身的限制。",
+  L"Two players can share one keyboard, each with keys of their own, both always active. A key presses the "
+  L"controller's input directly, two keys an input at most; one key belongs to one input of one player.\n"
+  L"\n"
+  L"Defaults: this game walks with the left stick and changes items with the D-pad, so they differ from Dead or Alive\u2019s: player 1 moves with WASD, T G F H are the D-pad (items), Y M U P the right stick (up, down, left, right), J K L I are X Y A B, O the left trigger, Q the right, B is Start; player 2 moves "
+  L"with the arrows, Delete and Page Down change the item, number pad 1 2 3 5 are X Y A B, 4 6 the triggers, 9 0 / * the right stick, + is Start. Without a number pad player "
+  L"2 also has , . / ; and [ ], with ' as Start. The number pad needs NumLock on.\n"
+  L"\n"
+  L"Keyboard and controllers work together; keys count only while the game window is in front. Ordinary keyboards "
+  L"miss keys when many are held at once.")
+X(HelpPad,
+  L"四位玩家的手柄各有一份设置：谁是几 P，看下面「手柄分配」的列表。\n\n指定游戏里的每个按钮由手柄上的哪个按钮来按，例如把防御移到 LB/RB 习惯的位置。要交换两个按钮（如 A 与 B），两行都要改：A 行选 B，B 行选 A；只改一行时，那个手柄按钮会同时按下两个游戏按钮。改动只对这个游戏有效，不影响 Windows 和其他游戏。\n\n"
+  L"Xbox 手柄的黑键 / 白键对应 PC 手柄的 RB / LB（肩键）。\n\n"
+  L"支持的手柄：Xbox 与其他 XInput 手柄；PS3 / PS4 / PS5 手柄（PS3 需装驱动）、Switch Pro 手柄、Joy-Con（一对或单只）、"
+  L"DirectInput 手柄与老手柄的 USB 转接器。按键按位置对应 Xbox 布局：最下面的键是 A、右边的键是 B，PS 手柄的触摸板按下等于 Back。",
+  L"Each of the four players\u2019 controllers has settings of its own: the list under “Controller ports” shows which is whose.\n\n"
+  L"Chooses which controller button presses each of the game\u2019s buttons, for example moving guard to where your hands expect it. To "
+  L"swap two buttons (A and B, say) change both rows: B for A and A for B; with one row changed, that controller button presses "
+  L"both game buttons. It applies to this game only, not to "
+  L"Windows or other games.\n\nThe Xbox controller\u2019s Black / White buttons are the PC controller\u2019s RB / LB (shoulder buttons).\n\n"
+  L"Supported controllers: Xbox and other XInput pads; PS3 / PS4 / PS5 controllers (PS3 needs its driver), the Switch Pro "
+  L"Controller, Joy-Cons (a pair or one), DirectInput pads and USB adapters for older pads. Buttons follow the Xbox layout by "
+  L"position: the bottom one is A, the right one B; a PlayStation pad\u2019s touchpad click is Back.")
 X(HelpPorts,
-  L"本地双人对战每人一个手柄。下面列出现在接着的手柄和它们是几 P，按一下手柄上的键，对应的那一行会亮。\n\n"
-  L"谁是 1P 由游戏定：在菜单里按 A 选模式的手柄是 1P，选双人模式后，另一个手柄按 START 就是 2P。下面的号码是插在 Xbox 的第几个口。\n\n"
+  L"双人合作和双人对战每人一个手柄或一套键盘按键。下面列出现在接着的手柄和它们是几 P，按一下手柄上的键，对应的那一行会亮。\n\n"
+  L"谁是 1P 由游戏定：在菜单里按 A 选模式的手柄是 1P，选双人模式后，另一个手柄按 START 就是 2P（用键盘的，按那位玩家的 Start 键）。下面的号码是插在 Xbox 的第几个口。\n\n"
   L"怎么分：Xbox 类手柄在前，PS、Switch 和其他手柄在后，依次是 1P、2P、3P、4P。游戏中途接上的手柄拿空着的最小号码；拔掉的位置空出来，其他人不变，再插回来会补上。\n\n"
-  L"「交换 1P / 2P」：第一个手柄换到 2 号口。只有一个手柄、想和键盘两个人玩时要点它：键盘和手柄才各占一个口。\n\n"
+  L"「交换 1P / 2P」：第一个手柄换到 2 号口。只有一个手柄时，它就是 2P，1P 用键盘。\n\n"
   L"「都控制玩家 1」：所有手柄都按玩家 1 的按钮。\n\n"
-  L"键盘始终在 1 号口。按钮重映射对所有手柄都有效。\n\n"
+  L"键盘的两位玩家（1P 和 2P）始终有效，不受这里影响，所以一个手柄加键盘、或者只用键盘，都能两个人玩。每位玩家的手柄各有自己的按钮重映射。\n\n"
   L"不要同时开着 DS4Windows 这类转换工具：它会再造出一个虚拟手柄，同一个手柄就占了两位玩家（按一个键，列表里亮两行）。",
-  L"In the game's two-player versus each player has a controller. Below are the controllers connected now and whose they are; press a button and its line lights up.\n\n"
-  L"The game decides who is player 1: the controller whose A picks the mode in the menu. In a two-player mode, another controller's START joins as player 2. The numbers below are the Xbox's ports.\n\n"
+  L"In co-op and versus each player has a controller or a set of keys. Below are the controllers connected now and whose they are; press a button and its line lights up.\n\n"
+  L"The game decides who is player 1: the controller whose A picks the mode in the menu. In a two-player mode, another controller's START joins as player 2 (on the keyboard, that player's Start key). The numbers below are the Xbox's ports.\n\n"
   L"The rule: Xbox-type controllers first, then PlayStation, Switch and others, as players 1, 2, 3 and 4. One plugged in during a game takes the lowest free number; "
   L"unplugged, its place is free and the others stay, and plugged in again it fills it.\n\n"
-  L"“Swap 1P / 2P”: the first controller goes to port 2. Choose it to play as two with one controller and the keyboard: each then has a port of its own.\n\n"
+  L"“Swap 1P / 2P”: the first controller goes to port 2. A single controller is then player 2, with player 1 on the keyboard.\n\n"
   L"“All are player 1”: every controller presses player 1's buttons.\n\n"
-  L"The keyboard is always on port 1. Remapped buttons apply to every controller.\n\n"
+  L"The keyboard's two players are always there, whatever is chosen, so one controller and the keyboard, or the keyboard alone, are enough for two. Each player's controller has its own remapped buttons.\n\n"
   L"Leave out converters such as DS4Windows: they add a virtual controller, so one controller takes two players' places (one press lights two lines).")

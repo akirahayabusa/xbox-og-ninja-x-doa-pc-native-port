@@ -424,10 +424,11 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int show)
         if (!wcscmp(argv[i], L"--hits") && i + 1 < argc) g_hits_out = argv[i + 1]; // with --snap: the click areas (write_hits)
         if (!wcscmp(argv[i], L"--page") && i + 1 < argc) // tests: the window opens on page N (tools/launcher_clicks.ps1)
             g.page = (Page)std::min(std::max(_wtoi(argv[i + 1]), 0), kPageCount - 1);
-        if (!wcscmp(argv[i], L"--show-list") && i + 1 < argc) { // with --snap: a drop-down list open (gpu | res | mode | aspect | window | padmapN)
+        if (!wcscmp(argv[i], L"--show-list") && i + 1 < argc) { // with --snap: a drop-down list open (gpu | series | res | mode | aspect | window | padmapN)
             const wchar_t *v = argv[i + 1];
             if (!wcsncmp(v, L"padmap", 6) && v[6]) g.list_open = kHitPadMap + _wtoi(v + 6) * 16;
             else g.list_open = !wcscmp(v, L"gpu")    ? kHitGpu
+                             : !wcscmp(v, L"series") ? kHitSeries
                             : !wcscmp(v, L"mode")   ? kHitMode
                             : !wcscmp(v, L"aspect") ? kHitAspect
                             : !wcscmp(v, L"window") ? kHitWin

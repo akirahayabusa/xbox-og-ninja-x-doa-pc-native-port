@@ -71,3 +71,13 @@ into the launcher as Ninja Gaiden's pictures are (that launcher read them from a
 20 hex): `hero_doa1.jpg` `cdd5430d21e97fec756d`, `hero_doa2.jpg` `a7c258cd8c29bf0af82d`, `hero_doa3.jpg`
 `20cd142f6bea3aa84791`, `hero_doax.jpg` `ab3b99a290862b757f00`. The artwork is Koei Tecmo's, used here only as the
 interface of a non-commercial fan port.
+
+## `hero_tenchu3.jpg`: Tenchu 3's
+
+The US game's title screen (the logo on red wood), captured from the user's own disc running in the port (2026-12-21,
+`--scale 4 --aniso 16`, 1720x1290, a moment "PRESS START BUTTON" was faded out), at the author's request the same day
+("天诛的预览图就用美版标题界面，截出标题部分"). The screen from y 205 to 990 (above the copyright notice), scaled to 1040 wide,
+is at the top right of an 1800x1012 canvas, so the logo stands above the page's title in both languages; the left and what is
+below go on with the screen's own plain wood (x 200-1500, y 600-960), mirrored; brightened 1.5 times, since the launcher draws it
+at 0.62 over its dark page (JPEG quality 92). SHA-256 (first 20 hex): `9f97e2245228d14e8d70`. The artwork is its rights holders' (FromSoftware, K2,
+Activision), used here only as the interface of a non-commercial fan port.

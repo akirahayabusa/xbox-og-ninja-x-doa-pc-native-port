@@ -317,6 +317,7 @@ void read_press_file(uint32_t now_ms)
                     else if (k == "ffpdebug") g_cfg.ffp_debug = (unsigned)atoi(line.c_str() + c + 1);
                     else if (k == "zmode") g_cfg.zmode = atoi(line.c_str() + c + 1);
                     else if (k == "texcheck") g_cfg.tex_every_frame = v;
+                    else if (k == "texhash") g_cfg.tex_hash_moving = v;
                     else if (k == "texperiodic") g_cfg.tex_periodic = v;
                     else if (k == "ring") g_cfg.draw_ring = v;
                     else if (k == "zview8") g_cfg.zview8 = v;
@@ -341,6 +342,7 @@ void read_press_file(uint32_t now_ms)
                     else if (k == "drawcopy") g_cfg.draw_copy = v;
                     else if (k == "msstencil") g_cfg.ms_stencil = v;
                     else if (k == "keeppics") g_cfg.keep_pictures = v;
+                    else if (k == "lockwrites") g_cfg.lock_writes = v;
                     else if (k == "rtunbind") g_cfg.rt_unbind_epoch = v;
                     else if (k == "frontwritten") g_cfg.front_written = v;
                     else if (k == "progw") g_cfg.vs_tex_w = v;

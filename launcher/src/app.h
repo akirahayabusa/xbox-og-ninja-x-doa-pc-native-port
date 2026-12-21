@@ -190,7 +190,7 @@ enum {
     kHitDupRemove = 1900, // + row of the Saves page's same-number list (App::dup_rows): its Remove
     kHitUninstall = 2000, // Ninja Gaiden 2004's content to uninstall: its drop-down list (+ 1 + row)
     kHitModule = 3000, // + GameId: the game switch
-    kHitSeries = 3010, // + Series: the series switch
+    kHitSeries = 3010, // the series' drop-down list (+ 1 + Series)
     kHitLibrary = 3020, // + GameId: a row of the Install page's list of the games
     kHitCopyFrom = 3030, // a settings page's Copy from list (+ 1 + row)
     kHitShortcut = 3040, // + GameId: its desktop shortcut (the Install page's list of the games)
@@ -212,6 +212,7 @@ constexpr StartToggle kStartToggles[] = {
 constexpr int kDupRowsMax = 60; // same-number rows with a Remove button (30 numbers; more than two a number is rare)
 // Ids in a range must not run into the next fixed id (2.2.8's kHitClearCache once put Export on Open folder's 500).
 static_assert(kHitClearCache < kHitOpenSaves && kHitExport < kHitRestore, "button ids overlap");
+static_assert(kHitModule + kGameCount <= kHitSeries && kHitSeries + 1 + kSeriesCount <= kHitLibrary, "button ids overlap");
 static_assert(kHitDeleteAccount + 8 <= kHitDupRemove && kHitPadMap + 16 * 16 + 16 < kHitDupRemove && kHitDupRemove + kDupRowsMax <= kHitUninstall, "button ids overlap");
 constexpr int kMsaaLevels[3] = {2, 4, 8}; // the anti-aliasing list's MSAA rows (hayabusa.ini msaa)
 // Render resolution: "the window's size" or 1x to 10x the game's buffer (GameInfo::buffer_w x buffer_h: the one it

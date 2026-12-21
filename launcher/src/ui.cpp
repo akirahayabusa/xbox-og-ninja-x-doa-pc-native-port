@@ -369,7 +369,7 @@ void Painter::background()
     }
 }
 
-// Where a game has no key art (Tenchu 3 until the user picks a picture of theirs): thin gold stripes at 45 degrees and the
+// Where a game has no key art (a new game's page until it has a picture): thin gold stripes at 45 degrees and the
 // series' Latin name large and faint, under the same fades as the art, so the page keeps its shape and look
 void Painter::no_art(D2D1_RECT_F r)
 {
@@ -398,34 +398,17 @@ void Painter::nav()
         text(se.latin_name, {28, 24, kNavW - 4, 64}, se.latin_size, kBone, 1.0f, DWRITE_FONT_WEIGHT_BLACK, L"Segoe UI");
     text(game().brand, {29, 64, kNavW - 12, 82}, 11.5f, kGold, 1.0f,
          DWRITE_FONT_WEIGHT_SEMI_BOLD, L"Segoe UI", DWRITE_TEXT_ALIGNMENT_LEADING, 2.2f);
-    // the series (all always: another's install page is a click away, docs/37 §2), one row as wide as the games' two
-    // columns (28 to 208): each cell its name's width and an even share of the rest, so no name wraps or is cut
-    // (ui-ux-pro-max, Compact Label Overflow); the names a size smaller, down to 10, if they would not fit so
+    // the series, a drop-down list as wide as the games' two columns (28 to 208; the user, 2026-12-21, in place of the
+    // names side by side): all always, another's install page is a click away (docs/37 §2)
     {
-        const float left = 28, right = 208, gap = 4, min_pad = 12;
-        float w[kSeriesCount], sum = 0, size = 12;
-        for (;; size -= 0.5f) {
-            sum = 0;
-            for (int i = 0; i < kSeriesCount; i++) sum += w[i] = measure(S(kSeries[i].tab), size, DWRITE_FONT_WEIGHT_SEMI_BOLD);
-            if (sum + kSeriesCount * min_pad + (kSeriesCount - 1) * gap <= right - left || size <= 10) break;
-        }
-        const float pad = (right - left - (kSeriesCount - 1) * gap - sum) / kSeriesCount;
-        float x = left;
-        for (int i = 0; i < kSeriesCount; i++) {
-            D2D1_RECT_F r = {x, 90, i == kSeriesCount - 1 ? right : x + w[i] + pad, 112};
-            x = r.right + gap;
-            bool on = game().series == i, hov = g.hover == kHitSeries + i;
-            g_hits.push_back({kHitSeries + i, r, [i] { switch_series(i); }});
-            if (on) fill(r, kGold, 0.10f, 11);
-            stroke(r, on ? kGold : kInk3, on ? 0.8f : 1.0f, 11);
-            text(S(kSeries[i].tab), r, size, on || hov ? kBone : kAsh, 1.0f,
-                 on ? DWRITE_FONT_WEIGHT_SEMI_BOLD : DWRITE_FONT_WEIGHT_NORMAL, nullptr, DWRITE_TEXT_ALIGNMENT_CENTER);
-        }
+        std::vector<ListRow> rows;
+        for (int i = 0; i < kSeriesCount; i++) rows.push_back({S(kSeries[i].name)});
+        drop_list(kHitSeries, 28, 88, {180, 180, 0, 0}, rows[game().series], rows, game().series, L"", [](int i) { switch_series(i); });
     }
     // its games, two to a row (Ninja Gaiden: Black | 2004; Dead or Alive: 1U 2U / 3 X)
     for (int i = 0, n = 0; i < kGameCount; i++) {
         if (kGames[i].series != game().series) continue;
-        const float bx = 28.0f + (n % 2) * 92, by = 120.0f + (n / 2) * 28;
+        const float bx = 28.0f + (n % 2) * 92, by = 128.0f + (n / 2) * 28;
         n++;
         D2D1_RECT_F r = {bx, by, bx + 88, by + 24};
         bool on = g.module == i, hov = g.hover == kHitModule + i;
@@ -435,10 +418,10 @@ void Painter::nav()
         text(S(kGames[i].tab), r, 12.5f, on || hov ? kBone : kAsh, 1.0f,
              on ? DWRITE_FONT_WEIGHT_SEMI_BOLD : DWRITE_FONT_WEIGHT_NORMAL, nullptr, DWRITE_TEXT_ALIGNMENT_CENTER);
     }
-    fill({28, 182, 64, 184}, kBlood);
+    fill({28, 190, 64, 192}, kBlood);
     // pages (where they start: the same for every series, under Dead or Alive's two rows of games)
     for (int i = 0; i < kPageCount; i++) {
-        D2D1_RECT_F r = {12, 196.0f + i * 48, kNavW - 13, 196.0f + i * 48 + 44};
+        D2D1_RECT_F r = {12, 203.0f + i * 48, kNavW - 13, 203.0f + i * 48 + 44};
         g_hits.push_back({i, r, [i] { show_page((Page)i); }});
         bool sel = g.page == i, hov = g.hover == i;
         if (sel) {
@@ -477,10 +460,10 @@ void Painter::button(int id, D2D1_RECT_F r, const std::wstring &label, bool prim
         gradient(r, {0, r.top}, rgb(hov ? 0xe0484f : kBlood), {0, r.bottom}, rgb(hov ? 0xb82e37 : 0xa8262f));
         stroke(r, 0xe0484f, 0.9f);
     } else {
-        fill(r, hov ? kInk3 : kInk, enabled ? 0.85f : 0.5f);
+        fill(r, hov ? kInk3 : kInk, 0.96f); // nearly solid: read over bright key art too
         stroke(r, hov ? kGold : kInk3, enabled ? 1.0f : 0.6f);
     }
-    text(label, r, primary ? 15.5f : 13.5f, enabled ? kBone : kAsh, enabled ? 1.0f : 0.6f,
+    text(label, r, primary ? 15.5f : 13.5f, enabled ? kBone : kAsh, enabled ? 1.0f : 0.75f,
          primary ? DWRITE_FONT_WEIGHT_SEMI_BOLD : DWRITE_FONT_WEIGHT_NORMAL, nullptr, DWRITE_TEXT_ALIGNMENT_CENTER);
 }
 
@@ -855,7 +838,7 @@ void Painter::drop_list(int id, float x, float y, const ListShape &sh, const Lis
 {
     D2D1_RECT_F box = {x, y, x + sh.box_w, y + 32};
     bool open = g.list_open == id, hov = g.hover == id || open;
-    fill(box, hov ? kInk3 : kInk, 0.9f, 3);
+    fill(box, hov ? kInk3 : kInk, 0.96f, 3);
     stroke(box, hov ? kGold : kInk3, 1.0f, 3);
     // the choice keeps its whole width; the dimmer detail takes what is left (trimmed when long: 16:10's note)
     const float a_full = std::min(box.left + 12 + measure(shown.a, 13.5f, DWRITE_FONT_WEIGHT_SEMI_BOLD) + 2, box.right - 34);
@@ -970,6 +953,8 @@ void Painter::draw()
     g_tips.clear();
     background();
     nav();
+    const std::function<void()> nav_list = std::move(overlay); // the series' list, open: over everything, not cut at the page's edge
+    overlay = nullptr;
     // the page, moved up by how far it is scrolled and kept right of the navigation; its hits moved with it after
     const size_t first_hit = g_hits.size();
     const float sc = g.page_scroll;
@@ -990,7 +975,7 @@ void Painter::draw()
     if (overlay) overlay(); // an open drop-down list, over the page
     // A list still open whose box this page does not draw (left open by another page): as with any open list, a click
     // anywhere only closes it
-    else if (g.list_open) g_hits.push_back({kHitListClose, {0, 0, kW, kH}, close_list});
+    else if (g.list_open && !nav_list) g_hits.push_back({kHitListClose, {0, 0, kW, kH}, close_list});
     measuring = false;
     rt->SetTransform(D2D1::Matrix3x2F::Identity());
     rt->PopAxisAlignedClip();
@@ -1011,6 +996,7 @@ void Painter::draw()
         fill({kW - 9, top, kW - 3, top + track}, kInk3, 0.5f, 3);
         fill({kW - 9, y, kW - 3, y + thumb}, kBone, 0.55f, 3);
     }
+    if (nav_list) nav_list();
     if (g.help) help_panel();
     if (g.ask) ask_panel();
     if (!g.help && !g.ask) tip_box();

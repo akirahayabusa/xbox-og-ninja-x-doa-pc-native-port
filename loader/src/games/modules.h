@@ -26,6 +26,9 @@ void install_live_boxes(const PatchSites &s);
 void install_cpu_textures(uint32_t text_va, uint32_t text_size); // the ripple textures made on the CPU, made once, then copied (ngb_cpu_textures.cpp)
 void install_saved_volumes(uint32_t text_va, uint32_t text_size); // the saved sound volumes at a cold start (ngb_sound_boot.cpp)
 
+// Tenchu 3 (games/tenchu/tenchu.cpp): two players on one keyboard
+void install_tenchu(const GameInstall &g);
+
 // Dead or Alive 1, 2 Ultimate, 3 and Xtreme (games/doa/doa.cpp): Ultimate's disc marker and saves' address, Xtreme's
 // soundtracks
 void install_dead_or_alive(const GameInstall &g);

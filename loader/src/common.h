@@ -206,6 +206,7 @@ struct Config {
     bool ms_copy = true;       // press-file "cfg:mscopy:0": CopyRects counts a multisampled back buffer in Xbox pixels, not its
                                // samples (d3d/device.cpp bb_samples; Tenchu 3's cutscenes then fill half the screen)
     bool keep_pictures = true; // press-file "cfg:keeppics:0": a Reset drops what the render targets hold (d3d/device.cpp recover_device)
+    bool lock_writes = true; // press-file "cfg:lockwrites:0": a locked back buffer is uploaded even when nothing was written into it (d3d/device.cpp)
     bool ms_stencil = true;    // press-file "cfg:msstencil:0": the 2D with the stencil on is drawn without MSAA too (d3d/draw.cpp begin_draw)
     bool draw_copy = true;     // press-file "cfg:drawcopy:0": scaled copies between host textures by StretchRect, not a draw
     bool rt_unbind_epoch = true; // press-file "cfg:rtunbind:0": a render target left for another does not count as changed, as
@@ -293,6 +294,7 @@ struct Config {
     bool draw_ring = true;        // press-file "cfg:ring:0": indexed draws through DrawIndexedPrimitiveUP again (d3d/draw.cpp)
     bool tex_periodic = false;    // press-file "cfg:texperiodic:1": also re-hash stable textures every 16th frame (write-watch fallback)
     bool tex_every_frame = false; // press-file "cfg:texcheck:1": check every texture's contents every frame (diagnosis of stale images)
+    bool tex_hash_moving = true;  // press-file "cfg:texhash:0": the contents check reads the first dword of each group again (d3d/tex_hash.h)
     int zmode = 3;             // press-file "cfg:zmode:N": fixed-function sampling of a depth-format header (0 depth, 1 bytes, 2 shadow func vs 0, 3 back buffer colour)
     bool no_rdtsc = false;     // --no-rdtsc: leave rdtsc to the host TSC (diagnosis)
     bool host_ffp = false;     // --host-ffp: fixed-function draws use the host's pixel pipeline, not the generated stage shader

@@ -29,8 +29,7 @@ const GameModule kModules[] = {
          return g == Game::DeadOrAlive1 || g == Game::DeadOrAlive2 || g == Game::DeadOrAlive3 || g == Game::DeadOrAliveXtreme;
      },
      install_dead_or_alive},
-    // none of its own yet (project/docs/40: each is added when a run shows it is needed)
-    {"Tenchu", tenchu_programs, register_tenchu_hle, [](Game g) { return g == Game::Tenchu3; }, nullptr},
+    {"Tenchu", tenchu_programs, register_tenchu_hle, [](Game g) { return g == Game::Tenchu3; }, install_tenchu},
 };
 
 template <class F> const StubProgram *find_program(F match)
