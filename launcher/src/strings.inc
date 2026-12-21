@@ -717,8 +717,8 @@ X(InsigniaSite, L"Insignia 官网",
   L"Insignia website")
 X(ResetOnline, L"联网关闭，DNS 查询方式改回「Insignia 公网 DNS」。选好的 EEPROM 与硬盘镜像保留。",
   L"Online off and lookups back to Insignia’s public DNS. The chosen EEPROM and hard disk image stay.")
-X(HelpOnline, L"用你自己的 Insignia 账号在游戏「排行榜」里登录、查看真实榜单。游戏用的是存档目录里的主机身份（online_eeprom.bin）和账号（online_accounts.bin），有两种来源：在本页「新建主机」再「注册主机」；或点「从 xemu 导入」，复制你在 xemu 里注册好的那台主机和它的账号（以后在 xemu 里新建了账号，再导入一次就会补进来，本机已有的账号不受影响；xemu 的文件只读，不会被修改，也不会上传到别处）。\n\n存档目录里的 online_eeprom.bin 就是你的主机身份：不要把它发给别人。\n\n默认关闭；关闭时游戏看不到网络，和以前完全一样。用的是从 xemu 导入的主机时，xemu 在运行就不会开联网，因为同一台主机不能同时登录两次；本机新建的主机不受影响。\n\n性能：集成显卡第 1 章实测，开与关都是 97.7% 的游戏速度，网络只在进入排行榜后才启动。",
-  L"Sign in with your own Insignia account in the game’s Ranking menu and see the real leaderboards. The game uses the console identity (online_eeprom.bin) and accounts (online_accounts.bin) in the save folder, from either of two places: New console, then Register, on this page; or Import, which copies the console you registered in xemu and its accounts (accounts you make in xemu later come over with another Import, the ones here stay as they are; xemu’s files are only read, never changed or sent anywhere).\n\nonline_eeprom.bin in the save folder is your console’s identity: do not give it to anyone.\n\nOff by default; off, the game sees no network, exactly as before. With a console imported from xemu, the port stays offline while xemu runs, since one console cannot sign in twice; a console made here is not affected.\n\nPerformance: measured on integrated graphics in chapter 1, 97.7% game speed both on and off; the network only starts once you open Ranking.")
+X(HelpOnline, L"用你自己的 Insignia 账号在游戏「排行榜」里登录、查看真实榜单。游戏用的是存档目录里的主机身份（online_eeprom.bin）和账号（online_accounts.bin），有两种来源：在本页「新建主机」再「注册主机」；或点「从 xemu 导入」，复制你在 xemu 里注册好的那台主机和它的账号（以后在 xemu 里新建了账号，再导入一次就会补进来，本机已有的账号不受影响；xemu 的文件只读，不会被修改，也不会上传到别处）。\n\n存档目录里的 online_eeprom.bin 就是你的主机身份：不要把它发给别人。\n\n默认关闭；关闭时游戏看不到网络，和以前完全一样。用的是从 xemu 导入的主机时，xemu 在运行就不会开联网，因为同一台主机不能同时登录两次；本机新建的主机不受影响。\n\n性能：集成显卡第 1 章实测，开与关都是 97.7% 的游戏速度，网络只在进入排行榜后才启动。\n\n" UPDATE_FAILED_ZH,
+  L"Sign in with your own Insignia account in the game’s Ranking menu and see the real leaderboards. The game uses the console identity (online_eeprom.bin) and accounts (online_accounts.bin) in the save folder, from either of two places: New console, then Register, on this page; or Import, which copies the console you registered in xemu and its accounts (accounts you make in xemu later come over with another Import, the ones here stay as they are; xemu’s files are only read, never changed or sent anywhere).\n\nonline_eeprom.bin in the save folder is your console’s identity: do not give it to anyone.\n\nOff by default; off, the game sees no network, exactly as before. With a console imported from xemu, the port stays offline while xemu runs, since one console cannot sign in twice; a console made here is not affected.\n\nPerformance: measured on integrated graphics in chapter 1, 97.7% game speed both on and off; the network only starts once you open Ranking.\n\n" UPDATE_FAILED_EN)
 X(HelpDns, L"游戏登录前要先用 DNS 查到 Insignia 服务器的地址。下面两个名字很像，但不是一回事：\n"
     L"· Insignia 公网 DNS：Insignia 架在网上的 DNS 服务器（46.101.64.175），什么都不用装。\n"
     L"· 本地 InsigniaDNS.exe：从 Insignia 下载、在你电脑上运行的小程序，在这台电脑的局域网地址（如 192.168.x.x）上回答查询，127.0.0.1 不行。\n\n"
@@ -1585,8 +1585,7 @@ X(HelpTu,
   L"· 在游戏里登录 Insignia，游戏提示更新时按 A，自动下载安装（和真机一样）。\n"
   L"· 在这里安装：点「选择…」，选别的玩家用「导出」做出的「Dead or Alive Ultimate Update」文件夹"
   L"（也可以选另一个 Xbox 硬盘里的 TDATA\\54430006 或其中的 $u），再点「安装更新」。安装前会核对两个程序的 SHA-256，不是这个版本不会装。\n\n"
-  L"游戏里的更新失败（下载中断、装不上、每次开游戏都又要更新）时：先关掉游戏，删掉存档文件夹里 cache_dou\\Partition5 下的 $t 文件夹"
-  L"（游戏下载更新时的临时文件夹），再开游戏重新更新。存档不在这里，删它不影响存档。\n\n"
+  UPDATE_FAILED_ZH L"\n\n"
   L"更新装在存档所在的 Xbox 硬盘（TDATA\\54430006\\$u），两张光盘共用。\n\n"
   L"「导出」：把装好的更新复制到一个文件夹，给别的玩家安装。\n"
   L"「卸载内容」：删掉更新，之后运行光盘原版；随时可以再装回来。",
@@ -1598,9 +1597,7 @@ X(HelpTu,
   L"· Here: press “Choose…” and choose the “Dead or Alive Ultimate Update” folder another player made with Export "
   L"(or TDATA\\54430006 of another Xbox hard disk, or the $u in it), then press Install. Both programs’ SHA-256 are checked first; "
   L"another build is not installed.\n\n"
-  L"If the update fails in the game (the download stops, it does not install, or the game asks for it again every time): close "
-  L"the game, delete the $t folder in cache_dou\\Partition5 of the save folder (where the game downloads the update to), and "
-  L"start the game again to update. No saves are kept there.\n\n"
+  UPDATE_FAILED_EN L"\n\n"
   L"The update goes onto the Xbox hard disk with the saves (TDATA\\54430006\\$u), for both discs.\n\n"
   L"Export: the installed update copied into a folder, for another player to install.\n"
   L"Uninstall: the update deleted; the disc’s programs run again. It can be installed again at any time.")

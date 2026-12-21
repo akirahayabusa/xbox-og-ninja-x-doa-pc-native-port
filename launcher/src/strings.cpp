@@ -8,6 +8,18 @@ Lang g_lang = Lang::Zh;
 
 namespace {
 
+// What to do when a game's own update fails, the same for every game: an Xbox game downloads its update to z:\$t, and
+// which of the cache partitions 3 to 5 is its Z: depends on what ran before (docs/48 P27). Used in strings*.inc.
+#define UPDATE_FAILED_ZH \
+    L"游戏里的更新失败（下载中断、装不上、每次开游戏都又要更新）时：先关掉游戏，删掉名为 $t 的文件夹（游戏下载更新用的临时文件夹），再开游戏重新更新。" \
+    L"它在存档文件夹的 Partition3、Partition4 或 Partition5 里，哪个里有就删哪个：忍者龙剑传两作直接在存档文件夹下，死或生 1、2 终极版在 cache_dou 下，天诛 参在 cache_tenchu3 下。" \
+    L"存档不在这里，删它不影响存档。"
+#define UPDATE_FAILED_EN \
+    L"If an update fails in the game (the download stops, it does not install, or the game asks for it again every time): close " \
+    L"the game, delete the folder named $t (where the game downloads the update to), and start the game again to update. It is in " \
+    L"Partition3, Partition4 or Partition5, whichever has one: straight in the save folder for the two Ninja Gaidens, in its " \
+    L"cache_dou for Dead or Alive 1 and 2 Ultimate, in its cache_tenchu3 for Tenchu 3. No saves are kept there."
+
 struct Pair {
     const wchar_t *zh, *en;
 };

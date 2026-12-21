@@ -126,11 +126,11 @@ X(HelpOnline,
   L"用你自己的 Insignia 账号在游戏标题菜单的「XBOX LIVE」里登录、查看排行榜。游戏用的是存档目录里的主机身份（online_eeprom.bin）和账号（online_accounts.bin），有两种来源：在本页「新建主机」再「注册主机」；或点「从 xemu 导入」，复制你在 xemu 里注册好的那台主机和它的账号（xemu 的文件只读，不会被修改，也不会上传到别处）。\n\n"
   L"存档目录里的 online_eeprom.bin 就是你的主机身份：不要把它发给别人。\n\n"
   L"默认关闭；关闭时游戏看到的是一台没插网线的主机，选「XBOX LIVE」会提示没有账号，按 B 返回。用的是从 xemu 导入的主机时，xemu 在运行就不会开联网，因为同一台主机不能同时登录两次。\n\n"
-  L"实测：美版登录和排行榜正常；日版、欧版的联网还没有测过。",
+  L"实测：美版登录和排行榜正常；日版、欧版的联网还没有测过。\n\n" UPDATE_FAILED_ZH,
   L"Sign in with your own Insignia account in XBOX LIVE on the game\u2019s title menu and see the leaderboards. The game uses the console identity (online_eeprom.bin) and accounts (online_accounts.bin) in the save folder, from either of two places: New console, then Register, on this page; or Import, which copies the console you registered in xemu and its accounts (xemu\u2019s files are only read, never changed or sent anywhere).\n\n"
   L"online_eeprom.bin in the save folder is your console\u2019s identity: do not give it to anyone.\n\n"
   L"Off by default; off, the game sees a console with no network cable: XBOX LIVE says there is no account, and B goes back. With a console imported from xemu, the port stays offline while xemu runs, since one console cannot sign in twice.\n\n"
-  L"Tested: signing in and the leaderboards on the US disc; the Japanese and European discs\u2019 online play is not tested yet.")
+  L"Tested: signing in and the leaderboards on the US disc; the Japanese and European discs\u2019 online play is not tested yet.\n\n" UPDATE_FAILED_EN)
 // The Controls page: two keyboard players and a remapping for each pad, as Dead or Alive's (GameHooks::two_boards)
 X(ResetControls,
   L"把「控制」页恢复为默认：两位玩家的键盘用默认键位，手柄按钮不重映射，每个手柄一位玩家。\n"

@@ -195,10 +195,18 @@ are kept as `.old` and a new console is made, to be registered again.
 **With xemu running**: a console imported from xemu is the same console as xemu's, so the game stays offline while xemu
 runs (one console cannot sign in twice); a console made in the port is not affected.
 
-**When the update fails in the game**: if Dead or Alive 1 / 2 Ultimate's online update stops halfway, does not install, or
-the game asks for it again every time, close the game, delete the `$t` folder in `savedata\cache_dou\Partition5` (where the game
-downloads the update to; no saves are there), and start the game again to update. The update can also be installed on the
-launcher's Install page from a folder another player exported.
+**When the update fails in the game**: if a game's online update stops halfway, does not install, or the game asks for it
+again every time, close the game, delete the folder named `$t` (where the game downloads the update to; no saves are there), and
+start the game again to update. Every Xbox game that updates uses it; it is in one of `Partition3`, `Partition4` and
+`Partition5` (which depends on what ran before), so delete it in whichever has one:
+
+| Game | Where to look for `$t` |
+|---|---|
+| Ninja Gaiden Black, Ninja Gaiden (2004) | `savedata\Partition3` to `Partition5` |
+| Dead or Alive 1 and 2 Ultimate | `savedata\cache_dou\Partition3` to `Partition5` |
+| Tenchu: Return from Darkness | `savedata\cache_tenchu3\Partition3` to `Partition5` |
+
+Ninja Gaiden (2004)'s and Dead or Alive 1 and 2 Ultimate's updates can also be installed on the launcher's Install page.
 
 **Do you need InsigniaDNS.exe?** Not by default. First, two things with nearly the same name:
 
