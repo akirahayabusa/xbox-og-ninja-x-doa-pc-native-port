@@ -842,7 +842,7 @@ uint32_t __stdcall XInputSetState(Device *h, uint8_t *pFeedback)
         }
     }
     *(uint32_t *)pFeedback = ERROR_SUCCESS; // completed immediately
-    if (HANDLE ev = *(HANDLE *)(pFeedback + 4)) SetEvent(ev);
+    if (HANDLE ev = *(HANDLE *)(pFeedback + 4)) ksync_set_event(ev);
     return ERROR_IO_PENDING;
 }
 

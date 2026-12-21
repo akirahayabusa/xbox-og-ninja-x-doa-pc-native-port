@@ -29,7 +29,11 @@ struct PassThread {
     int quantum = 60;        // what is left of its time, in thirds of a millisecond (+0x6C)
     int suspended = 0;       // SuspendCount (+0x75)
     int32_t status = 0;      // how its last wait ended
-    const void *object = nullptr; // what it waits for; null: only for a time, or for the host
+    const void *object = nullptr; // what it waits for; null: only for a time, for the host, or for `objects`
+    std::vector<void *> objects;  // a wait for several of the program's objects
+    bool all = false;             // ... for all of them at once, else for one
+    bool abandoned = false;       // a mutant it got was left by a thread that ended (+0x50: the wait's status gets 0x80)
+    std::vector<void *> mutants;  // the ones it has (+0x10)
     int64_t due = 0;         // when the wait ends anyway (the caller's clock); 0: never
     void *owner = nullptr;   // the scheduler's
     PassThread *prev = nullptr, *next = nullptr; // its ready list
@@ -41,6 +45,9 @@ public:
     static constexpr int kQuantum = 60;    // KPROCESS.ThreadQuantum (0x8001AF14): 20 ms; no game sets another (docs/49 Q7)
     static constexpr int kWaitCharge = 10; // what a wait costs of it
     static constexpr int32_t kTimeout = 0x102;
+    static constexpr int32_t kAbandoned = 0x80;
+    static constexpr int32_t kMutantNotOwned = (int32_t)0xC0000046;
+    static constexpr int32_t kLimitExceeded = (int32_t)0xC0000047;
 
     PassThread *current = nullptr;
     PassThread *standby = nullptr;
@@ -64,13 +71,22 @@ public:
     int suspend(PassThread *t);                 // the count before; -1: it is at its limit, unchanged
     int resume(PassThread *t);                  // the count before
 
-    // Objects of the program's memory: a DISPATCHER_HEADER, Type at +0 and SignalState at +4
-    bool wait_object(PassThread *t, void *object, int64_t due); // true: satisfied at once
+    // Objects of the program's memory: a DISPATCHER_HEADER, Type at +0 and SignalState at +4; a semaphore's limit at +0x10,
+    // a mutant's owner (here a PassThread) at +0x18 and whether it was abandoned at +0x1C
+    bool wait_object(PassThread *t, void *object, int64_t due) { return wait_objects(t, &object, 1, false, due); }
+    // True: satisfied at once, status says by which (its place; kAbandoned besides for a mutant whose owner ended)
+    bool wait_objects(PassThread *t, void *const *objects, size_t count, bool all, int64_t due);
+    bool satisfied(PassThread *t, void *const *objects, size_t count, bool all); // a wait without time
     void wait_time(PassThread *t, int64_t due);
     void wait_key(PassThread *t, const void *key);              // the port's own: until pulse(key)
     int32_t set_event(void *object, int increment);             // KeSetEvent: the state before
     void timer_expired(void *object);
-    int32_t release_semaphore(void *object, int increment, int32_t adjustment);
+    int32_t pulse_event(void *object, int increment);           // KePulseEvent: the state before
+    // KeReleaseSemaphore, KeReleaseMutant by t. 0, or why not; before: the state
+    int32_t release_semaphore(void *object, int increment, int32_t adjustment, int32_t &before);
+    int32_t release_mutant(PassThread *t, void *object, int32_t &before);
+    void own_mutant(PassThread *t, void *object); // made with an owner
+    void mutant_gone(void *object);               // its memory is freed
     void pulse(const void *key, int increment);
     void wake(PassThread *t, int32_t status, int increment);
     int64_t expire(int64_t now); // ends the waits due by now; when the next is due, 0: none is
@@ -87,4 +103,5 @@ private:
     void leave_cpu();
     void set_priority(PassThread *t, int priority);
     void wait_test(void *object, int increment);
+    void take(PassThread *t, void *object);
 };

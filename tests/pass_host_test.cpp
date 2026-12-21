@@ -1,5 +1,6 @@
 // The pass scheduler's host side (kernel/pass.cpp) with real threads and no game: a file's completion routine that comes
-// while its thread waits (docs/49 §12.6). Run by every build.
+// while its thread waits (docs/49 §12.6), and the objects a program has handles of (kernel/handles.h, §12.7). Run by every
+// build.
 //
 // Both threads are on one CPU, and the one that has the pass is Windows' higher one there: what is a rare moment in a game
 // (Windows has ended the wait for the routine, but its thread has no CPU yet, and the pass comes to it) is sure here.
@@ -7,6 +8,7 @@
 #include "d3d/thunk.h"
 #include "game_cpu.h"
 #include "image.h"
+#include "kernel/handles.h"
 #include "kernel/kexports.h"
 #include "kernel/pass.h"
 #include "xthread.h"
@@ -34,6 +36,12 @@ void logf(const char *fmt, ...)
     vprintf(fmt, a);
     va_end(a);
     puts("");
+}
+
+[[noreturn]] void fatal(const char *fmt, ...)
+{
+    puts(fmt);
+    exit(1);
 }
 
 namespace {
@@ -76,6 +84,98 @@ void queue(void(__stdcall *r)(void *, void *, uint32_t)) // as Windows does when
     to(g_waiter->host_handle, entry, context, nullptr, nullptr);
 }
 
+// Handles: h_event (one thread at a time), h_all (notification), h_mutant, h_semaphore; h_file: a pipe's end, whose read
+// Windows ends later; h_done: an event only Windows knows, as a thread's or file's handle
+HANDLE h_event, h_all, h_mutant, h_semaphore, h_done, h_pipe, h_write;
+
+void make_handles()
+{
+    using namespace handles;
+    check(!create(&h_event, XOBJ_EVENT_SYNCHRONIZATION, 0, 0, false, "xbox_a"), "an event");
+    check(!create(&h_all, XOBJ_EVENT_NOTIFICATION, 0, 0, false, ""), "a notification event");
+    check(!create(&h_semaphore, XOBJ_SEMAPHORE, 0, 2, false, ""), "a semaphore");
+    HANDLE again, other;
+    check(create(&again, XOBJ_EVENT_SYNCHRONIZATION, 1, 0, false, "xbox_a") == 0x40000000, "the same name again");
+    check(find(again) == find(h_event) && !find(again)->header()->SignalState, "is the same event, as it was");
+    check(create(&other, XOBJ_SEMAPHORE, 1, 1, false, "xbox_a") == (NTSTATUS)0xC0000024, "a name of another kind");
+    closed(again);
+    CloseHandle(again);
+    std::shared_ptr<Object> o;
+    check(!get(h_event, XOBJ_EVENT_NOTIFICATION, o), "still there with its other handle");
+    check(get(h_event, XOBJ_MUTANT, o) == (NTSTATUS)0xC0000024, "not a mutant");
+    check(get((HANDLE)0x12344, XOBJ_MUTANT, o) == XSTATUS_INVALID_HANDLE, "no handle at all");
+    h_done = CreateEventW(nullptr, TRUE, FALSE, nullptr);
+    h_pipe = CreateNamedPipeW(L"\\\\.\\pipe\\pass_host_test", PIPE_ACCESS_INBOUND | FILE_FLAG_OVERLAPPED, 0, 1, 64, 64, 0, nullptr);
+    h_write = CreateFileW(L"\\\\.\\pipe\\pass_host_test", GENERIC_WRITE, 0, nullptr, OPEN_EXISTING, 0, nullptr);
+    check(h_pipe != INVALID_HANDLE_VALUE && h_write != INVALID_HANDLE_VALUE, "a pipe");
+}
+
+NTSTATUS wait(std::initializer_list<HANDLE> list, bool all, int ms)
+{
+    LARGE_INTEGER t;
+    t.QuadPart = -10000LL * ms;
+    NTSTATUS s = -1;
+    check(handles::wait(list.begin(), (uint32_t)list.size(), all, false, ms < 0 ? nullptr : &t, s), "a wait of these");
+    return s;
+}
+
+void waiter_handles()
+{
+    make_handles();
+    check(wait({h_event, h_all}, false, 0) == XSTATUS_TIMEOUT, "nothing set: no time, no wait");
+    check(wait({h_event, h_semaphore}, false, -1) == 1, "the holder's semaphore");
+    check(wait({h_event, h_all}, true, -1) >= 0, "both of the holder's events");
+    check(!handles::find(h_event)->header()->SignalState && handles::find(h_all)->header()->SignalState == 1, "one is used up");
+    check(wait({h_event, h_done}, false, -1) == 1, "a handle of Windows' beside an own");
+    check(wait({h_semaphore, h_done}, true, 50) == XSTATUS_TIMEOUT, "all, with one missing");
+    check(wait({h_semaphore, h_semaphore}, true, 0) == (NTSTATUS)0xC0000030, "twice the same in a wait for all");
+    // a read that ends later, its event an own one
+    static char byte;
+    OVERLAPPED o = {};
+    handles::find(h_event)->header()->SignalState = 1;
+    {
+        handles::IoEvent done(h_event);
+        check(!handles::find(h_event)->header()->SignalState, "a read begins with its event unset");
+        o.hEvent = done.host;
+        check(!ReadFile(h_pipe, &byte, 1, nullptr, &o) && GetLastError() == ERROR_IO_PENDING, "a read that waits");
+        done.returned(XSTATUS_PENDING);
+    }
+    check(wait({h_event}, false, -1) == 0 && byte == 'x', "and sets its event when it is done");
+    {
+        handles::IoEvent done(h_event);
+        done.returned((NTSTATUS)0xC0000011);
+    }
+    check(wait({h_event}, false, 0) == XSTATUS_TIMEOUT, "a read that fails at once does not");
+    // a mutant its owner leaves by ending
+    check(wait({h_mutant}, false, 0) == XSTATUS_TIMEOUT, "the holder's mutant");
+    check(wait({h_mutant}, false, -1) == 0x80, "left by the holder's end");
+    int32_t before;
+    check(!pass::release_mutant(handles::find(h_mutant)->body, before) && before == 0, "released");
+    check(wait({h_mutant}, false, 0) == 0, "taken again");
+    handles::closed(h_mutant); // with its owner still there
+    check(g_waiter->pass.mutants.empty(), "a mutant that is gone has no owner");
+}
+
+void holder_handles()
+{
+    LARGE_INTEGER t;
+    t.QuadPart = -200000;
+    auto body = [](HANDLE h) { return handles::find(h)->body; };
+    int32_t before;
+    check(!handles::create(&h_mutant, XOBJ_MUTANT, 0, 0, true, ""), "a mutant with an owner");
+    pass::release_semaphore(body(h_semaphore), 1, 1, before);
+    pass::set_event(body(h_event), 1);
+    pass::set_event(body(h_all), 1);
+    pass::delay(false, &t);
+    SetEvent(h_done);
+    pass::delay(false, &t);
+    t.QuadPart = -1000000;
+    pass::delay(false, &t);
+    DWORD n;
+    WriteFile(h_write, "x", 1, &n, nullptr);
+    pass::delay(false, &t);
+}
+
 void waiter()
 {
     // 1. The routine and the signal both come before this thread has the CPU
@@ -92,6 +192,7 @@ void waiter()
     s = pass::wait_object(&g_third, true, nullptr);
     check(g_routines == 2, "the second routine has run");
     check(s == XSTATUS_USER_APC, "the wait still tells of the routine after it waited itself");
+    waiter_handles();
 }
 
 void holder()
@@ -106,6 +207,7 @@ void holder()
     queue(&routine_that_waits);
     left.QuadPart = -1000000;
     pass::delay(false, &left);
+    holder_handles();
 }
 
 DWORD WINAPI thread_main(void *p)
@@ -121,7 +223,7 @@ DWORD WINAPI thread_main(void *p)
 
 int main()
 {
-    if (!pass::start({})) return puts("pass host test: the scheduler did not start"), 1;
+    if (!pass::start()) return puts("pass host test: the scheduler did not start"), 1;
     HANDLE h[2];
     for (int i = 0; i < 2; i++) {
         auto *t = new XThread();

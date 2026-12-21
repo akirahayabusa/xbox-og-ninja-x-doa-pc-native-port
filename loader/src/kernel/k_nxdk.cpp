@@ -1,7 +1,9 @@
 // Kernel exports that the games do not import: nxdk programs' (the Insignia Setup Assistant, title FFFF0002: SDL2,
 // lwIP, its own NIC and USB drivers, mbedtls) and the dashboard's Xbox Live part (xonlinedash.xbe). The synchronization
 // ones are in k_sync.cpp.
+#include "kernel/handles.h"
 #include "kernel/kexports.h"
+#include "kernel/pass.h"
 #include "kernel/nt.h"
 
 #include <cstring>
@@ -43,6 +45,13 @@ NTSTATUS __stdcall NtQueryDirectoryObject(HANDLE DirectoryHandle, void *Buffer, 
 NTSTATUS __stdcall NtPulseEvent(HANDLE EventHandle, int32_t *PreviousState)
 {
     KTRACE("%p", EventHandle);
+    if (pass::on()) {
+        std::shared_ptr<handles::Object> object;
+        if (NTSTATUS s = handles::get(EventHandle, XOBJ_EVENT_NOTIFICATION, object)) return s;
+        const int32_t before = pass::pulse_event(object->body, 1); // 0x80013181
+        if (PreviousState) *PreviousState = before;
+        return XSTATUS_SUCCESS;
+    }
     if (PreviousState) *PreviousState = 0;
     return PulseEvent(EventHandle) ? XSTATUS_SUCCESS : XSTATUS_INVALID_HANDLE;
 }

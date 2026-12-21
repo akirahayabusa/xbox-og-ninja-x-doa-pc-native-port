@@ -5,6 +5,7 @@
 //   \Device\CdRom0                 -> the game folder (read-only)
 //   \Device\Harddisk0\PartitionN   -> <hdd>\PartitionN   (1 = E: with TDATA/UDATA, 2 = C:, 3-5 = X/Y/Z caches)
 // File handles are real Windows handles opened through ntdll, so read/write/APC/event semantics carry over.
+#include "kernel/handles.h"
 #include "kernel/kexports.h"
 #include "audio/soundtrack.h"
 #include "game_features.h"
@@ -234,7 +235,7 @@ void complete(XIO_STATUS_BLOCK *iosb, NTSTATUS s, uint32_t info, HANDLE ev)
         iosb->Status = s;
         iosb->Information = info;
     }
-    if (ev) SetEvent(ev);
+    if (ev) ksync_set_event(ev);
 }
 
 // When the host gives no free space (0, or the query failed), whether there is room after all: 1 MB written to a
@@ -533,11 +534,13 @@ NTSTATUS __stdcall NtReadFile(HANDLE FileHandle, HANDLE Event, void *ApcRoutine,
     xd3d::flash_note_read(Length);
     perf::add_file_read(Length); // [hitch] lines count the frame's reads
     void *const routine = pass::apc_routine(ApcRoutine, ApcContext);
+    handles::IoEvent done(Event);
     NTSTATUS s = disk_call(FileHandle, [&] {
-        return host::NtReadFile(FileHandle, Event, routine, ApcContext, (host::IO_STATUS_BLOCK *)IoStatusBlock, Buffer, Length,
+        return host::NtReadFile(FileHandle, done.host, routine, ApcContext, (host::IO_STATUS_BLOCK *)IoStatusBlock, Buffer, Length,
                                 ByteOffset, nullptr);
     });
     if ((uint32_t)s >= 0xC0000000) pass::apc_not_queued(routine, ApcContext); // an error at once: Windows queues none
+    done.returned(s);
     KTRACE("%p '%s', ev %p, apc %p, %p, len 0x%x, off %lld) -> 0x%08x (", FileHandle, handle_desc(FileHandle).c_str(), Event,
            ApcRoutine, Buffer, Length, ByteOffset ? ByteOffset->QuadPart : -1LL, s);
     if (!NT_OK(s) && s != XSTATUS_PENDING && s != (NTSTATUS)0xC0000011 /* END_OF_FILE */) {
@@ -560,11 +563,13 @@ NTSTATUS __stdcall NtWriteFile(HANDLE FileHandle, HANDLE Event, void *ApcRoutine
         return XSTATUS_SUCCESS;
     }
     void *const routine = pass::apc_routine(ApcRoutine, ApcContext);
+    handles::IoEvent done(Event);
     NTSTATUS s = disk_call(FileHandle, [&] {
-        return host::NtWriteFile(FileHandle, Event, routine, ApcContext, (host::IO_STATUS_BLOCK *)IoStatusBlock, Buffer, Length,
+        return host::NtWriteFile(FileHandle, done.host, routine, ApcContext, (host::IO_STATUS_BLOCK *)IoStatusBlock, Buffer, Length,
                                  ByteOffset, nullptr);
     });
     if ((uint32_t)s >= 0xC0000000) pass::apc_not_queued(routine, ApcContext);
+    done.returned(s);
     KTRACE("%p '%s', ev %p, apc %p, %p, len 0x%x, off %lld) -> 0x%08x (", FileHandle, handle_desc(FileHandle).c_str(), Event,
            ApcRoutine, Buffer, Length, ByteOffset ? ByteOffset->QuadPart : -1LL, s);
     if (!NT_OK(s) && s != XSTATUS_PENDING) logf("[k] NtWriteFile('%s') failed 0x%08x", handle_desc(FileHandle).c_str(), s);

@@ -22,7 +22,7 @@ extern bool g_on;                          // set once, before the first game th
 extern volatile uint8_t g_switch_due; // another thread should take over at the next chance
 inline bool on() { return g_on; }
 
-bool start(const std::vector<uint32_t> &kernel_imports); // --pass-scheduler; false: not for this program (logged)
+bool start(); // --pass-scheduler; false: not possible here (logged)
 
 // A game thread's life. created: it may run once the rules let it; wait_first: it waits for that, on itself
 void created(XThread *t, bool suspended);
@@ -60,13 +60,21 @@ private:
 };
 
 // The kernel's calls
-NTSTATUS wait_object(void *object, bool alertable, const LARGE_INTEGER *timeout);
+NTSTATUS wait_objects(void *const *objects, size_t count, bool all, bool alertable, const LARGE_INTEGER *timeout);
+inline NTSTATUS wait_object(void *object, bool alertable, const LARGE_INTEGER *timeout)
+{
+    return wait_objects(&object, 1, false, alertable, timeout);
+}
 void wait_satisfied(); // a wait of the host's that was over at once
 NTSTATUS delay(bool alertable, const LARGE_INTEGER *interval);
 NTSTATUS yield();
 int32_t set_event(void *object, int increment);
 void timer_expired(void *object);
-int32_t release_semaphore(void *object, int increment, int32_t adjustment);
+int32_t pulse_event(void *object, int increment);
+NTSTATUS release_semaphore(void *object, int increment, int32_t adjustment, int32_t &before);
+NTSTATUS release_mutant(void *object, int32_t &before);
+void own_mutant(void *object); // made with this thread as its owner
+void mutant_gone(void *object); // it is freed: no thread has it any more
 int set_base_priority(XThread *t, int increment);
 void set_boost_off(XThread *t, bool off);
 NTSTATUS suspend(XThread *t, uint32_t *before);

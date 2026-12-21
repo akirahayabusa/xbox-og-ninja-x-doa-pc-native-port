@@ -103,7 +103,7 @@ void deliver(std::vector<Completion> &done)
             c.o->callback(c.o->context, c.p.hCompletionEventOrContext, c.status);
             xthread_lower_irql(old);
         } else if (c.p.hCompletionEventOrContext) {
-            SetEvent((HANDLE)c.p.hCompletionEventOrContext);
+            ksync_set_event((HANDLE)c.p.hCompletionEventOrContext);
         }
     }
     done.clear();

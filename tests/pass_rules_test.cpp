@@ -15,9 +15,13 @@ static void check(const char *what, long got, long want)
     printf("FAIL  %s: %ld, not %ld\n", what, got, want);
 }
 
-struct Object { // a DISPATCHER_HEADER's first two fields
+struct Object { // a DISPATCHER_HEADER's first two fields, and what semaphores and mutants have behind it
     uint8_t type, rest[3];
     int32_t state;
+    void *list[2];
+    int32_t limit, unused;
+    PassThread *owner;
+    uint8_t abandoned;
 };
 
 struct World {
@@ -234,7 +238,7 @@ static void objects()
 {
     const int inc[] = {0, 1, 2, -1};
     World w(4, inc);
-    Object sync = {1, {}, 0}, notification = {0, {}, 0}, semaphore = {5, {}, 1};
+    Object sync = {1, {}, 0}, notification = {0, {}, 0}, semaphore = {5, {}, 1, {}, 9};
     // 2, 1, 0 wait in this order; 3 signals. The first to wait is woken, whatever its priority
     w.r.wait_object(w.r.current, &sync, 0);
     w.r.wait_object(w.r.current, &sync, 0);
@@ -267,7 +271,9 @@ static void objects()
     w.r.wait_object(w.r.current, &semaphore, 0);
     w.r.wait_object(w.r.current, &semaphore, 0);
     w.r.wait_object(w.r.current, &semaphore, 0);
-    w.r.release_semaphore(&semaphore, 1, 2);
+    int32_t before;
+    check("released", w.r.release_semaphore(&semaphore, 1, 2, before), 0);
+    check("a semaphore's state before", before, 0);
     check("two of three through", semaphore.state, 0);
     check("the third waits", (w.t[0].state == PassThread::kWaiting) + (w.t[1].state == PassThread::kWaiting) +
                                  (w.t[3].state == PassThread::kWaiting), 1);
@@ -344,6 +350,91 @@ static void random_calls()
     check("random calls", 1, 1);
 }
 
+static bool waits(const PassThread &t) { return t.state == PassThread::kWaiting; }
+
+// KeWaitForMultipleObjects 0x80019BD8, KiWaitTest 0x8001C223, KePulseEvent 0x8001A6B6
+static void several_objects()
+{
+    const int inc[] = {0, 1, 2, -1};
+    World w(4, inc);
+    Object a = {1}, b = {1}, n = {0}, s = {5, {}, 0, {}, 2};
+    void *const ab[] = {&a, &b}, *const bns[] = {&b, &n, &s};
+    b.state = 1;
+    check("one of two is set: no wait", w.r.wait_objects(w.r.current, ab, 2, false, 0), 1);
+    check("the status says which", w.r.current->status, 1);
+    check("it is used up", b.state, 0);
+    b.state = 1;
+    check("all of two: one is missing", w.r.satisfied(w.r.current, ab, 2, true), 0);
+    check("nothing is taken", b.state, 1);
+    w.r.wait_objects(w.r.current, ab, 2, true, 0);   // 2 waits for a and b
+    w.r.wait_objects(w.r.current, bns, 3, false, 0); // b is free: 1 takes it
+    check("the wait for all has not taken what it found", w.runs(), 1);
+    w.r.wait_objects(w.r.current, bns, 3, false, 0);
+    check("now 1 waits", waits(w.t[1]), 1);
+    w.r.set_event(&a, 1);
+    check("a wait for all goes on waiting", waits(w.t[2]), 1);
+    check("and leaves the event set", a.state, 1);
+    w.r.set_event(&b, 1); // the first that waits for it is 2, for all: both are free now
+    check("a wait for all ends with its last object", waits(w.t[2]), 0);
+    check("whose place is the status", w.t[2].status, 1);
+    check("both are used up", a.state + b.state, 0);
+    check("1 still waits", waits(w.t[1]), 1);
+    int32_t before;
+    check("a semaphore over its limit", w.r.release_semaphore(&s, 1, 3, before), PassRules::kLimitExceeded);
+    check("is left as it was", s.state, 0);
+    check("a semaphore within it", w.r.release_semaphore(&s, 1, 2, before), 0);
+    check("ends a wait for one of several", waits(w.t[1]), 0);
+    check("at its place", w.t[1].status, 2);
+    check("one is left of it", s.state, 1);
+    w.r.dispatch(); // 2
+    w.r.wait_object(w.r.current, &n, 0);
+    w.r.wait_object(w.r.current, &n, 0);
+    check("a pulse", w.r.pulse_event(&n, 1), 0);
+    check("lets all go that wait now", waits(w.t[1]) + waits(w.t[2]), 0);
+    check("and leaves it unset", n.state, 0);
+    w.r.dispatch();
+    w.r.wait_objects(w.r.current, bns, 3, true, 50);
+    w.r.expire(60);
+    check("a wait for several runs into its time", w.t[2].status, PassRules::kTimeout);
+}
+
+// KeReleaseMutant 0x8001A7E0, a thread's end 0x80019517
+static void mutants()
+{
+    const int inc[] = {0, 1, -1};
+    World w(3, inc);
+    Object m = {2, {}, 1};
+    PassThread *const one = &w.t[1], *const zero = &w.t[0], *const low = &w.t[2];
+    int32_t before;
+    check("free: taken", w.r.wait_object(one, &m, 0), 1);
+    check("its owner", m.owner == one, 1);
+    check("taken again by its owner", w.r.wait_object(one, &m, 0), 1);
+    check("counted down", m.state, -1);
+    check("released by another", w.r.release_mutant(zero, &m, before), PassRules::kMutantNotOwned);
+    w.r.wait_host(); // 1 is away, 0 runs
+    check("taken: a wait", w.r.wait_object(zero, &m, 0), 0);
+    check("low runs", w.runs(), 2);
+    w.r.wake(one, 0, 0);
+    w.r.dispatch();
+    w.r.release_mutant(one, &m, before);
+    check("one release of two", waits(*zero), 1);
+    w.r.release_mutant(one, &m, before);
+    check("the second gives it to the one that waits", waits(*zero), 0);
+    check("who owns it", m.owner == zero, 1);
+    check("the state before", before, 0);
+    w.r.wait_object(one, &m, 0);
+    check("0 has the CPU", w.runs(), 0);
+    w.r.end();
+    check("an owner's end gives it to the next", m.owner == one, 1);
+    check("whose wait says so", one->status, PassRules::kAbandoned);
+    check("told once", m.abandoned, 0);
+    w.r.dispatch();
+    w.r.end();
+    check("left with nobody waiting", m.state, 1);
+    w.r.wait_object(low, &m, 0);
+    check("the next to take it is told", low->status, PassRules::kAbandoned);
+}
+
 int main()
 {
     priorities();
@@ -354,6 +445,8 @@ int main()
     yields();
     suspends();
     objects();
+    several_objects();
+    mutants();
     times();
     random_calls();
     printf("pass rules: %d checks, %d wrong\n", g_checks, g_failed);

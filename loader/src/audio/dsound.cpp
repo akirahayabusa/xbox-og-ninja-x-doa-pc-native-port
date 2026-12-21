@@ -154,14 +154,14 @@ void notify_passed(Buffer &b, uint32_t from, uint32_t to)
     for (const auto &n : b.notes) {
         if (n.first == 0xFFFFFFFFu) continue;
         bool hit = from < to ? (n.first >= from && n.first < to) : (n.first >= from || n.first < to);
-        if (hit) SetEvent(n.second);
+        if (hit) ksync_set_event(n.second);
     }
 }
 
 void notify_stop(Buffer &b)
 {
     for (const auto &n : b.notes)
-        if (n.first == 0xFFFFFFFFu) SetEvent(n.second);
+        if (n.first == 0xFFFFFFFFu) ksync_set_event(n.second);
 }
 
 struct Stream : Voice {
@@ -418,7 +418,7 @@ void deliver(std::vector<Completion> &done)
             c.s->desc.lpfnCallback(c.s->desc.lpvContext, c.p.hCompletionEventOrContext, c.status);
             xthread_lower_irql(old);
         } else if (c.p.hCompletionEventOrContext) {
-            SetEvent((HANDLE)c.p.hCompletionEventOrContext);
+            ksync_set_event((HANDLE)c.p.hCompletionEventOrContext);
         }
     }
     done.clear();

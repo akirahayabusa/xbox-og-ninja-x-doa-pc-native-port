@@ -7,15 +7,51 @@ namespace {
 uint8_t type_of(const void *object) { return *(const uint8_t *)object; }
 int32_t &state_of(void *object) { return *(int32_t *)((uint8_t *)object + 4); }
 
-// What a satisfied wait takes from the object (KiWaitTest 0x8001C29D-0x8001C2AF, KeWaitForSingleObject 0x8001A0E2)
-void take(void *object)
+constexpr uint8_t kMutant = 2, kSemaphore = 5;
+int32_t limit_of(const void *object) { return *(const int32_t *)((const uint8_t *)object + 0x10); }
+PassThread *&owner_of(void *object) { return *(PassThread **)((uint8_t *)object + 0x18); }
+uint8_t &abandoned(void *object) { return *((uint8_t *)object + 0x1C); }
+
+// Whether a wait of t's could end by it (KeWaitForSingleObject 0x80019F22; the owner of a mutant always has it)
+bool available(const PassThread *t, void *object)
 {
-    const uint8_t type = type_of(object);
-    if ((type & 7) == 1) state_of(object) = 0;     // events and timers that let one thread through
-    else if (type == 5 || type == 2) state_of(object)--; // semaphore, mutant
+    return state_of(object) > 0 || (type_of(object) == kMutant && owner_of(object) == t);
+}
+
+// Whether t waits for it, and at which place of its list; -1: no
+int place_of(const PassThread *t, const void *object)
+{
+    if (t->object) return t->object == object ? 0 : -1;
+    for (size_t i = 0; i < t->objects.size(); i++)
+        if (t->objects[i] == object) return (int)i;
+    return -1;
 }
 
 } // namespace
+
+// What a satisfied wait takes from the object (KiWaitTest 0x8001C28E-0x8001C2D8, KeWaitForSingleObject 0x8001A0E2,
+// KiWaitSatisfyAll 0x8001C1A6)
+void PassRules::take(PassThread *t, void *object)
+{
+    const uint8_t type = type_of(object);
+    if ((type & 7) == 1) {
+        state_of(object) = 0; // events and timers that let one thread through
+    } else if (type == kSemaphore) {
+        state_of(object)--;
+    } else if (type == kMutant && !--state_of(object)) {
+        own_mutant(t, object);
+        if (abandoned(object) == 1) {
+            abandoned(object) = 0;
+            t->abandoned = true;
+        }
+    }
+}
+
+void PassRules::own_mutant(PassThread *t, void *object)
+{
+    owner_of(object) = t;
+    t->mutants.push_back(object);
+}
 
 void PassRules::insert(PassThread *t, bool front)
 {
@@ -124,8 +160,17 @@ void PassRules::create(PassThread *t, bool suspended)
     ready(t);
 }
 
+// A thread's end leaves its mutants to the next (0x80019517, increment 1)
 void PassRules::end()
 {
+    while (!current->mutants.empty()) {
+        void *mutant = current->mutants.back();
+        current->mutants.pop_back();
+        owner_of(mutant) = nullptr;
+        state_of(mutant) = 1;
+        abandoned(mutant) = 1;
+        wait_test(mutant, 1);
+    }
     current->state = PassThread::kEnded;
     leave_cpu();
 }
@@ -179,8 +224,10 @@ int PassRules::set_base(PassThread *t, int increment)
 void PassRules::wake(PassThread *t, int32_t status, int increment)
 {
     waiting_.erase(std::remove(waiting_.begin(), waiting_.end(), t), waiting_.end());
-    t->status = status;
+    t->status = status | (t->abandoned ? kAbandoned : 0);
+    t->abandoned = false;
     t->object = nullptr;
+    t->objects.clear();
     t->due = 0;
     if (t->foreign) {
         t->state = PassThread::kRunning;
@@ -294,15 +341,33 @@ int PassRules::resume(PassThread *t)
     return before;
 }
 
-// KeWaitForSingleObject 0x80019ED9: to the end of the object's list (0x8001A011)
-bool PassRules::wait_object(PassThread *t, void *object, int64_t due)
+// KeWaitForSingleObject 0x80019ED9, KeWaitForMultipleObjects 0x80019BD8: the first of them that is free (0x80019C37), or
+// all if all are (0x80019D23)
+bool PassRules::satisfied(PassThread *t, void *const *objects, size_t count, bool all)
 {
-    if (state_of(object) > 0) {
-        take(object);
-        if (t == current) wait_done();
-        return true;
+    int32_t which = 0;
+    if (all) {
+        for (size_t i = 0; i < count; i++)
+            if (!available(t, objects[i])) return false;
+        for (size_t i = 0; i < count; i++) take(t, objects[i]);
+    } else {
+        while (which < (int32_t)count && !available(t, objects[which])) which++;
+        if (which == (int32_t)count) return false;
+        take(t, objects[which]);
     }
-    t->object = object;
+    t->status = which | (t->abandoned ? kAbandoned : 0);
+    t->abandoned = false;
+    if (t == current) wait_done();
+    return true;
+}
+
+// ... else to the end of each object's list (0x8001A011, 0x80019DDE)
+bool PassRules::wait_objects(PassThread *t, void *const *objects, size_t count, bool all, int64_t due)
+{
+    if (satisfied(t, objects, count, all)) return true;
+    if (count == 1) t->object = objects[0];
+    else t->objects.assign(objects, objects + count);
+    t->all = all;
     wait_time(t, due);
     return false;
 }
@@ -321,29 +386,34 @@ void PassRules::wait_key(PassThread *t, const void *key)
     wait_time(t, 0);
 }
 
-// KiWaitTest 0x8001C223: in the order the waits began, as long as the object is signalled
+// KiWaitTest 0x8001C223: in the order the waits began, as long as the object is signalled. A wait for all goes on while
+// another of its objects is not free (0x8001C256). The wait's status is the object's place, with a wait for all too
 void PassRules::wait_test(void *object, int increment)
 {
     for (size_t i = 0; i < waiting_.size() && state_of(object) > 0;) {
         PassThread *t = waiting_[i];
-        if (t->object != object) {
+        const int place = place_of(t, object);
+        const bool all = t->all && !t->object;
+        if (place < 0 || (all && !std::all_of(t->objects.begin(), t->objects.end(), [&](void *o) { return available(t, o); }))) {
             i++;
             continue;
         }
-        take(object);
-        wake(t, 0, increment); // out of waiting_: the next one is at i
+        if (all) for (void *o : t->objects) take(t, o);
+        else take(t, object);
+        wake(t, place, increment); // out of waiting_: the next one is at i
     }
 }
 
-// KeSetEvent 0x8001A70C: an event that lets one thread through goes straight to the first that waits
+// KeSetEvent 0x8001A70C: an event that lets one thread through goes straight to the first that waits, unless that one
+// waits for more besides
 int32_t PassRules::set_event(void *object, int increment)
 {
     const int32_t before = state_of(object);
-    auto first = std::find_if(waiting_.begin(), waiting_.end(), [&](PassThread *t) { return t->object == object; });
+    auto first = std::find_if(waiting_.begin(), waiting_.end(), [&](PassThread *t) { return place_of(t, object) >= 0; });
     if (first == waiting_.end()) {
         state_of(object) = 1;
-    } else if (type_of(object)) {
-        wake(*first, 0, increment);
+    } else if (type_of(object) && !((*first)->all && !(*first)->object)) {
+        wake(*first, place_of(*first, object), increment);
     } else if (!before) {
         state_of(object) = 1;
         wait_test(object, increment);
@@ -357,12 +427,49 @@ void PassRules::timer_expired(void *object)
     wait_test(object, 0);
 }
 
-int32_t PassRules::release_semaphore(void *object, int increment, int32_t adjustment)
+// 0x8001A6B6: whoever waits now goes on, and it is not signalled after
+int32_t PassRules::pulse_event(void *object, int increment)
 {
     const int32_t before = state_of(object);
-    state_of(object) = before + adjustment;
-    wait_test(object, increment);
+    if (!before) {
+        state_of(object) = 1;
+        wait_test(object, increment);
+    }
+    state_of(object) = 0;
     return before;
+}
+
+// 0x8001AC2B
+int32_t PassRules::release_semaphore(void *object, int increment, int32_t adjustment, int32_t &before)
+{
+    before = state_of(object);
+    const int64_t after = (int64_t)before + adjustment;
+    if (after > limit_of(object) || after < before) return kLimitExceeded;
+    state_of(object) = (int32_t)after;
+    if (!before) wait_test(object, increment);
+    return 0;
+}
+
+static void disown(PassThread *t, void *object)
+{
+    t->mutants.erase(std::remove(t->mutants.begin(), t->mutants.end(), object), t->mutants.end());
+}
+
+void PassRules::mutant_gone(void *object)
+{
+    if (PassThread *t = owner_of(object)) disown(t, object);
+}
+
+// 0x8001A7E0, from NtReleaseMutant with increment 1
+int32_t PassRules::release_mutant(PassThread *t, void *object, int32_t &before)
+{
+    before = state_of(object);
+    if (owner_of(object) != t) return abandoned(object) ? kAbandoned : kMutantNotOwned;
+    if (++state_of(object) != 1) return 0;
+    if (before <= 0) disown(t, object);
+    owner_of(object) = nullptr;
+    wait_test(object, 1);
+    return 0;
 }
 
 void PassRules::pulse(const void *key, int increment)
@@ -381,6 +488,6 @@ int64_t PassRules::expire(int64_t now)
             if (t->due && (!first || t->due < first->due)) first = t;
         if (!first) return 0;
         if (first->due > now) return first->due;
-        wake(first, first->object ? kTimeout : 0, 0); // the timer's increment is 0; a delay ends with success
+        wake(first, first->object || !first->objects.empty() ? kTimeout : 0, 0); // the timer's increment is 0; a delay ends with success
     }
 }

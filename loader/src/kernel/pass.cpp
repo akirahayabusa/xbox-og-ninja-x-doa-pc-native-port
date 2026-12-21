@@ -409,21 +409,8 @@ void *const g_check_saved = (void *)&check_saved;
 
 } // namespace
 
-bool start(const std::vector<uint32_t> &imports)
+bool start()
 {
-    // Handles of events, semaphores and mutants are Windows' objects still: who a signal wakes is not known here. Enough
-    // for one event waited for alone; not for several objects at once, nor for semaphores and mutants, nor a pulse, which
-    // is over before a thread that gave up the pass waits (docs/49 phase 1)
-    static const struct {
-        uint32_t ordinal;
-        const char *name;
-    } later[] = {{235, "NtWaitForMultipleObjectsEx"}, {193, "NtCreateSemaphore"}, {192, "NtCreateMutant"},
-                 {205, "NtPulseEvent"}};
-    for (const auto &l : later)
-        if (std::find(imports.begin(), imports.end(), l.ordinal) != imports.end()) {
-            logf("[pass] --pass-scheduler: not for this program yet (it imports %s): the threads run as without it", l.name);
-            return false;
-        }
     if (!g_game_cpu) {
         logf("[pass] --pass-scheduler needs the game's threads on one CPU: not with --multicore");
         return false;
@@ -524,7 +511,7 @@ HostWait::~HostWait()
     finish(me_, wait);
 }
 
-NTSTATUS wait_object(void *object, bool alertable, const LARGE_INTEGER *timeout)
+NTSTATUS wait_objects(void *const *objects, size_t count, bool all, bool alertable, const LARGE_INTEGER *timeout)
 {
     XThread *me = xthread_current();
     if (alertable && SleepEx(0, TRUE) == WAIT_IO_COMPLETION) return XSTATUS_USER_APC;
@@ -533,14 +520,17 @@ NTSTATUS wait_object(void *object, bool alertable, const LARGE_INTEGER *timeout)
     go_event(me);
     enter(me);
     const bool mine = holds(me);
-    if (!may_wait && *(const int32_t *)((const uint8_t *)object + 4) <= 0) {
-        if (mine) g_rules.wait_done();
+    if (!may_wait) {
+        const bool got = g_rules.satisfied(&me->pass, objects, count, all);
+        const NTSTATUS status = got ? me->pass.status : XSTATUS_TIMEOUT;
+        if (!got && mine) g_rules.wait_done();
         finish_call(me);
-        return XSTATUS_TIMEOUT;
+        return status;
     }
-    if (g_rules.wait_object(&me->pass, object, due)) {
+    if (g_rules.wait_objects(&me->pass, objects, count, all, due)) {
+        const NTSTATUS status = me->pass.status;
         finish_call(me);
-        return XSTATUS_SUCCESS;
+        return status;
     }
     tell_clock(due);
     finish(me, true, alertable);
@@ -595,6 +585,14 @@ int32_t set_event(void *object, int increment)
     return before;
 }
 
+void mutant_gone(void *object)
+{
+    XThread *me = xthread_current_or_null();
+    enter(me);
+    g_rules.mutant_gone(object);
+    finish_call(me);
+}
+
 void timer_expired(void *object)
 {
     enter(xthread_current_or_null());
@@ -602,13 +600,39 @@ void timer_expired(void *object)
     finish_call(xthread_current_or_null());
 }
 
-int32_t release_semaphore(void *object, int increment, int32_t adjustment)
+int32_t pulse_event(void *object, int increment)
 {
     XThread *me = xthread_current_or_null();
     enter(me);
-    const int32_t before = g_rules.release_semaphore(object, increment, adjustment);
+    const int32_t before = g_rules.pulse_event(object, increment);
     finish_call(me);
     return before;
+}
+
+NTSTATUS release_semaphore(void *object, int increment, int32_t adjustment, int32_t &before)
+{
+    XThread *me = xthread_current_or_null();
+    enter(me);
+    const NTSTATUS status = g_rules.release_semaphore(object, increment, adjustment, before);
+    finish_call(me);
+    return status;
+}
+
+NTSTATUS release_mutant(void *object, int32_t &before)
+{
+    XThread *me = xthread_current();
+    enter(me);
+    const NTSTATUS status = g_rules.release_mutant(&me->pass, object, before);
+    finish_call(me);
+    return status;
+}
+
+void own_mutant(void *object)
+{
+    XThread *me = xthread_current();
+    enter(me);
+    g_rules.own_mutant(&me->pass, object);
+    finish_call(me);
 }
 
 int set_base_priority(XThread *t, int increment)

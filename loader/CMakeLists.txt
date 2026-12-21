@@ -81,6 +81,7 @@ add_library(hayabusa SHARED
   src/kernel/ktable.cpp
   src/kernel/k_memory.cpp
   src/kernel/k_thread.cpp
+  src/kernel/handles.cpp
   src/kernel/k_sync.cpp
   src/kernel/k_dpc.cpp
   src/kernel/k_file.cpp
@@ -339,8 +340,9 @@ target_include_directories(pass_rules_test PRIVATE src)
 target_compile_options(pass_rules_test PRIVATE /W3 /utf-8 /EHsc)
 add_custom_command(TARGET pass_rules_test POST_BUILD COMMAND pass_rules_test COMMENT "pass rules test")
 add_dependencies(hayabusa pass_rules_test)
-# ... and with real threads: completion routines that come in a wait (tests/pass_host_test.cpp)
-add_executable(pass_host_test ../tests/pass_host_test.cpp src/kernel/pass.cpp src/kernel/pass_rules.cpp)
+# ... and with real threads: completion routines that come in a wait, the objects behind handles (tests/pass_host_test.cpp)
+add_executable(pass_host_test ../tests/pass_host_test.cpp src/kernel/pass.cpp src/kernel/pass_rules.cpp
+               src/kernel/handles.cpp)
 target_include_directories(pass_host_test PRIVATE src ../shared)
 target_compile_definitions(pass_host_test PRIVATE NOMINMAX WIN32_LEAN_AND_MEAN _CRT_SECURE_NO_WARNINGS)
 target_compile_options(pass_host_test PRIVATE /W3 /utf-8 /EHsc)
