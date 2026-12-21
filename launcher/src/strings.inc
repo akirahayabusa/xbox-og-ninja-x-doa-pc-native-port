@@ -1608,7 +1608,6 @@ X(HelpTu,
 // ---- the merged launcher (docs/37 §2, §16)
 X(SeriesNg, L"忍者龙剑传", L"Ninja Gaiden")
 X(SeriesDoa, L"死或生", L"Dead or Alive")
-X(SeriesDoaTab, L"死或生", L"DOA") // on the series switch: its English name too long beside two others
 X(GameNameBlack, L"忍者龙剑传 黑之章", L"Ninja Gaiden Black")
 X(GameNameNg04, L"忍者龙剑传（2004）", L"Ninja Gaiden (2004)")
 X(GameIsDoaU, L"这是死或生 终极版：请在左上角切换到「DOA1U」或「DOA2U」",

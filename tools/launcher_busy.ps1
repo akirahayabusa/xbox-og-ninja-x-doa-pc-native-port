@@ -69,7 +69,7 @@ function Check($what, $ok) { $script:report += ('{0}  {1}' -f $(if ($ok) { 'ok  
 function Alive($w) { $w.p.Refresh(); -not $w.p.HasExited }
 # where things are, in the launcher's 1180 x 700 (app.h kW, kH)
 $play = @(410, 297)        # page_start.cpp: the start button, x kNavW + 56, y 268..326, 236 wide
-$doa2u = @(166, 132)       # ui.cpp: the series' games, two to a row; Dead or Alive's second (2 Ultimate)
+$doa2u = @(166, 140)       # ui.cpp: the series' games, two to a row; Dead or Alive's second (2 Ultimate)
 $keep = @(564, 462)        # ui.cpp ask_panel: 560 x 300 in the middle; its no and (180 wide here) yes
 $stop = @(746, 462)
 

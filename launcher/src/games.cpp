@@ -31,9 +31,9 @@ const saves::SignedPart kDoaxParts[2] = {{0x08, 0x60, 0x2178}, {0x21e0, 0x2238, 
 const saves::Signing kSignDoax[] = {{L"doaxuser.dat", 0x2ba8, true, kDoaxParts, 2}, {}};
 
 const SeriesInfo kSeries[] = {
-    {L"\x5FCD\x8005\x9F99\x5251\x4F20", L"NINJA GAIDEN", 26, Str::SeriesNg, Str::SeriesNg, L"last_ng", kBlack},
-    {nullptr, L"DEAD OR ALIVE", 25, Str::SeriesDoaTab, Str::SeriesDoa, L"last_doa", kDoa2}, // 2 Ultimate first, as its launcher had it
-    {nullptr, L"TENCHU", 26, Str::SeriesTenchu, Str::SeriesTenchu, L"last_tenchu", kTenchu3},
+    {L"\x5FCD\x8005\x9F99\x5251\x4F20", L"NINJA GAIDEN", 26, Str::SeriesNg, L"last_ng", kBlack},
+    {nullptr, L"DEAD OR ALIVE", 25, Str::SeriesDoa, L"last_doa", kDoa2}, // 2 Ultimate first, as its launcher had it
+    {nullptr, L"TENCHU", 26, Str::SeriesTenchu, L"last_tenchu", kTenchu3},
 };
 
 // Ninja Gaiden's launcher.ini keys hold the default.xbe's path (game, game_ng04), Dead or Alive's the folder (game_dou,

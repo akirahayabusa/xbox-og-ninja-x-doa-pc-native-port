@@ -24,8 +24,7 @@ struct SeriesInfo {
     const wchar_t *zh_name;    // the brand in Chinese (when a Chinese font is there), nullptr: the Latin one always
     const wchar_t *latin_name; // the brand in Latin capitals
     float latin_size;
-    Str tab;                   // its name on the series switch (short: every series shares one row)
-    Str name;                  // its name in a sentence
+    Str name;                  // its name, in the series list and in a sentence
     const wchar_t *last_key;   // launcher.ini: the series' game shown last (shown again when the series is chosen)
     GameId first;              // the series' game before any was chosen
 };
