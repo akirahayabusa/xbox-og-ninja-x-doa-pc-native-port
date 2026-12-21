@@ -1695,6 +1695,10 @@ int backbuffer_height() { return g_height; }
 // Back buffers drawn by the CPU: the SNES programs bundled with Ninja Gaiden Black lock the back buffer
 // (GetBackBuffer2 + D3DSurface_LockRect) and write the picture into its memory, with no draw call. The memory is
 // guest RAM, the picture shown is the host render target, so a locked back buffer is uploaded before the Swap.
+// A lock alone is not a picture: Dead or Alive 2 Ultimate and Xtreme lock the back buffer after a change of
+// supersampling only to read its pitch, and then CopyRects the last picture into it (0x17A2B0 in Xtreme). The memory
+// then holds what the CPU wrote there long ago, in the other layout, and one frame was torn into stripes (docs/04
+// section 13). So the upload also asks whether the memory was written.
 std::atomic<bool> g_bb_cpu_written;
 IDirect3DTexture9 *g_bb_cpu_sys, *g_bb_cpu_def;
 uint32_t g_bb_cpu_w, g_bb_cpu_h;
@@ -1703,7 +1707,7 @@ void backbuffer_cpu_lock()
     static bool noted;
     if (!noted) {
         noted = true;
-        logf("[d3d] the back buffer is locked by the title: drawn by the CPU, uploaded at each Swap");
+        logf("[d3d] the back buffer is locked by the title: what the CPU writes there is uploaded at each Swap");
     }
     g_bb_cpu_written = true;
 }
@@ -1722,6 +1726,11 @@ void upload_cpu_backbuffer()
     surface_size(g_backbuffer, &w, &h);
     uint32_t pitch = (((g_backbuffer->Size >> SIZE_PITCH_SHIFT) & 0xFF) + 1) * 64;
     uint32_t fmt = (g_backbuffer->Format >> FMT_FORMAT_SHIFT) & 0xFF;
+    if (g_cfg.lock_writes && !memory_written_this_frame(g_backbuffer->Data, pitch * h * g_ss_y)) {
+        static bool noted;
+        if (!noted) noted = true, logf("[d3d] the back buffer was locked and not written (frame %u): the picture drawn stays", g_frame_count.load());
+        return;
+    }
     if (w != g_bb_cpu_w || h != g_bb_cpu_h) {
         if (g_bb_cpu_sys) g_bb_cpu_sys->Release();
         g_bb_cpu_sys = nullptr;

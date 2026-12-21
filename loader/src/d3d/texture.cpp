@@ -80,6 +80,21 @@ void texture_note_write(const void *p, uint32_t len)
     for (uintptr_t q = (a - kContigBase) / kPage; q <= (end - kContigBase) / kPage; q++) g_page_written[q] = until;
 }
 
+// Whether anything was written into this memory since the last frame's end or a little before it (the watch is read at a
+// frame's first texture); true when there is no watch to ask. The query leaves the watch as it is.
+bool memory_written_this_frame(uint32_t data_phys, uint32_t bytes)
+{
+    const uint32_t at = data_phys & 0x03FFFFFF;
+    if (!g_ww_ok || !bytes || at + bytes > kContigSize) return true;
+    const uint32_t frame = g_frame_count.load(std::memory_order_relaxed), lo = at / kPage, hi = (at + bytes - 1) / kPage;
+    for (uint32_t p = lo; p <= hi; p++)
+        if (g_page_written[p] > frame) return true;
+    void *first;
+    ULONG_PTR count = 1;
+    DWORD gran = 0;
+    return GetWriteWatch(0, (void *)(uintptr_t)(kContigBase + lo * kPage), (SIZE_T)(hi - lo + 1) * kPage, &first, &count, &gran) != 0 || count != 0;
+}
+
 namespace {
 
 bool written_since(uint32_t data_phys, uint32_t bytes, uint32_t since_frame)

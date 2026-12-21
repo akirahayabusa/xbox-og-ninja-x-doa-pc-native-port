@@ -79,6 +79,7 @@ DWORD conv_colorwrite(uint32_t v);
 IDirect3DBaseTexture9 *host_texture(Resource *r, Palette *pal); // upload/cached host copy
 void texture_mark_dirty(const Resource *r);
 void texture_forget(const Resource *r);
+bool memory_written_this_frame(uint32_t data_phys, uint32_t bytes); // the write watch; true when it cannot tell
 void texture_drop_device_copies();                                 // before a Reset: the DEFAULT copies (made again)
 void texture_drop_all();                                           // a new device: both copies (made again from Xbox memory)
 IDirect3DBaseTexture9 *texture_system_copy(IDirect3DBaseTexture9 *tex); // a game texture's lockable copy, or null
