@@ -6,6 +6,7 @@
 //   file, as the known builds are told by it; an XBE's identity (xbe_identity.h): extract-xiso's changed byte put back,
 //   nothing else touched.
 #include <windows.h>
+#include <shellapi.h>
 
 #include <cstdio>
 #include <cstring>
@@ -13,6 +14,7 @@
 #include <string>
 #include <vector>
 
+#include "command_line.h"
 #include "hayabusa_ini.h"
 #include "keynames.h"
 #include "padlayout.h"
@@ -67,6 +69,47 @@ static void xbe_identity_tests()
     expect("identity: a file", xbe_sha256_file(path), sha256_hex(disc));
     DeleteFileW(path);
     if (!xbe_sha256_file(L"").empty()) fail("identity", "no file");
+}
+
+// The file itself: a save that cannot be made leaves the old one whole, and a file that cannot be read is not taken for
+// a missing one (its settings would be saved over)
+static void hayabusa_ini_file_tests()
+{
+    using namespace hini;
+    const std::wstring path = L"shared_tests_hayabusa.ini", part = path + L".tmp";
+    auto there = [](const std::wstring &p) { return GetFileAttributesW(p.c_str()) != INVALID_FILE_ATTRIBUTES; };
+    auto msaa = [&] {
+        File f;
+        return load(path, &f) ? get(f, "black", "msaa") : std::string("unreadable");
+    };
+    SetFileAttributesW(path.c_str(), FILE_ATTRIBUTE_NORMAL);
+    DeleteFileW(path.c_str());
+    File f;
+    if (!load_for_change(path, &f) || f.head != new_head()) fail("no file", "not a new one's head");
+    set_line(f, "black", "msaa", "msaa = 4");
+    if (!save(path, f) || there(part)) fail("save", "not saved, or its part file left");
+    expect("saved", msaa(), "4");
+
+    File g;
+    if (!load_for_change(path, &g)) fail("load_for_change", "a readable file refused");
+    set_line(g, "black", "msaa", "msaa = 8");
+    SetFileAttributesW(path.c_str(), FILE_ATTRIBUTE_READONLY);
+    if (save(path, g) || there(part)) fail("read-only", "said to be saved, or its part file left");
+    expect("read-only: the old settings stay", msaa(), "4");
+    SetFileAttributesW(path.c_str(), FILE_ATTRIBUTE_NORMAL);
+
+    HANDLE h = CreateFileW(path.c_str(), GENERIC_READ, 0, nullptr, OPEN_EXISTING, 0, nullptr); // another program has it
+    File held;
+    if (load_for_change(path, &held)) fail("held open", "taken for a missing file");
+    if (save(path, g)) fail("held open", "said to be saved");
+    CloseHandle(h);
+    expect("held open: the old settings stay", msaa(), "4");
+    if (!save(path, g)) fail("free again", "not saved");
+    expect("free again", msaa(), "8");
+
+    fclose(_wfopen(path.c_str(), L"w"));
+    if (!load_for_change(path, &f) || f.head != new_head()) fail("an empty file", "not a new one's head");
+    DeleteFileW(path.c_str());
 }
 
 static void hayabusa_ini_tests()
@@ -195,6 +238,20 @@ static void hayabusa_ini_tests()
     expect("carried: not over the player's new keys", get(w, "tenchu3", "kp1_a") + get(w, "tenchu3", "kp1_b"), "P");
 }
 
+// command_line.h: what a program is started with is what it reads back, a folder with a backslash at its end included
+static void quoted_tests()
+{
+    const std::vector<std::wstring> args = {L"--hdd", L"D:\\", L"D:\\my saves\\", L"C:\\a b\\c.xbe", L"", L"plain", L"a \"quoted\" word", L"back\\\"slash", L"\\\\server\\share\\\\"};
+    std::wstring line = L"program.exe";
+    for (const std::wstring &a : args) line += L" " + quoted(a);
+    int n = 0;
+    wchar_t **got = CommandLineToArgvW(line.c_str(), &n);
+    bool same = got && n == (int)args.size() + 1;
+    for (size_t i = 0; same && i < args.size(); i++) same = args[i] == got[i + 1];
+    if (!same) fail("quoted", "a command line does not give back its arguments");
+    LocalFree(got);
+}
+
 int main()
 {
     // every key: name -> key -> the same name (the 256 virtual keys and the wheel)
@@ -262,8 +319,10 @@ int main()
     DeleteFileW(path);
     if (!sha256_file(L"").empty()) fail("sha256", "no file");
 
+    quoted_tests();
     xbe_identity_tests();
     hayabusa_ini_tests();
+    hayabusa_ini_file_tests();
 
     if (g_failed) {
         printf("shared_tests: %d failed\n", g_failed);

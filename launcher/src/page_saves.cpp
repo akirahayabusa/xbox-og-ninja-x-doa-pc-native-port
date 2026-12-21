@@ -27,10 +27,7 @@ void Painter::saves_page()
     float y = card(c, S(Str::SavesCard), help_id(Str::SavesCard));
     text(S(Str::SavesWhere), {lx, y, vx - 10, y + 32}, 13.5f, kAsh);
     value(save_hdd(), y, c.right - bw - 30, false);
-    button(kHitOpenSaves, {c.right - bw - 20, y, c.right - 20, y + 32}, S(Str::OpenFolder), false, [] {
-        CreateDirectoryW(save_hdd().c_str(), nullptr); // before the game first ran
-        open_folder(save_hdd());
-    });
+    button(kHitOpenSaves, {c.right - bw - 20, y, c.right - 20, y + 32}, S(Str::OpenFolder), false, [] { open_folder(save_hdd()); });
     y += 40;
     text(S(Str::SavesContents), {lx, y, vx - 10, y + 32}, 13.5f, kAsh);
     std::wstring sum = S(Str::SavesNone);
@@ -73,10 +70,7 @@ void Painter::saves_page()
     D2D1_RECT_F c2 = {x, c.bottom + 12, x + w, c.bottom + 12 + 50 + 40 + std::max(1, shown) * 34 + 8};
     y = card(c2, S(Str::BackupCard), help_id(Str::BackupCard));
     button(kHitBackupNow, {lx, y, lx + bw, y + 32}, S(Str::BackupNow), true, [] { saves_action(0); }, !g.slots.empty());
-    button(kHitOpenBackups, {lx + bw + 12, y, lx + 2 * bw + 52, y + 32}, S(Str::OpenBackups), false, [] {
-        CreateDirectoryW(backup_root().c_str(), nullptr);
-        open_folder(backup_root());
-    });
+    button(kHitOpenBackups, {lx + bw + 12, y, lx + 2 * bw + 52, y + 32}, S(Str::OpenBackups), false, [] { open_folder(backup_root()); });
     if (save_signing())
         button(kHitResign, {lx + 2 * bw + 64, y, lx + 3 * bw + 64, y + 32}, S(Str::ResignBtn), false, [] { g.ask = kAskResign; }, !g.slots.empty());
     y += 42;

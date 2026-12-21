@@ -4,8 +4,6 @@
 
 X(WindowTitle, L"隼龙 · 初代 Xbox 合集", // the product (docs/37 §16; the file name says x); the window title adds the game
   L"XBOX OG NINJA×DOA PC Launcher")
-X(Edition, L"PC 原生移植",
-  L"Native PC port")
 X(NavStart, L"开始游戏",
   L"Play") // the navigation, in page order
 X(NavInstall, L"安装",
@@ -38,18 +36,8 @@ X(GameMissing, L"未安装",
   L"Not installed")
 X(Gpu, L"显卡",
   L"Graphics card")
-X(GpuAuto, L"自动（首次启动时选用独立显卡）",
-  L"Automatic (the dedicated card from the first start)")
-X(GpuDedicated, L"独立显卡（高性能）",
-  L"Dedicated (high performance)")
-X(GpuIntegrated, L"集成显卡（省电）",
-  L"Integrated (power saving)")
 X(Display, L"画面",
   L"Display")
-X(Fullscreen, L"全屏",
-  L"Fullscreen")
-X(Windowed, L"窗口",
-  L"Windowed")
 X(Footer, L"非官方粉丝移植 · 需要自备游戏镜像 · 版本 %ls",
   L"Unofficial fan port · your own game image required · version %ls")
 X(ComingSoon, L"此页面将在接下来的步骤中实现。",
@@ -59,8 +47,6 @@ X(FromImage, L"从镜像安装",
   L"Install from a disc image")
 X(Image, L"镜像",
   L"Image")
-X(InstallTo, L"安装到",
-  L"Install to")
 X(Choose, L"选择镜像…",
   L"Choose image…")
 X(Change, L"更改…",
@@ -121,8 +107,6 @@ X(ImageBroken, L"镜像里的游戏不完整（%ls），不能安装。",
   L"The game in this image is incomplete (%ls): it cannot be installed.") // %ls: a Fault text
 X(InstallCheckFailed, L"写入后核对没有通过（%ls），请再安装一次。",
   L"the written copy did not check out (%ls); please install again.") // after InstallFailed; %ls: a Fault text
-X(ChooseExisting, L"选择已有游戏…",
-  L"Use an installed copy…")
 X(NotAnImage, L"不是 Xbox 光盘镜像",
   L"Not an Xbox disc image")
 X(ImageFilter, L"Xbox 光盘镜像 (*.iso)",
@@ -147,7 +131,7 @@ X(HelpFromImage, L"选择你自己的《忍者龙剑传 黑之章》光盘镜像
 X(HelpInstalled, L"这里是游戏所在的文件夹：从镜像安装时装到这里，开始游戏时也从这里启动。\n\n"
     L"点「更改…」选一个文件夹：如果里面已经有解包好的游戏（有 default.xbe），就直接使用，不需要重新安装；"
     L"如果是空文件夹，就可以从上方的镜像安装到这里。「默认路径」会改回启动器旁边的 game 文件夹（2004 是 game_ng04）。\n\n"
-    L"核对会计算 default.xbe 与附带程序的 SHA-256：金色的「已核对」表示是支持的版本（黑之章：飓风版 x2.1 中英 / 日英、基本版 x2、美版、日韩版与欧版原版；2004：美版光盘 1.02（Redump 版也可以）、欧版光盘 1.10）；红色表示缺少文件或是别的版本，"
+    L"核对会计算 default.xbe 与附带程序的 SHA-256：金色的「已核对」表示是支持的版本（黑之章：飓风版 x2.1 中英 / 日英、基本版 x2、美版、日韩版与欧版原版；2004：美版光盘 1.02（Redump 版也可以）、欧版光盘 1.10、日版店头体验版）；红色表示缺少文件或是别的版本，"
     L"游戏可能无法启动。\n\n"
     L"存档不在游戏文件夹里，更换路径不会影响存档。",
   L"This is the game's folder: an install from an image goes here, and the game starts from here.\n\n"
@@ -155,7 +139,7 @@ X(HelpInstalled, L"这里是游戏所在的文件夹：从镜像安装时装到�
     L"is used as it is, with no need to install again; if the folder is empty, install into it from an image above. "
     L"\"Default\" goes back to the game folder next to the launcher (game_ng04 for 2004).\n\n"
     L"The check computes the SHA-256 of default.xbe and the bundled programs: a gold \"Checked\" line means a "
-    L"supported build (Black: Hurricane x2.1, basic x2, the US, Japan / Korea or European release; 2004: the US disc\u2019s 1.02, Redump\u2019s too, or the European disc\u2019s 1.10); red means a file is missing or another build, and the game may not start.\n\n"
+    L"supported build (Black: Hurricane x2.1, basic x2, the US, Japan / Korea or European release; 2004: the US disc\u2019s 1.02, Redump\u2019s too, the European disc’s 1.10, or the Japanese shop demo); red means a file is missing or another build, and the game may not start.\n\n"
     L"Saved games are not kept in the game folder, so changing it does not touch them.")
 X(GotIt, L"知道了",
   L"Got it")
@@ -194,8 +178,6 @@ X(Resolution, L"渲染分辨率",
   L"Render resolution")
 X(ResWindow, L"跟随窗口",
   L"Window size")
-X(ResScaleNow, L"当前：Xbox 分辨率的 %g 倍",
-  L"Now: %g\u00D7 the Xbox resolution") // %g
 X(AntiAlias, L"抗锯齿",
   L"Anti-aliasing")
 X(On, L"开",
@@ -312,8 +294,8 @@ X(ResetTitle, L"恢复默认设定",
   L"Restore the defaults")
 X(ResetDisplay, L"把「显示」页恢复为默认：窗口模式、16:9、自动窗口大小、全屏分辨率跟随屏幕、亮度与伽马 1.00；主机设置（全部游戏共用，七作都变）：系统语言英文、立体声、数字输出关。\n\n按「保存」后才会生效；其他页的设定不受影响。",
   L"Back to the Display page's defaults: window mode, 16:9, automatic window size, fullscreen at the screen\u2019s size, brightness and gamma 1.00; and the console settings (all games share them): English, stereo, digital output off.\n\nIt takes effect once saved; the other pages keep their settings.")
-X(ResetGraphics, L"把「图形」页恢复为默认：渲染 3×、阴影「中」、影子柔化开、抗锯齿 FXAA、纹理过滤关、垂直同步关、全屏时用 60 Hz 开、低延迟呈现关、填补接缝关、特效原尺寸关、屏幕白光开、性能参数关、编译预算关、显卡高性能。\n\n按「保存」后才会生效；其他页的设定不受影响。",
-  L"Back to the Graphics page's defaults: 3\u00D7 rendering, medium shadows, soft shadows on, FXAA anti-aliasing, texture filtering off, vertical sync off, 60 Hz in fullscreen on, low-latency present off, seam fill off, effects at Xbox size off, screen flashes on, performance overlay off, compile budget off, the high-performance graphics card.\n\nIt takes effect once saved; the other pages keep their settings.")
+X(ResetGraphics, L"把「图形」页恢复为默认：渲染 3×、阴影「中」、影子柔化开、抗锯齿 FXAA、纹理过滤关、垂直同步关、全屏时用 60 Hz 开、低延迟呈现关、填补接缝关、特效原尺寸关、屏幕白光开、性能参数关、编译预算关、优先于其他程序关、显卡高性能。\n\n按「保存」后才会生效；其他页的设定不受影响。",
+  L"Back to the Graphics page's defaults: 3\u00D7 rendering, medium shadows, soft shadows on, FXAA anti-aliasing, texture filtering off, vertical sync off, 60 Hz in fullscreen on, low-latency present off, seam fill off, effects at Xbox size off, screen flashes on, performance overlay off, compile budget off, ahead of other programs off, the high-performance graphics card.\n\nIt takes effect once saved; the other pages keep their settings.")
 X(ResetYes, L"恢复",
   L"Restore")
 X(Save, L"保存",
@@ -406,13 +388,13 @@ X(AskExport, L"用这里的存档替换 xRevive 的存档吗？\n\nxRevive 原�
   L"Replace xRevive\u2019s saves with the ones here?\n\nxRevive\u2019s saves are not deleted: they are first moved into the backups here (\u201CxRevive\u2019s saves before an export\u201D).")
 X(HelpSavesCard, L"游戏把存档写在模拟的 Xbox 硬盘里：位置下的 Partition1\\UDATA\\5443000d（每个存档格一个文件夹）与 TDATA\\5443000d（系统存档）；2004 是 54430003。"
     L"位置在 launcher.ini 的 hdd 里设定，默认是启动器旁的 savedata 文件夹。\n\n存档是标准 Xbox 格式；复制整个 savedata 文件夹就是完整备份。\n\n"
-    L"号码重复：游戏按存档名开头的号码分配存档格（「2. CHAPTER 7 …」是 2 号），每个号码只显示一个存档。"
+    L"号码重复（只检查黑之章）：游戏按存档名开头的号码分配存档格（「2. CHAPTER 7 …」是 2 号），每个号码只显示一个存档。"
     L"从别处手动拷进来的存档文件夹，可能带进一个号码已被占用的存档：游戏只会显示两个中的一个，覆盖它时另一个还留着，之后可能又顶替回来。"
     L"本页会把这种存档标红列出来，每个后面有「移除」：每个号码留一个，其余移除；移除的会放进 Windows 回收站，删错了可以从回收站还原。游戏运行时不能移除。",
   L"The game writes its saves to the emulated Xbox hard disk: Partition1\\UDATA\\5443000d under the location (one folder "
     L"per slot) and TDATA\\5443000d (the system save); 54430003 for 2004. The location is launcher.ini\u2019s hdd, by default the savedata "
     L"folder beside the launcher.\n\nThe saves are in the standard Xbox format; a copy of the whole savedata folder is a full backup.\n\n"
-    L"Same slot number: the game files each save under the number its name starts with (“2. CHAPTER 7 …” is No. 2) and shows one save per number. "
+    L"Same slot number (checked for Black only): the game files each save under the number its name starts with (“2. CHAPTER 7 …” is No. 2) and shows one save per number. "
     L"A save folder copied in by hand from another one can bring a second save with a number already used: the game then shows only one of the two, and "
     L"overwriting it leaves the other, which can come back in its place. This page lists such saves in red, each with Remove: keep one of each number and remove the others; a removed one goes to the Windows Recycle Bin, to take back from there. Not while the game runs.")
 X(AboutTitle, L"忍者龙剑传 黑之章 / 忍者龙剑传（2004）· PC 原生移植",
@@ -439,8 +421,6 @@ X(AboutBilibiliLabel, L"B 站",
   L"bilibili")
 X(AboutEmailLabel, L"邮箱",
   L"Email")
-X(OpenSite, L"打开网站",
-  L"Open")
 X(AboutLicenseLabel, L"授权",
   L"Licence")
 X(AboutLicense, L"GNU 通用公共许可证第 2 版或更新版本（见 LICENSE）",
@@ -511,7 +491,7 @@ X(PadCard, L"手柄",
 X(PressKey, L"按下按键…",
   L"Press a key\u2026")
 X(GameRunningNote, L"游戏正在运行：保存的设定会在下次启动游戏时生效。",
-  L"The game is running: saved settings take effect the next time it starts.")
+  L"A game is running: what you save applies at its next start.")
 X(Aspect1610Note, L"宽屏（16:10 显示器）",
   L"Widescreen (16:10 screens)")
 X(Aspect219Note, L"超宽屏（实验性）",
@@ -588,9 +568,9 @@ X(InRLeft, L"视角 左",
   L"Camera left")
 X(InRRight, L"视角 右",
   L"Camera right")
-X(HelpBackupCard, L"「立即备份」把本作的存档复制到启动器旁的 savedata_backups 文件夹，每份以日期时间命名。列表里是最近 3 份备份，「还原」用选中的那份替换现在的存档；更早的备份在「打开备份文件夹」里。\n\n"
+X(HelpBackupCard, L"「立即备份」把本作的存档复制到启动器旁的 savedata_backups 文件夹（2004 是 savedata_backups_ng2004），每份以日期时间命名。列表里是最近 3 份备份，「还原」用选中的那份替换现在的存档；更早的备份在「打开备份文件夹」里。\n\n"
     L"还原、导入、导出都不会删除任何存档：被替换的存档会先移到一份新的备份里。游戏运行中不能备份、还原、导入或导出。",
-  L"\u201CBack up now\u201D copies the game\u2019s saves into the savedata_backups folder beside the launcher, one dated folder "
+  L"\u201CBack up now\u201D copies the game\u2019s saves into the savedata_backups folder beside the launcher (savedata_backups_ng2004 for 2004), one dated folder "
     L"each. The 3 newest are listed; \u201CRestore\u201D replaces the saves in use with the chosen one (older backups are in "
     L"\u201COpen backups\u201D).\n\nRestoring, importing and exporting never delete a save: what is replaced is first moved "
     L"into a new backup. None of these runs while the game is running.")
@@ -644,8 +624,8 @@ X(HelpPerfHud, L"在游戏画面右上角显示：帧率、显卡与 CPU 的名�
   L"Shows in the game\u2019s top-right corner: frame rate, the graphics card and processor with their use (the processor also the game\u2019s own share), memory and disk.\n\nPerformance: next to none. Measured: 0.02 ms a frame; the figures are read on a lowest-priority thread once a second, about 2\u20133 ms each time.")
 X(HelpGpuCard, L"选择游戏用哪张显卡（Windows「图形设置」里按程序指定的偏好）。列表只列出能选到的卡；默认是高性能那张。\n\n性能：独立显卡通常快很多，但在笔记本上更耗电、更热；集成显卡省电，但高渲染倍数时容易卡。",
   L"Which graphics card the game uses (Windows\u2019 per-program graphics preference). Only the cards that can be chosen are listed; the default is the high-performance one.\n\nPerformance: a dedicated card is usually much faster but uses more power and runs hotter on a laptop; integrated graphics saves power but stutters sooner at high render scales.")
-X(OnlineCard, L"联网排行榜",
-  L"Online leaderboards")
+X(OnlineCard, L"联网（Insignia）",
+  L"Online (Insignia)")
 X(OnlineNotThisGame,
   L"这一作原版没有 Xbox Live，不能联网。下面的主机和 DNS 是各作共用的，也可以在这里管理。",
   L"This game had no Xbox Live and cannot go online. The console and DNS below are shared by the games, and can be managed here too.")
@@ -659,10 +639,6 @@ X(OnlineStatus, L"可导入的账号",
   L"To import")
 X(OnlineFilesNone, L"导入用：选 xemu 里注册过 Insignia 的 EEPROM 和硬盘镜像",
   L"To import: the EEPROM and hard disk registered in xemu")
-X(OnlineOk, L"✓ 主机身份有效 · 已注册 Insignia",
-  L"✓ Console identity valid · registered with Insignia")
-X(OnlineAccounts, L"  ·  账号：",
-  L"  ·  Accounts: ")
 X(OnlineEepromBad, L"EEPROM 无效（不是 Xbox 的 EEPROM 文件？）",
   L"The EEPROM is not valid (not an Xbox EEPROM file?)")
 X(OnlineEepromUnreadable, L"读不到 EEPROM 文件",
@@ -711,14 +687,14 @@ X(NetNoAddr, L"DNS 有回答，但没有 AS.XBOXLIVE.COM 的地址",
   L"DNS answered without an address for AS.XBOXLIVE.COM")
 X(LoginCard, L"登录",
   L"Signing in")
-X(LoginHow, L"进游戏后：主菜单「排行榜」→ 选自己的玩家代号，登录和榜单都在游戏里。还没有账号：看「注册步骤」，在 xemu 里或直接在移植版里注册。",
-  L"In the game: main menu → Ranking → your gamertag; signing in happens there. No account yet: see How to register (in xemu, or right here in the port).")
+X(LoginHow, L"进游戏后：黑之章选主菜单「排行榜」，2004 选「MASTER NINJA TOURNAMENT」，再选自己的玩家代号。还没有账号：看「注册步骤」，在 xemu 里或直接在移植版里注册。",
+  L"In the game: Ranking on Black’s main menu, MASTER NINJA TOURNAMENT in 2004, then your gamertag. No account yet: see How to register (in xemu, or right here in the port).")
 X(InsigniaSite, L"Insignia 官网",
   L"Insignia website")
 X(ResetOnline, L"联网关闭，DNS 查询方式改回「Insignia 公网 DNS」。选好的 EEPROM 与硬盘镜像保留。",
   L"Online off and lookups back to Insignia’s public DNS. The chosen EEPROM and hard disk image stay.")
-X(HelpOnline, L"用你自己的 Insignia 账号在游戏「排行榜」里登录、查看真实榜单。游戏用的是存档目录里的主机身份（online_eeprom.bin）和账号（online_accounts.bin），有两种来源：在本页「新建主机」再「注册主机」；或点「从 xemu 导入」，复制你在 xemu 里注册好的那台主机和它的账号（以后在 xemu 里新建了账号，再导入一次就会补进来，本机已有的账号不受影响；xemu 的文件只读，不会被修改，也不会上传到别处）。\n\n存档目录里的 online_eeprom.bin 就是你的主机身份：不要把它发给别人。\n\n默认关闭；关闭时游戏看不到网络，和以前完全一样。用的是从 xemu 导入的主机时，xemu 在运行就不会开联网，因为同一台主机不能同时登录两次；本机新建的主机不受影响。\n\n性能：集成显卡第 1 章实测，开与关都是 97.7% 的游戏速度，网络只在进入排行榜后才启动。\n\n" UPDATE_FAILED_ZH,
-  L"Sign in with your own Insignia account in the game’s Ranking menu and see the real leaderboards. The game uses the console identity (online_eeprom.bin) and accounts (online_accounts.bin) in the save folder, from either of two places: New console, then Register, on this page; or Import, which copies the console you registered in xemu and its accounts (accounts you make in xemu later come over with another Import, the ones here stay as they are; xemu’s files are only read, never changed or sent anywhere).\n\nonline_eeprom.bin in the save folder is your console’s identity: do not give it to anyone.\n\nOff by default; off, the game sees no network, exactly as before. With a console imported from xemu, the port stays offline while xemu runs, since one console cannot sign in twice; a console made here is not affected.\n\nPerformance: measured on integrated graphics in chapter 1, 97.7% game speed both on and off; the network only starts once you open Ranking.\n\n" UPDATE_FAILED_EN)
+X(HelpOnline, L"用你自己的 Insignia 账号在游戏里登录、查看真实榜单：黑之章在主菜单「排行榜」，2004 在「MASTER NINJA TOURNAMENT」（忍者大师锦标赛）：第一次要先在游戏的 OPTIONS 里选国家；还没装游戏更新时，游戏会提示下载，也可以在「安装」页装好。游戏用的是存档目录里的主机身份（online_eeprom.bin）和账号（online_accounts.bin），有两种来源：在本页「新建主机」再「注册主机」；或点「从 xemu 导入」，复制你在 xemu 里注册好的那台主机和它的账号（以后在 xemu 里新建了账号，再导入一次就会补进来，本机已有的账号不受影响；xemu 的文件只读，不会被修改，也不会上传到别处）。\n\n存档目录里的 online_eeprom.bin 就是你的主机身份：不要把它发给别人。\n\n默认关闭；关闭时游戏看不到网络，和以前完全一样。用的是从 xemu 导入的主机时，xemu 在运行就不会开联网，因为同一台主机不能同时登录两次；本机新建的主机不受影响。\n\n性能：集成显卡黑之章第 1 章实测，开与关都是 97.7% 的游戏速度，网络只在进入这些菜单后才启动。\n\n" UPDATE_FAILED_ZH,
+  L"Sign in with your own Insignia account in the game and see the real leaderboards: Black’s Ranking menu, or MASTER NINJA TOURNAMENT in 2004 (choose your country in its OPTIONS first; without the game’s update it offers to download it, or install it on the Install page). The game uses the console identity (online_eeprom.bin) and accounts (online_accounts.bin) in the save folder, from either of two places: New console, then Register, on this page; or Import, which copies the console you registered in xemu and its accounts (accounts you make in xemu later come over with another Import, the ones here stay as they are; xemu’s files are only read, never changed or sent anywhere).\n\nonline_eeprom.bin in the save folder is your console’s identity: do not give it to anyone.\n\nOff by default; off, the game sees no network, exactly as before. With a console imported from xemu, the port stays offline while xemu runs, since one console cannot sign in twice; a console made here is not affected.\n\nPerformance: measured on integrated graphics in chapter 1 of Black, 97.7% game speed both on and off; the network only starts once you open those menus.\n\n" UPDATE_FAILED_EN)
 X(HelpDns, L"游戏登录前要先用 DNS 查到 Insignia 服务器的地址。下面两个名字很像，但不是一回事：\n"
     L"· Insignia 公网 DNS：Insignia 架在网上的 DNS 服务器（46.101.64.175），什么都不用装。\n"
     L"· 本地 InsigniaDNS.exe：从 Insignia 下载、在你电脑上运行的小程序，在这台电脑的局域网地址（如 192.168.x.x）上回答查询，127.0.0.1 不行。\n\n"
@@ -840,10 +816,10 @@ X(GameCheckedNg04Eu, L"已核对：忍者龙剑传（2004）欧版光盘（defau
   L"Checked: Ninja Gaiden (2004), the European disc (default.xbe and 2 bundled programs)")
 X(GameCheckedNg04JpDemo, L"已核对：忍者龙剑传（2004）日版店头体验版（default.xbe，没有附带程序）",
   L"Checked: Ninja Gaiden (2004), the Japanese shop demo (default.xbe, no bundled programs)")
-X(GameIsNg04, L"这是忍者龙剑传（2004）：请在左上角切换到「2004」",
-  L"This is Ninja Gaiden (2004): switch to 2004 at the top left")
-X(GameIsBlack, L"这是黑之章：请在左上角切换到「黑之章」",
-  L"This is Ninja Gaiden Black: switch to Black at the top left")
+X(GameIsNg04, L"这是忍者龙剑传（2004）：请在左上角选「忍者龙剑传」，再点「2004」",
+  L"This is Ninja Gaiden (2004): choose Ninja Gaiden at the top left, then 2004")
+X(GameIsBlack, L"这是黑之章：请在左上角选「忍者龙剑传」，再点「黑之章」",
+  L"This is Ninja Gaiden Black: choose Ninja Gaiden at the top left, then Black")
 X(DlcCard, L"飓风包（可选）",
   L"Hurricane Packs (optional)")
 X(DlcFolder, L"安装包",
@@ -882,8 +858,8 @@ X(DlcNotInstaller, L"这里没有飓风包安装包的内容（第一版 content
   L"No Hurricane Packs installer here (the first: content\\$u and $c; the second: content\\uNTSC, uPAL and c).")
 X(DlcIsGame, L"这是游戏镜像，不是飓风包安装包：请在上面的「从镜像安装」里选择它。",
   L"That is a game image, not the packs installer: pick it under Install from a disc image.")
-X(HelpDlc, L"飓风包是 2004 年在 Xbox Live 上免费发布的追加内容（新关卡、新敌人、新武器与服装），配合「忍者大师锦标赛」，并带着游戏的更新版（美版 1.06、欧版 1.14）。\n\n先在上方装好 2004 游戏（美版或欧版光盘）：安装包里的更新按光盘地区选，没有游戏时不能安装。\n\n支持两种安装包：\n\u2022 「Ninja Gaiden DLC Installer」（第一版）：解压后点「选择文件夹…」选它（或里面的「content」）。只带美版更新 1.06。\n\u2022 「Ninja Gaiden DLC」（第二版，Downloadable Content Installer v2；也有做成镜像的「Ninja Gaiden UPD&DLC」）：选解压出来的文件夹，或者点「选择镜像…」直接选 .iso，不用解压。带美版 1.06、欧版 1.14 两个更新，以及飓风包 1、2 和三条锦标赛通知。\n\n然后点「安装飓风包」。它会装进存档所在的 Xbox 硬盘（TDATA\\54430003），和真机一样。只装当前光盘自己的更新（美版装 1.06，欧版装 1.14），另一个版本的不装；飓风包内容两个版本通用。\n\n装了：开始游戏时自动运行更新版；游戏每次启动时会按本机密钥给飓风包签名，所以不会提示「内容损坏」。锦标赛菜单需要联网：先在「联网」页配好 Insignia。\n\n没装：运行光盘原版（美版 1.02、欧版 1.10），可以正常单机游玩。欧版用第一版安装包时只装上飓风包；欧版联网开始游戏时会自己更新到 1.14（和原机一样），飓风包也可以在锦标赛的「NEW NOTICE!」里联网下载。\n\n日版店头体验版没有联网与追加内容，不用安装。",
-  L"The Hurricane Packs were free downloads on Xbox Live in 2004 (new stages, enemies, weapons and costumes), played in the Master Ninja Tournament; they come with the game\u2019s update (US 1.06, European 1.14).\n\nInstall the 2004 game above first (the US or the European disc): the installer\u2019s update is chosen by the disc\u2019s region, so without the game nothing installs.\n\nTwo installers work:\n\u2022 \u201CNinja Gaiden DLC Installer\u201D (the first): extract it, then pick it (or the \u201Ccontent\u201D inside) with \u201CChoose folder\u201D. It has the US update 1.06 only.\n\u2022 \u201CNinja Gaiden DLC\u201D (the second, Downloadable Content Installer v2; also as the image \u201CNinja Gaiden UPD&DLC\u201D): pick the extracted folder, or pick the .iso itself with \u201CChoose image\u201D, no extracting. It has both updates (US 1.06, European 1.14), Hurricane Packs 1 and 2 and three tournament notices.\n\nThen press Install. They go onto the Xbox hard disk with the saves (TDATA\\54430003), as on the console. Only the installed disc\u2019s own update goes on (the US disc 1.06, the European 1.14), never the other one; the packs serve both.\n\nInstalled: the game starts with the update, and signs the packs for this console each time it starts, so they are not \u201Cdamaged\u201D. The tournament needs online play: set up Insignia on the Online page first.\n\nNot installed: the disc\u2019s own version runs (US 1.02, European 1.10), fine for playing on your own. With the first installer the European disc gets the packs only; it updates itself to 1.14 when it starts online (as on the console), and the packs also download in the tournament\u2019s \u201CNEW NOTICE!\u201D.\n\nThe Japanese shop demo has no online play and no extra content: nothing to install.")
+X(HelpDlc, L"飓风包是 2004 年在 Xbox Live 上免费发布的追加内容（新关卡、新敌人、新武器与服装），配合「忍者大师锦标赛」，并带着游戏的更新版（美版 1.06、欧版 1.14）。\n\n先在上方装好 2004 游戏（美版或欧版光盘）：安装包里的更新按光盘地区选，没有游戏时不能安装。\n\n支持两种安装包：\n\u2022 「Ninja Gaiden DLC Installer」（第一版）：解压后点「选择文件夹…」选它（或里面的「content」）。只带美版更新 1.06。\n\u2022 「Ninja Gaiden DLC」（第二版，Downloadable Content Installer v2；也有做成镜像的「Ninja Gaiden UPD&DLC」）：选解压出来的文件夹，或者点「选择镜像…」直接选 .iso，不用解压。带美版 1.06、欧版 1.14 两个更新，以及飓风包 1、2 和三条锦标赛通知。\n\n然后点「安装飓风包」。它会装进存档所在的 Xbox 硬盘（TDATA\\54430003），和真机一样。只装当前光盘自己的更新（美版装 1.06，欧版装 1.14），另一个版本的不装；飓风包内容两个版本通用。\n\n装了：开始游戏时自动运行更新版；游戏每次启动时会按本机密钥给飓风包签名，所以不会提示「内容损坏」。锦标赛菜单需要联网：先在「联网」页配好 Insignia。\n\n没装：运行光盘原版（美版 1.02、欧版 1.10），可以正常单机游玩。欧版用第一版安装包时只装上飓风包；美版联网进入锦标赛时会提示更新到 1.06，欧版联网开始游戏时会自己更新到 1.14（和原机一样），飓风包也可以在锦标赛的「NEW NOTICE!」里联网下载。\n\n日版店头体验版没有联网与追加内容，不用安装。\n\n" UPDATE_FAILED_ZH,
+  L"The Hurricane Packs were free downloads on Xbox Live in 2004 (new stages, enemies, weapons and costumes), played in the Master Ninja Tournament; they come with the game\u2019s update (US 1.06, European 1.14).\n\nInstall the 2004 game above first (the US or the European disc): the installer\u2019s update is chosen by the disc\u2019s region, so without the game nothing installs.\n\nTwo installers work:\n\u2022 \u201CNinja Gaiden DLC Installer\u201D (the first): extract it, then pick it (or the \u201Ccontent\u201D inside) with \u201CChoose folder\u201D. It has the US update 1.06 only.\n\u2022 \u201CNinja Gaiden DLC\u201D (the second, Downloadable Content Installer v2; also as the image \u201CNinja Gaiden UPD&DLC\u201D): pick the extracted folder, or pick the .iso itself with \u201CChoose image\u201D, no extracting. It has both updates (US 1.06, European 1.14), Hurricane Packs 1 and 2 and three tournament notices.\n\nThen press Install. They go onto the Xbox hard disk with the saves (TDATA\\54430003), as on the console. Only the installed disc\u2019s own update goes on (the US disc 1.06, the European 1.14), never the other one; the packs serve both.\n\nInstalled: the game starts with the update, and signs the packs for this console each time it starts, so they are not \u201Cdamaged\u201D. The tournament needs online play: set up Insignia on the Online page first.\n\nNot installed: the disc\u2019s own version runs (US 1.02, European 1.10), fine for playing on your own. With the first installer the European disc gets the packs only. Online, the US disc offers the update to 1.06 on entering the tournament and the European one updates itself to 1.14 when it starts (as on the console), and the packs also download in the tournament\u2019s \u201CNEW NOTICE!\u201D.\n\nThe Japanese shop demo has no online play and no extra content: nothing to install.\n\n" UPDATE_FAILED_EN)
 X(HelpFromImageNg04, L"选择你自己的《忍者龙剑传》（2004，初代 Xbox）光盘镜像（.iso）。extract-xiso 做的精简镜像和完整的 redump 镜像都可以。\n\n选择后先在镜像里核对 default.xbe 与 2 个附带程序（SFC 三部曲，日版、美版各一）的 SHA-256，这时还不写任何文件；日版店头体验版（redump 镜像约 7.8 GB，实际文件约 0.9 GB）只有 default.xbe。不是支持的版本、黑之章的镜像或飓风包安装镜像会直接说明，不能安装（飓风包在下方「飓风包」卡片里装）。\n\n安装会把镜像里的全部文件（约 5.9 GB）写到下方「游戏安装路径」的文件夹（默认是启动器旁边的 game_ng04，和黑之章分开），写完后再核对一次。\n\n安装中可以随时取消；核对通过后，可以把镜像移到回收站来节省空间。",
   L"Choose your own disc image (.iso) of NINJA GAIDEN (2004, the original Xbox). Both an extract-xiso image and a full redump image will do.\n\nOnce chosen, the SHA-256 of default.xbe and the 2 bundled programs (the SNES trilogy, a Japanese and a US build) is checked inside the image, before anything is written; the Japanese shop demo (a 7.8 GB redump image, about 0.9 GB of files) has default.xbe only. Another build, a Black image or the Hurricane Packs installer is named and cannot be installed (the packs go in the Hurricane Packs card below).\n\nInstalling writes every file of the image (about 5.9 GB) to the game folder below (by default game_ng04 next to the launcher, apart from Black) and checks them once more.\n\nYou can cancel at any time; once the check passes you can move the image to the Recycle Bin.")
 X(NoXreviveNg04, L"xRevive 导入导出只用于黑之章。",
@@ -940,7 +916,7 @@ X(SysLang, L"系统语言",
 X(SysLangNote, L"游戏按主机的系统语言选默认语言；游戏没有的语言会用英语",
   L"Games pick their language from the console's; one a game lacks falls back to English")
 X(HelpConsole, L"初代 Xbox 的系统语言（主机设置里的 Language）。游戏启动时读它，按它决定默认的菜单文字、字幕或语音；"
-    L"游戏里没有的语言一般会用英语。对所有游戏和镜像都生效（黑之章、忍者龙剑传 2004）。\n\n"
+    L"游戏里没有的语言一般会用英语。七作共用这一项，在哪一作里改都一样。\n\n"
     L"汉化版（飓风版、基本版）是在英文文字上改成中文的，请保持「English」，换成别的语言可能显示回原来的外文。"
     L"\n\n声音：主机的模拟音频输出。单声道把所有声音混成一路；立体声为默认；杜比环绕（Dolby Surround）把后方声道编码进两路立体声，"
     L"接支持 Pro Logic 的功放可以解出后置。\n\n数字输出：Dolby Digital / DTS 打开后，游戏按 5.1 声道混音，移植版以 5.1 输出"
@@ -948,8 +924,8 @@ X(HelpConsole, L"初代 Xbox 的系统语言（主机设置里的 Language）。
     L"压到几乎听不见，移植版已修正。"
     L"\n\n下次开始游戏时生效。",
   L"The original Xbox's system language (Language in the console's settings). Games read it at start and pick their "
-    L"menus, subtitles or voices from it; a language a game lacks usually means English. It applies to every game and "
-    L"image (Black, Ninja Gaiden 2004).\n\nThe Chinese editions (Hurricane, basic) are translated over the English text: "
+    L"menus, subtitles or voices from it; a language a game lacks usually means English. All seven games share "
+    L"this setting.\n\nThe Chinese editions (Hurricane, basic) are translated over the English text: "
     L"keep \"English\"; another language may bring the original text back.\n\nSound: the console's analog output. Mono mixes everything into one channel; stereo is the default; Dolby Surround matrixes the rear channels into the two (a Pro Logic receiver takes them back out).\n\nDigital output: with Dolby Digital or DTS on, games mix for 5.1 and the port sends 5.1 out (front left / right, centre, LFE, back left / right); Windows folds it for fewer speakers. The PC has one output, so with the digital output on, Sound has no effect (on the console it is the AV cable's analog output). Black's original turns its music and movie sound almost silent on 5.1; the port fixes that.\n\nTakes effect the next time the game starts.")
 X(AudioRow, L"声音",
   L"Sound") // the console's audio (hayabusa.ini audio_mode, audio_ac3, audio_dts)
@@ -1247,14 +1223,14 @@ X(CompileBudget, L"编译预算（实验性）",
 X(CompileBudgetNote, L"未收录的着色器改到后台编译，期间可能短暂缺画面",
   L"Experimental: shaders not yet cached compile in the background; pieces may be missing briefly")
 X(HelpCompileBudget, L"实验性功能，默认关闭。\n\n"
-    L"游戏第一次用到某个着色器时要先编译，每个 2–40 ms。发布包附带的种子已经包含作者录过的内容（标题、待机演示、黑之章第 1–4 章），"
-    L"这些地方不会现编；种子还没覆盖的地方（比如 2004、后面的章节），第一次进去时可能卡一下。\n\n"
+    L"游戏第一次用到某个着色器时要先编译，每个 2–40 ms。发布包附带的种子已经包含作者录过的内容（标题、待机演示、黑之章第 1–4 章、2004 第 1 章和第 2 章前半），"
+    L"这些地方不会现编；种子还没覆盖的地方（后面的章节），第一次进去时可能卡一下。\n\n"
     L"打开后，每帧当场编译最多用 4 ms，超出的着色器放到后台线程编译，编好之前用到它的东西先不画。"
     L"这样卡顿变短（实测没有种子时最差一帧 237 → 98 ms），代价是进新区域时可能有几帧缺东西（实测约 4 帧），之后恢复正常。\n\n"
     L"已经编过一次的着色器会记进缓存，以后不再受影响。觉得缺画面比卡一下更难受就保持关闭。",
   L"Experimental, off by default.\n\n"
     L"The first time the game uses a shader it has to be compiled, 2-40 ms each. The package's seed covers what the author recorded (the title, the attract demo, "
-    L"chapters 1-4 of Black), so nothing compiles there; where the seed does not reach yet (2004, later chapters) a first visit may stutter.\n\n"
+    L"chapters 1-4 of Black, chapter 1 and half of 2 in 2004), so nothing compiles there; where the seed does not reach yet (later chapters) a first visit may stutter.\n\n"
     L"On, a frame spends at most 4 ms compiling; the shaders past that compile on background threads, and what uses them is not drawn until they are ready. "
     L"Shorter stutters (with no seed, the worst frame 237 -> 98 ms measured), but entering a new area may show a few frames with pieces missing (about 4 measured), then all is back.\n\n"
     L"A shader compiled once is kept in the cache and never affects later play. Keep it off if missing pieces bother you more than a brief stutter.")
@@ -1381,9 +1357,6 @@ X(SubDoax, L"PC 原生移植 · 沙滩排球与岛上假期", L"Native PC port �
 X(ImageOther,
   L"这是另一作的镜像：已切换到那一作，装到它自己的文件夹。",
   L"This image is another game's: the launcher changed to that game, to install it into its own folder.")
-X(ImageUnknown,
-  L"是 Xbox 镜像，但不是支持的版本：支持美版零售原版光盘和《死或生 3》欧、日、亚洲版（其他版本、改过的镜像都不行）",
-  L"An Xbox image, but not a supported one: the original US retail discs and Dead or Alive 3's European, Japanese and Asian ones are (not other versions or modified images)")
 X(GameCheckedUltimate, L"已核对：死或生 终极版（1 与 2 都能玩）", L"Checked: Dead or Alive Ultimate (both 1 and 2)")
 X(GameCheckedDoa3, L"已核对：死或生 3（美版）", L"Checked: Dead or Alive 3 (US)")
 X(GameCheckedDoa3Eu, L"已核对：死或生 3（欧版，存档单独存放）", L"Checked: Dead or Alive 3 (Europe; its saves are its own)")
@@ -1395,8 +1368,8 @@ X(GameCheckedXtreme, L"已核对：死或生 沙滩排球（美版）", L"Checke
 X(AllGames, L"七作一览（点一行切换过去）", L"The seven games (click one to show it)")
 X(AllGamesTag, L"全部游戏", L"All games")
 X(HelpAllGames,
-  L"标着「全部游戏」的设定，七个游戏共用一份：在哪一作里改，七作都跟着变。\n\n共用的有：联网的主机、账号、DNS、UPnP、麦克风和语音输出；显卡；主机的系统语言、声音、数字输出；CPU 核心、固定游戏时钟。\n\n其余设定（画面、图形、键位、联网开关、语音开关）每作各存一份，只对左上选中的这一作生效；想让几作一样，用页头的「复制自…」。",
-  L"Settings marked All games are one for all seven games: change one in any game and every game has it.\n\nShared: the online console, its accounts, DNS, UPnP, the microphone and voice output; the graphics card; the console\u2019s language, sound and digital output; CPU cores and the fixed game clock.\n\nEvery other setting (picture, graphics, keys, the online and voice switches) is kept for each game and applies to the game chosen at the top left; to make games alike, use Copy from at the top of the page.")
+  L"标着「全部游戏」的设定，七个游戏共用一份：在哪一作里改，七作都跟着变。\n\n共用的有：联网的主机、账号、DNS、UPnP、麦克风和语音输出；显卡；主机的系统语言、声音、数字输出；CPU 核心、固定游戏时钟；自选音乐（目前只有沙滩排球用得到）。\n\n其余设定（画面、图形、键位、联网开关、语音开关）每作各存一份，只对左上选中的这一作生效；想让几作一样，用页头的「复制自…」。",
+  L"Settings marked All games are one for all seven games: change one in any game and every game has it.\n\nShared: the online console, its accounts, DNS, UPnP, the microphone and voice output; the graphics card; the console\u2019s language, sound and digital output; CPU cores and the fixed game clock; your own music (only Xtreme uses it so far).\n\nEvery other setting (picture, graphics, keys, the online and voice switches) is kept for each game and applies to the game chosen at the top left; to make games alike, use Copy from at the top of the page.")
 X(CopyFrom, L"复制自", L"Copy from")
 X(CopyFromNote, L"把那一作这一页的设定复制过来（先确认，按「保存」后才生效）",
   L"Takes that game\u2019s settings on this page (asked first; they take effect once saved)")
@@ -1493,7 +1466,6 @@ X(HelpLibrary,
 X(AspectNote,
   L"1 终极版是 4:3 的游戏，这里选什么都按 4:3 显示",
   L"1 Ultimate is a 4:3 game and shown so whatever is chosen here")
-X(LangDefault, L"默认", L"default")
 X(TabPlayer1, L"1P 键盘", L"1P keys")
 X(TabPlayer2, L"2P 键盘", L"2P keys")
 X(PadsNow, L"已连接的手柄", L"Controllers connected")
@@ -1505,16 +1477,15 @@ X(ImportNote,
   L"选一个放着本作存档的文件夹：以前的 savedata，或 Xbox 硬盘里解出的文件夹。",
   L"Choose a folder with this game's saves: an earlier savedata folder, or one taken from an Xbox hard disk.")
 X(ImportNone, L"这个文件夹里没有本作的存档。", L"There are no saves of this game in that folder.")
-X(AboutNgLabel, L"忍者龙剑传", L"Ninja Gaiden")
 X(HelpImportCard,
   L"把另一个文件夹里本作的存档拿来用。可以选：以前用过的 savedata 文件夹，或里面有 UDATA 的文件夹。只导入左上角选中的这一作。\n"
   L"\n"
-  L"从实机或 xemu 取出的存档可以复制进来，但游戏会用主机的密钥检查存档，别的主机做的存档可能会显示损坏。",
+  L"从实机或 xemu 取出的存档可以复制进来，但游戏会用主机的密钥检查存档，别的主机做的存档可能会显示损坏：导入后点上面「备份」卡片里的「一键重签」就能读。",
   L"Takes this game's saves from another folder: an earlier savedata folder, or a folder with UDATA in it."
   L" Only the game chosen at the top left.\n"
   L"\n"
   L"Saves taken from a console or from xemu can be copied in, but the games check them with the console's "
-  L"key: saves made on another console may show as damaged.")
+  L"key: saves made on another console may show as damaged: press Re-sign saves in the Backups card above after importing, and they load.")
 X(AskImportFolder,
   L"用这个文件夹里的存档替换本作现在的存档吗？\n"
   L"\n"
@@ -1607,12 +1578,12 @@ X(SeriesNg, L"忍者龙剑传", L"Ninja Gaiden")
 X(SeriesDoa, L"死或生", L"Dead or Alive")
 X(GameNameBlack, L"忍者龙剑传 黑之章", L"Ninja Gaiden Black")
 X(GameNameNg04, L"忍者龙剑传（2004）", L"Ninja Gaiden (2004)")
-X(GameIsDoaU, L"这是死或生 终极版：请在左上角切换到「DOA1U」或「DOA2U」",
-  L"This is Dead or Alive Ultimate: switch to DOA1U or DOA2U at the top left")
-X(GameIsDoa3, L"这是死或生 3：请在左上角切换到「DOA3」",
-  L"This is Dead or Alive 3: switch to DOA3 at the top left")
-X(GameIsDoax, L"这是死或生 沙滩排球：请在左上角切换到「DOAX」",
-  L"This is Dead or Alive Xtreme Beach Volleyball: switch to DOAX at the top left")
+X(GameIsDoaU, L"这是死或生 终极版：请在左上角选「死或生」，再点「DOA1U」或「DOA2U」",
+  L"This is Dead or Alive Ultimate: choose Dead or Alive at the top left, then DOA1U or DOA2U")
+X(GameIsDoa3, L"这是死或生 3：请在左上角选「死或生」，再点「DOA3」",
+  L"This is Dead or Alive 3: choose Dead or Alive at the top left, then DOA3")
+X(GameIsDoax, L"这是死或生 沙滩排球：请在左上角选「死或生」，再点「DOAX」",
+  L"This is Dead or Alive Xtreme Beach Volleyball: choose Dead or Alive at the top left, then DOAX")
 
 // ---- Tenchu 3 (project/docs/40): its series, game, editions and the texts its pages word for it
 X(SeriesTenchu, L"天诛", L"Tenchu")
@@ -1621,8 +1592,8 @@ X(NameTenchu3, L"天诛 参", L"Tenchu: Return from Darkness")
 X(TitleTenchu3, L"天诛 参", L"TENCHU: RETURN FROM DARKNESS") // the Start page's title
 X(SubTenchu3, L"PC 原生移植 · 日版、美版与欧版（英文 / 法文）光盘",
   L"Native PC port · the Japanese, US and European (English / French) discs")
-X(GameIsTenchu3, L"这是天诛 参：请在左上角切换到「天诛」",
-  L"This is Tenchu: Return from Darkness: switch to Tenchu at the top left")
+X(GameIsTenchu3, L"这是天诛 参：请在左上角选「天诛」",
+  L"This is Tenchu: Return from Darkness: choose Tenchu at the top left")
 X(GameCheckedT3Jp, L"已核对：天诛 参（日版 天誅 参 ～回帰ノ章～）", L"Checked: Tenchu 3 (the Japanese disc, Kaiki no Shou)")
 X(GameCheckedT3Us, L"已核对：天诛 参（美版）", L"Checked: Tenchu: Return from Darkness (US)")
 X(GameCheckedT3Eu, L"已核对：天诛 参（欧版：英文版与法文版，按主机语言选择）",
@@ -1640,3 +1611,28 @@ X(HelpFromImageTenchu3,
   L"confirm a supported build.\n\n"
   L"An install can be cancelled at any time; the files already written stay in the folder and are overwritten by the "
   L"next install. Once the check passes, the image can be moved to the Recycle Bin to save space.")
+// Why an install, an export or a save's copying did not work (install.cpp, saves.cpp), after "Could not install: " and the like
+X(WhyOpenImage, L"打不开镜像文件", L"the image cannot be opened")
+X(WhyImageDir, L"镜像里的文件目录损坏", L"the image’s file directory is damaged")
+X(WhyMakeFolder, L"建不了文件夹 %ls", L"the folder %ls cannot be made")
+X(WhyCopy, L"复制不了 %ls（文件损坏、磁盘已满，或被占用）", L"%ls cannot be copied (damaged, the disk is full, or in use)")
+X(WhyRead, L"读不了 %ls", L"%ls cannot be read")
+X(WhyWrite, L"写不了 %ls（只读，或者被占用）", L"%ls cannot be written (read-only, or in use)")
+X(WhyDelete, L"删不掉 %ls（游戏在运行？）", L"%ls cannot be deleted (is the game running?)")
+X(WhyReadWrite, L"读镜像或写文件出错：%ls（镜像损坏，或者磁盘已满）", L"an error reading the image or writing %ls (a damaged image, or a full disk)")
+X(WhyNothingInstalled, L"没有装任何内容", L"nothing is installed")
+X(WhyNoUpdate, L"那里没有 $u 文件夹，也没有 doa2.xbe", L"no $u folder there, and no doa2.xbe")
+X(WhyUpdateOther, L"doa2.xbe、doa1.xbe 缺少，或者不是移植版认识的版本", L"doa2.xbe or doa1.xbe is missing, or a build the port does not know")
+X(WhyNoSaves, L"%ls 里没有存档", L"no saves in %ls")
+// What was asked for did not happen
+X(SettingsNotSaved,
+  L"设定没有保存：写不了启动器文件夹里的 hayabusa.ini（文件是只读的，或者正被别的程序占用）。\n\n原来的文件没有变动。去掉只读、关掉占用它的程序后，再保存一次。",
+  L"The settings were not saved: hayabusa.ini in the launcher’s folder cannot be written (read-only, or another program has it open).\n\n"
+  L"The file is as it was. Clear read-only or close that program, then save again.")
+X(ImageDeleteFailed, L"镜像没有删掉：文件是只读的，或者正被别的程序占用。",
+  L"The image was not deleted: it is read-only, or another program has it open.")
+X(InstallGameRunning, L"有游戏正在运行：请先关掉它，再装到已经有文件的文件夹。",
+  L"A game is running: close it before installing into a folder that already holds files.")
+X(MusicClearFailed, L"有几首转好的歌没有删掉：游戏正在用它们。关掉游戏后，可以自己删掉启动器文件夹里的 cache\\music。",
+  L"Some converted songs were not deleted: the game has them open. Close it, then delete cache\\music in the launcher’s folder yourself.")
+X(ImportBusy, L"有游戏或仪表盘正在运行，关掉它再导入", L"A game or the dashboard is running: close it before importing")

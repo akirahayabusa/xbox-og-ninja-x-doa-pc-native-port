@@ -240,14 +240,14 @@ target_link_libraries(launcher PRIVATE launcher_pads)
 # and the layout (tests/shared_tests.cpp). Not packed.
 add_executable(shared_tests ../tests/shared_tests.cpp ../shared/keynames.cpp ../shared/sha256.cpp ../shared/xbe_identity.cpp
   ../shared/hayabusa_ini.cpp)
-target_link_libraries(shared_tests PRIVATE bcrypt)
+target_link_libraries(shared_tests PRIVATE bcrypt shell32)
 target_include_directories(shared_tests PRIVATE ../shared)
 target_compile_options(shared_tests PRIVATE /W3 /utf-8 /EHsc)
 add_custom_command(TARGET shared_tests POST_BUILD COMMAND shared_tests COMMENT "shared tests")
 add_dependencies(launcher shared_tests)
 # The launcher's readers of files a player brings (saves, disc images), given damaged ones (tests/player_files_test.cpp)
 add_executable(player_files_test ../tests/player_files_test.cpp ../launcher/src/saves.cpp ../launcher/src/install.cpp
-  ../shared/sha256.cpp ../shared/xbe_identity.cpp)
+  ../launcher/src/strings.cpp ../shared/sha256.cpp ../shared/xbe_identity.cpp)
 target_link_libraries(player_files_test PRIVATE bcrypt shell32)
 target_include_directories(player_files_test PRIVATE ../shared)
 target_compile_definitions(player_files_test PRIVATE UNICODE _UNICODE WIN32_LEAN_AND_MEAN NOMINMAX _CRT_SECURE_NO_WARNINGS _WIN32_WINNT=0x0A00 WINVER=0x0A00)
@@ -317,6 +317,10 @@ if(Python3_FOUND)
   add_custom_target(check_layers COMMAND Python3::Interpreter -I "${CMAKE_CURRENT_SOURCE_DIR}/../tools/check_layers.py"
                     COMMENT "layer rules")
   add_dependencies(hayabusa check_layers)
+  # The launcher's texts: no series shown another's (tools/check_launcher_texts.py)
+  add_custom_target(check_launcher_texts COMMAND Python3::Interpreter -I "${CMAKE_CURRENT_SOURCE_DIR}/../tools/check_launcher_texts.py"
+                    COMMENT "launcher texts")
+  add_dependencies(launcher check_launcher_texts)
 else()
   message(WARNING "no Python found: tools/check_layers.py does not run with the build")
 endif()

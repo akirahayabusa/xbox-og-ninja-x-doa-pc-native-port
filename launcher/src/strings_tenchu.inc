@@ -18,17 +18,19 @@ X(HelpInstalled,
 X(AboutTitle, L"天诛 参 · PC 原生移植", L"Tenchu: Return from Darkness · native PC port")
 X(AboutDesc,
   L"《天诛 参》（初代 Xbox）的非官方 Windows 原生移植，和忍者龙剑传、死或生在同一个启动器里，在左上角切换。支持日版《天誅 参 ～回帰ノ章～》、美版和欧版（英文 / 法文）光盘镜像。"
-  L"目前日版、美版和欧版英文版能进到第一关，欧版法文版能启动；美版的 Insignia 登录和排行榜已经测过；手柄、存档还没有在实际游玩中测过。需要你自己合法取得的游戏镜像。",
+  L"美版的单人任务和双人模式都进去玩过，Insignia 登录和排行榜正常；日版和欧版英文版只试到第一关，法文版只试过启动；存档写入还没有核对过。需要你自己合法取得的游戏镜像。",
   L"An unofficial native Windows port of Tenchu: Return from Darkness for the original Xbox, in one launcher with Ninja "
   L"Gaiden and Dead or Alive; switch at the top left. The Japanese (Kaiki no Shou), US and European (English / French) "
-  L"disc images. The Japanese, US and English European games reach the first level so far, the French one starts; "
-  L"signing in to Insignia and the leaderboards are tested on the US disc; controllers and saves are not tested in real play yet. Your own legally obtained game image is required.")
+  L"disc images. The US disc’s missions and two-player modes have been played, and Insignia and its leaderboards work there; the Japanese and English European games are tested up to the first level, the French one only to its start; writing saves is not checked yet. Your own legally obtained game image is required.")
 X(LegalText,
   L"本项目与 FromSoftware、K2、Activision 及 Microsoft 无关，也未获其认可。天诛（Tenchu）是其权利人的商标，Xbox 是 Microsoft 的商标。"
-  L"本程序不含游戏代码或数据，也不含 Microsoft Xbox 开发包的代码。请使用自己合法取得的游戏。",
+  L"本程序不含游戏代码或数据，也不含 Microsoft Xbox 开发包的代码。请使用自己合法取得的游戏。\n\n"
+  L"例外是启动器的背景图：游戏的标题画面，版权属于其权利人（FromSoftware、K2、Activision），仅作为本非商业粉丝移植的界面使用。",
   L"This project is not affiliated with or endorsed by FromSoftware, K2, Activision or Microsoft. Tenchu is a trademark "
   L"of its owner; Xbox is a trademark of Microsoft. This program contains no game code or data and no code from the "
-  L"Microsoft Xbox Development Kit. Please use your own legally obtained copy of the game.")
+  L"Microsoft Xbox Development Kit. Please use your own legally obtained copy of the game.\n\n"
+  L"The exception is the launcher’s background art, the game’s title screen, which belongs to its rights holders "
+  L"(FromSoftware, K2, Activision) and is used only as the interface of this non-commercial fan port.")
 X(HelpConsole,
   L"系统语言：初代 Xbox 主机设置里的 Language。欧版光盘启动时按它选择程序：法语启动法文版，英语启动英文版（其他语言会选哪一个还没测）。日版和美版是否读它还没测。\n\n"
   L"声音：主机的模拟音频输出。单声道把所有声音混成一路；立体声为默认；杜比环绕（Dolby Surround）把后方声道编码进两路立体声，接支持 Pro Logic 的功放可以解出后置。\n\n"
@@ -43,8 +45,8 @@ X(HelpConsole,
   L"fewer speakers. The PC has one output, so with the digital output on, Sound has no effect.\n\n"
   L"These apply to every game and take effect the next time a game starts.")
 X(HelpShadowQuality,
-  L"阴影贴图的大小（游戏用阴影贴图画影子时）。低 = Xbox 原版大小，影子边缘较粗；中（默认）为 4 倍，高、极高再细一些。\n\n性能：影响很小（在忍者龙剑传上实测，差别在测量误差之内）。",
-  L"The shadow map’s size (where the game draws shadows with one). Low is the Xbox’s size, with coarser edges; "
+  L"我们玩过的地方（美版的几个任务和双人模式）影子都不是用阴影贴图画的，所以这一项在这一作里很可能看不出作用。\n\n阴影贴图的大小：低 = Xbox 原版大小，影子边缘较粗；中（默认）为 4 倍，高、极高再细一些。\n\n性能：影响很小（在忍者龙剑传上实测，差别在测量误差之内）。",
+  L"In what we played (some missions and the two-player modes of the US disc) no shadow was drawn with a shadow map, so this setting probably shows no difference here.\n\nThe shadow map’s size. Low is the Xbox’s size, with coarser edges; "
   L"Medium (the default) is 4 times it, High and Ultra finer still.\n\nPerformance: very little (measured on Ninja Gaiden: "
   L"within the measurement’s noise).")
 X(HelpCompileBudget,
@@ -57,11 +59,11 @@ X(HelpCompileBudget,
   L"stutters, at the price of a few frames with things missing.\n\nA shader compiled once is kept in the cache and never "
   L"affects later play.")
 X(SponsorText,
-  L"天诛 参是接到这个启动器里的第三个系列。和前两个一样，它是从拆解原版程序做起，一处一处接到 PC 上的：画面、声音、过场，下一步是手柄和存档的实际游玩。\n\n"
+  L"天诛 参是接到这个启动器里的第三个系列。和前两个一样，它是从拆解原版程序做起，一处一处接到 PC 上的：画面、声音、过场、双人操作、排行榜。\n\n"
   L"它是免费的，以后也一直免费，赞不赞助都不影响你玩到的任何内容。如果觉得值一杯奶茶，扫下面任意一个码就好（微信、支付宝）。转账时请备注姓名或昵称，好让我知道这份心意来自谁。\n\n"
   L"不方便也完全没关系：玩得开心，遇到问题告诉我，一样是在帮它变得更好。",
   L"Tenchu 3 is the third series in this launcher. Like the other two it was built up from the original program piece "
-  L"by piece: graphics, sound, cutscenes; controllers and saves in real play come next.\n\n"
+  L"by piece: graphics, sound, cutscenes, two players, the leaderboards.\n\n"
   L"It is free and will stay free; nothing in it depends on a donation. If it feels worth a milk tea, either code below "
   L"works (WeChat Pay, Alipay). Please put your name or nickname in the note, so I know who it came from.\n\n"
   L"If not, that is perfectly fine: enjoy the game, and tell me about anything that goes wrong. That helps just as much.")
@@ -118,7 +120,6 @@ X(HelpSavesCard,
   L"\n"
   L"The saves are in the standard Xbox format; a copy of the whole savedata folder is a full backup. The location is "
   L"launcher.ini\u2019s hdd, by default the savedata folder beside the launcher.")
-X(OnlineCard, L"联网（Insignia）", L"Online (Insignia)")
 X(LoginHow,
   L"进游戏后：标题菜单「XBOX LIVE」→ 选自己的玩家代号，登录和排行榜都在游戏里。还没有账号：看「注册步骤」，在 xemu 里或直接在移植版里注册。",
   L"In the game: the title menu\u2019s XBOX LIVE \u2192 your gamertag; signing in and the leaderboards are there. No account yet: see How to register (in xemu, or right here in the port).")
@@ -185,3 +186,30 @@ X(HelpPorts,
   L"“All are player 1”: every controller presses player 1's buttons.\n\n"
   L"The keyboard's two players are always there, whatever is chosen, so one controller and the keyboard, or the keyboard alone, are enough for two. Each player's controller has its own remapped buttons.\n\n"
   L"Leave out converters such as DS4Windows: they add a virtual controller, so one controller takes two players' places (one press lights two lines).")
+X(ShadowNote,
+  L"阴影贴图的大小，以 Xbox 原版为 1×。这一作玩过的地方都没用到它。",
+  L"The shadow map's size, the Xbox's as 1×. Not used in what we played of this game.")
+X(HelpShadowSoft,
+  L"我们玩过的地方（美版的几个任务和双人模式）影子都不是用阴影贴图画的，所以这一项在这一作里很可能看不出作用。\n\n游戏用阴影贴图画影子时，影子的边缘按原机显卡的方式柔化：取周围 2×2 个点分别比较再混合（PCF），边缘是柔和的渐变而不是硬边。\n\n性能：影响很小。下次开始游戏时生效。",
+  L"In what we played (some missions and the two-player modes of the US disc) no shadow was drawn with a shadow map, so this setting probably shows no difference here.\n\nWhere a shadow map is used, the shadow gets the soft edge of the console’s GPU: 2×2 texels are compared and blended (percentage-closer filtering) instead of a hard edge.\n\nPerformance: very little. Takes effect the next time the game starts.")
+X(HelpAspect,
+  L"天诛 参只有 4:3 画面：游戏不读主机的宽屏设置，也没有宽屏画面，所以这里只有这一项。屏幕比 4:3 宽时，画面放在中央、左右留黑边。",
+  L"Tenchu 3 has a 4:3 picture only: the game does not read the console’s widescreen setting and has no widescreen picture, so this is the one choice. On a wider screen the picture is in the centre with black at the sides.")
+X(HelpResolution,
+  L"游戏 3D 画面实际画出来的像素数，画好后再缩放到窗口或屏幕。倍数是相对这一作在 Xbox 上的 640×480；「跟随窗口」按窗口的实际像素来画。倍数越高，边缘越锐利、细节越清楚。\n\n性能：这是最影响性能的一项，像素数随倍数的平方增加（2× 是原版的 4 倍像素，4× 是 16 倍）。低配电脑建议 2×–3×，独立显卡可以选更高。",
+  L"How many pixels the game’s 3D picture is drawn with before it is scaled to the window or screen. The scale is relative to this game’s 640×480 on the Xbox; “Window size” draws at the window’s own pixels. Higher is sharper.\n\nPerformance: the setting that matters most. Pixels grow with the square of the scale (2× is 4 times the pixels, 4× 16 times). Low-end machines: 2×–3×; a dedicated card can go higher.")
+X(ResetDisplay,
+  L"把「显示」页恢复为默认：窗口模式、自动窗口大小、全屏分辨率跟随屏幕、亮度与伽马 1.00；主机设置（全部游戏共用，七作都变）：系统语言英文、立体声、数字输出关。\n\n按「保存」后才会生效；其他页的设定不受影响。",
+  L"Back to the Display page's defaults: window mode, automatic window size, fullscreen at the screen’s size, brightness and gamma 1.00; and the console settings (all games share them): English, stereo, digital output off.\n\nIt takes effect once saved; the other pages keep their settings.")
+X(ResetGraphics,
+  L"把「图形」页恢复为默认：渲染 3×、阴影「中」、影子柔化开、抗锯齿 FXAA、纹理过滤关、垂直同步关、全屏时用 60 Hz 开、低延迟呈现关、填补接缝关、特效原尺寸关、性能参数关、编译预算关、优先于其他程序关、显卡高性能。\n\n按「保存」后才会生效；其他页的设定不受影响。",
+  L"Back to the Graphics page's defaults: 3× rendering, medium shadows, soft shadows on, FXAA anti-aliasing, texture filtering off, vertical sync off, 60 Hz in fullscreen on, low-latency present off, seam fill off, effects at Xbox size off, performance overlay off, compile budget off, ahead of other programs off, the high-performance graphics card.\n\nIt takes effect once saved; the other pages keep their settings.")
+X(GameRunning,
+  L"游戏正在运行：请先关闭游戏，再备份、还原或导入存档。",
+  L"The game is running: close it before backing up, restoring or importing saves.")
+X(HelpBackupCard,
+  L"「立即备份」把本作的存档复制到启动器旁的 savedata_backups 文件夹（各作有自己的子文件夹），每份以日期时间命名。列表里是最近 3 份备份，「还原」用选中的那份替换现在的存档；更早的备份在「打开备份文件夹」里。\n\n还原和导入都不会删除任何存档：被替换的存档会先移到一份新的备份里。游戏运行中不能备份、还原或导入。",
+  L"“Back up now” copies the game’s saves into the savedata_backups folder beside the launcher (each game has its own folder in it), one dated folder each. The 3 newest are listed; “Restore” replaces the saves in use with the chosen one (older backups are in “Open backups”).\n\nRestoring and importing never delete a save: what is replaced is first moved into a new backup. Neither runs while the game is running.")
+X(HelpImportCard,
+  L"把另一个文件夹里本作的存档拿来用。可以选：以前用过的 savedata 文件夹，或里面有 UDATA 的文件夹。只导入左上角选中的这一作。\n\n从实机或 xemu 取出的存档可以复制进来，但游戏可能会用主机的密钥检查存档，别的主机做的存档可能会显示损坏；这一作还没有重签功能。",
+  L"Takes this game's saves from another folder: an earlier savedata folder, or a folder with UDATA in it. Only the game chosen at the top left.\n\nSaves taken from a console or from xemu can be copied in, but the game may check them with the console's key: saves made on another console may show as damaged, and there is no re-sign for this game yet.")

@@ -1,4 +1,5 @@
 #include "app.h"
+#include "command_line.h"
 #include <knownfolders.h>
 #include <shlobj.h>
 
@@ -11,14 +12,14 @@ namespace launcher {
 std::wstring game_options(int m, const std::wstring &game)
 {
     std::wstring hdd = ini_get(L"hdd", (g.dir + L"\\savedata").c_str()), args = ini_get(L"args");
-    std::wstring cmd = L"--hdd \"" + hdd + L"\" ";
+    std::wstring cmd = L"--hdd " + quoted(hdd) + L" ";
     if (args.empty()) {
         CreateDirectoryW((g.dir + L"\\logs").c_str(), nullptr);
-        cmd += L"--log \"" + g.dir + L"\\logs\\" + kGames[m].log + L"\" ";
+        cmd += L"--log " + quoted(g.dir + L"\\logs\\" + kGames[m].log) + L" ";
     } else {
         cmd += args + L" ";
     }
-    return cmd + L"\"" + game + L"\"";
+    return cmd + quoted(game);
 }
 
 // A shortcut that starts game m as Play does, without the launcher: on the desktop (dir empty) or in dir, named by the
@@ -125,7 +126,12 @@ void launch_game()
         MessageBeep(MB_ICONWARNING);
         return;
     }
-    std::wstring cmd = L"\"" + game_exe() + L"\" " + game_options(g.module, g.game);
+    if (g.setup_proc) { // the dashboard or the Setup Assistant has the console open: a game beside it would write over what it makes
+        g.launch_error = S(g.setup_is_dash ? Str::DashRunning : Str::RegisterRunning);
+        MessageBeep(MB_ICONWARNING);
+        return;
+    }
+    std::wstring cmd = quoted(game_exe()) + L" " + game_options(g.module, g.game);
     STARTUPINFOW si = {sizeof si};
     PROCESS_INFORMATION pi = {};
     if (!CreateProcessW(nullptr, &cmd[0], nullptr, nullptr, FALSE, 0, nullptr, g.dir.c_str(), &si, &pi)) {
@@ -330,6 +336,11 @@ void set_dest(const std::wstring &d)
 void request_install()
 {
     if (installing() || !g.iso_need || free_space(g.dest) < space_needed()) return;
+    if (game_running() && !folder_empty(g.dest)) { // it may be this folder's game: half of its files would be replaced under it
+        g.status = S(Str::InstallGameRunning);
+        g.status_bad = true;
+        return;
+    }
     if (exists(g.dest + L"\\default.xbe") && install::check_game(g.dest).ok()) g.ask = kAskOverwrite;
     else if (!folder_empty(g.dest)) g.ask = kAskNonEmpty;
     else start_install();
@@ -395,9 +406,13 @@ void delete_image()
     op.fFlags = FOF_ALLOWUNDO | FOF_NOCONFIRMATION | FOF_SILENT; // to the Recycle Bin: the player can take it back
     if (SHFileOperationW(&op) == 0 && !op.fAnyOperationsAborted) {
         g.status = S(Str::ImageDeleted);
+        g.status_bad = false;
         g.offer_delete = false;
         g.iso.clear();
         g.iso_need = 0;
+    } else {
+        g.status = S(Str::ImageDeleteFailed);
+        g.status_bad = true;
     }
 }
 
@@ -522,7 +537,8 @@ void clear_music()
     op.wFunc = FO_DELETE;
     op.pFrom = from.c_str();
     op.fFlags = FOF_NOCONFIRMATION | FOF_SILENT | FOF_NOERRORUI;
-    SHFileOperationW(&op);
+    if (SHFileOperationW(&op) || op.fAnyOperationsAborted)
+        MessageBoxW(g.hwnd, S(Str::MusicClearFailed), S(Str::MusicRow), MB_OK | MB_ICONWARNING);
 }
 
 // The game folder ("Change"): where an install goes and where the game starts from
@@ -565,6 +581,7 @@ void switch_module(int m, bool remember)
     g.restore_index = -1;
     g.dlc_read = false;
     g.dlc_result.clear();
+    g.dlc_bad = false;
     g.dlc_dir.clear();
     g.launch_error.clear();
     g.list_open = 0;

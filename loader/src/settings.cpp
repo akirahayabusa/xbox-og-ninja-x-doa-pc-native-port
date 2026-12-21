@@ -309,7 +309,12 @@ std::vector<std::pair<std::string, std::string>> all_lines()
     std::vector<std::pair<std::string, std::string>> v;
     std::wstring tmp = ini_file() + L".new";
     FILE *f = nullptr;
-    if (_wfopen_s(&f, tmp.c_str(), L"w") || !f) return v;
+    if (_wfopen_s(&f, tmp.c_str(), L"w") || !f) {
+        static bool told;
+        if (!told) logf("settings: %s cannot be written: what this run changes is not saved", narrow(tmp).c_str());
+        told = true;
+        return v;
+    }
     write_all(f);
     fclose(f);
     if (_wfopen_s(&f, tmp.c_str(), L"r") || !f) return v;
@@ -336,14 +341,17 @@ void settings_save()
     if (g_cfg.background) return;
     std::lock_guard<std::mutex> g(g_lock);
     hini::File file; // hayabusa.ini now: this game's keys go into its section, the global keys into the head
-    if (!hini::load(ini_file(), &file) || (file.head.empty() && file.sections.empty()))
-        file.head = hini::new_head();
+    if (!hini::load_for_change(ini_file(), &file)) {
+        logf("settings: hayabusa.ini is there but cannot be read (%lu); not saved over", GetLastError());
+        return;
+    }
     std::set<std::string> have; // the keys this game reads from the file now
     for (const std::string &l : hini::lines_for(file, g_section.c_str())) have.insert(hini::key_of(l));
     // The base follows what this run last wrote: a setting changed and changed back within one run (Alt+Enter to
     // fullscreen and back to a window) was saved at the first change, then matched the value read at the start and was
     // not written again, so the file kept the in-between value (hayabusa.ini said fullscreen while the game closed
     // windowed; 2026-11-23, the 2.2.37.9 Alt+Enter test).
+    std::map<std::string, std::string> wrote; // the base once they are in the file: not saved, they are tried again at the next save
     for (auto &kv : all_lines()) {
         if (cli(kv.first.c_str())) continue;
         auto base = g_base.find(kv.first);
@@ -352,9 +360,14 @@ void settings_save()
         std::string line = kv.second;
         while (!line.empty() && (line.back() == '\n' || line.back() == '\r')) line.pop_back();
         hini::set_line(file, g_section.c_str(), kv.first, line);
-        g_base[kv.first] = kv.second;
+        wrote[kv.first] = kv.second;
     }
-    hini::save(ini_file(), file);
+    if (wrote.empty()) return; // nothing of this run's: the file stays as it is
+    if (!hini::save(ini_file(), file)) {
+        logf("settings: hayabusa.ini cannot be written (%lu); this run's changes are not saved", GetLastError());
+        return;
+    }
+    for (const auto &kv : wrote) g_base[kv.first] = kv.second;
 }
 
 void write_all(FILE *f)

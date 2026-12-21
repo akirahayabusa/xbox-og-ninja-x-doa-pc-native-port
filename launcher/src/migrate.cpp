@@ -454,7 +454,7 @@ bool apply(const Plan &p, std::wstring *report)
     if (!p.settings.empty()) {
         hini::File old, now;
         bool ok = hini::load(p.settings, &old);
-        if (!hini::load(settings_path(), &now)) now.head = hini::new_head();
+        ok = hini::load_for_change(settings_path(), &now) && ok;
         for (int m = 0; ok && m < kGameCount; m++) {
             if (!p.series[kGames[m].series]) continue;
             const char *s = kGames[m].section;

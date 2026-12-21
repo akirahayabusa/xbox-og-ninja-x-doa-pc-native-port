@@ -71,3 +71,10 @@ const wchar_t *S(Str s)
     const Pair &p = *kSeriesText[t].text[(int)s];
     return g_lang == Lang::Zh ? p.zh : p.en;
 }
+
+std::wstring S_with(Str s, const std::wstring &what)
+{
+    std::wstring t = S(s);
+    const size_t at = t.find(L"%ls");
+    return at == std::wstring::npos ? t + what : t.replace(at, 3, what);
+}

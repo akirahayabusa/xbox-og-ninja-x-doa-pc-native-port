@@ -13,7 +13,8 @@ namespace launcher {
 // --snap: the window drawn off screen into a PNG
 // --hits FILE (tests, with --snap): every click area the drawing registered, in order (the topmost last), one per line:
 // "id left top right bottom" in the window's own coordinates (tools/launcher_clicks.ps1 clicks each; docs/33 stage 4)
-std::wstring g_hits_out;
+std::wstring g_hits_out, g_overflow_out;
+bool g_note_overflow;
 // --music-sim PHASE:DONE:TOTAL[:SONG] (tests, with --snap on the Display page): the music row's work shown at that point,
 // after the folder is read (reading, converting; stopped: a conversion stopped)
 std::wstring g_music_sim;
@@ -200,6 +201,7 @@ LRESULT CALLBACK wndproc(HWND h, UINT msg, WPARAM wp, LPARAM lp)
         InvalidateRect(h, nullptr, FALSE);
         return 0;
     case WM_CLOSE:
+        dns_edit_end(true); // an address still being typed counts, as with a click elsewhere
         if (unsaved()) { // ask first: save, don't save, or stay
             g.ask = kAskUnsavedClose;
             InvalidateRect(h, nullptr, FALSE);
@@ -235,6 +237,20 @@ void write_hits()
     FILE *f = nullptr;
     if (_wfopen_s(&f, g_hits_out.c_str(), L"w") || !f) return;
     for (const Hit &h : g_hits) fprintf(f, "%d %.1f %.1f %.1f %.1f\n", h.id, h.r.left, h.r.top, h.r.right, h.r.bottom);
+    fclose(f);
+}
+
+// --overflow FILE (tests, with --snap): each text taller than the place it was given, and each one cut short with "...",
+// one a line; an empty file when all fit
+void write_overflow()
+{
+    FILE *f = nullptr;
+    if (_wfopen_s(&f, g_overflow_out.c_str(), L"wb") || !f) return;
+    for (std::wstring s : g_overflow) {
+        for (wchar_t &c : s)
+            if (c == L'\n') c = L' ';
+        fprintf(f, "%s\n", to_utf8(s).c_str());
+    }
     fclose(f);
 }
 
@@ -276,6 +292,7 @@ int snap(const wchar_t *out, int page)
         pt.draw();
     }
     if (!g_hits_out.empty()) write_hits();
+    if (g_note_overflow) write_overflow();
     HRESULT hr = rt->EndDraw();
     IWICStream *st = nullptr;
     IWICBitmapEncoder *enc = nullptr;
@@ -417,11 +434,14 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int show)
         if (!wcscmp(argv[i], L"--iso") && i + 1 < argc) snap_iso = argv[i + 1]; // with --snap: this image chosen (set_image below)
         if (!wcscmp(argv[i], L"--dlc-iso") && i + 1 < argc) snap_dlc_iso = argv[i + 1]; // with --snap: the packs card's image
         if (!wcscmp(argv[i], L"--show-ask") && i + 1 < argc) g.ask = _wtoi(argv[i + 1]); // with --snap: a confirmation (4 reset)
-        if (!wcscmp(argv[i], L"--snap-bottom")) g.snap_bottom = true; // with --snap: the page scrolled to its end
+        if (!wcscmp(argv[i], L"--snap-bottom")) g.snap_bottom = true, g.page_scroll = g.scroll_target = 100000; // the page scrolled to its end (the first drawing finds where that is)
+        if (!wcscmp(argv[i], L"--as-running")) g.as_running = true; // with --snap: as if a game ran
+        if (!wcscmp(argv[i], L"--as-unsaved")) game_ini_set("seamfill", game_ini("seamfill") == "1" ? "0" : "1"); // with --snap: a change not saved
         if (!wcscmp(argv[i], L"--music-list")) g.music_list = true; // with --snap: the music row's song list open
         if (!wcscmp(argv[i], L"--music-sim") && i + 1 < argc) g_music_sim = argv[i + 1]; // with --snap: g_music_sim
         if (!wcscmp(argv[i], L"--tab") && i + 1 < argc) g.ctl_tab = _wtoi(argv[i + 1]); // with --snap: the Controls page's tab
         if (!wcscmp(argv[i], L"--hits") && i + 1 < argc) g_hits_out = argv[i + 1]; // with --snap: the click areas (write_hits)
+        if (!wcscmp(argv[i], L"--overflow") && i + 1 < argc) g_overflow_out = argv[i + 1], g_note_overflow = true; // with --snap: text that does not fit (write_overflow)
         if (!wcscmp(argv[i], L"--page") && i + 1 < argc) // tests: the window opens on page N (tools/launcher_clicks.ps1)
             g.page = (Page)std::min(std::max(_wtoi(argv[i + 1]), 0), kPageCount - 1);
         if (!wcscmp(argv[i], L"--show-list") && i + 1 < argc) { // with --snap: a drop-down list open (gpu | series | res | mode | aspect | window | padmapN)
@@ -441,7 +461,7 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int show)
                             : !wcscmp(v, L"copy") ? kHitCopyFrom
                                                     : kHitResList;
         }
-        if (!wcscmp(argv[i], L"--show-help") && i + 1 < argc) // with --snap: open a "?" panel (image | installed | register | dlc | 0..27 a setting's)
+        if (!wcscmp(argv[i], L"--show-help") && i + 1 < argc) // with --snap: open a "?" panel (image | installed | register | dlc | N: kSettingHelp's Nth)
             g.help = !wcscmp(argv[i + 1], L"image")       ? kHitHelpImage
                      : !wcscmp(argv[i + 1], L"installed") ? kHitHelpInstalled
                      : !wcscmp(argv[i + 1], L"register")  ? kHitHelpRegister
@@ -477,8 +497,7 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int show)
             const Page p = (Page)_wtoi(argv[i + 1]);
             if (!can_copy(p, g.copy_from)) return 2;
             for (Str s : copy_settings(p, g.copy_from, true)) wprintf(L"not copied: %d\n", (int)s);
-            save_settings();
-            return 0;
+            return save_settings() ? 0 : 1;
         }
         if (!wcscmp(argv[i], L"--virtual-pads") && i + 1 < argc) g.virtual_pads = _wtoi(argv[i + 1]); // tests: pads SDL makes up
         if (!wcscmp(argv[i], L"--virtual-unknown") && i + 1 < argc) g.virtual_unknown = _wtoi(argv[i + 1]);

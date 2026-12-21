@@ -110,6 +110,7 @@ struct App {
     std::vector<saves::Backup> backups;
     bool saves_read = false;
     bool snap_bottom = false; // --snap-bottom (tests, with --snap): the page drawn scrolled to its end
+    bool as_running = false; // --as-running (tests): the pages drawn as if a game ran
     int ctl_tab = 0;      // the Controls page's tab: the keyboards (1, or 2 with ports), then the pads (1, or 4); ctl_*()
     std::vector<pads::Pad> pads; // the controllers connected, read while a pad's tab is open (kTimerPads)
     int virtual_pads = 0, virtual_unknown = 0; // --virtual-pads, --virtual-unknown (tests: pads SDL makes up)
@@ -353,6 +354,8 @@ extern const wchar_t *g_icon_font;
 extern bool g_fonts_basic;
 extern std::wstring g_zh_family;
 extern std::wstring g_hits_out;
+extern bool g_note_overflow; // --overflow (tests, main.cpp)
+extern std::vector<std::wstring> g_overflow;
 
 // prefs.cpp
 std::wstring render_size(double scale, int aspect);
@@ -380,8 +383,8 @@ std::wstring settings_path();
 std::string game_ini_saved(const char *key);
 std::string game_ini(const char *key);
 std::string game_ini_of(int module, const char *key);
-void game_ini_write_in(const char *section, const char *key, const std::string &value);
-void game_ini_write(const char *key, const std::string &value);
+bool game_ini_write(const char *key, const std::string &value);
+void game_ini_set_now(const char *key, const std::string &value);
 void game_ini_set(const char *key, const std::string &value);
 void forget_pending(const char *key);
 void write_gpu_preference(int v);
@@ -389,7 +392,8 @@ void carry_over_gpu_preference();
 int gpu_preference_saved();
 int gpu_preference();
 void set_gpu_preference(int v);
-void save_settings();
+bool save_settings();
+bool save_settings_or_say();
 void discard_settings();
 const std::vector<GpuChoice> &gpu_choices();
 int gpu_choice_index(bool saved = false);
@@ -486,7 +490,7 @@ bool dns_ask(const std::string &server, bool pc, std::wstring *out);
 std::wstring save_hdd();
 std::wstring backup_root();
 bool game_running();
-void open_folder(const std::wstring &dir);
+void open_folder(const std::wstring &dir); // one of the port's, made first when it is not there yet
 void refresh_saves();
 void saves_result(bool ok, const std::wstring &msg);
 void saves_action(int what);

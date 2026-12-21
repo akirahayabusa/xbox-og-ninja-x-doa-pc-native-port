@@ -176,6 +176,8 @@ void Painter::online_page()
         good = true;
     }
     if (good && online_value("xemu") == "1") st = S(Str::OnlineXemu), good = false, can_import = false;
+    const bool open = g.setup_proc || game_running(); // it has the console open and writes it back whole (loader online_import)
+    if (can_import && open) st = S(Str::ImportBusy), good = can_import = false;
     bool show_import = !g.import_result.empty();
     if (show_import) st = g.import_result;
     text(st, {cx, y, right - bw - 12, y + 30}, 13,
