@@ -491,7 +491,7 @@ X(PadCard, L"手柄",
 X(PressKey, L"按下按键…",
   L"Press a key\u2026")
 X(GameRunningNote, L"游戏正在运行：保存的设定会在下次启动游戏时生效。",
-  L"The game is running: saved settings take effect the next time it starts.")
+  L"A game is running: what you save applies at its next start.")
 X(Aspect1610Note, L"宽屏（16:10 显示器）",
   L"Widescreen (16:10 screens)")
 X(Aspect219Note, L"超宽屏（实验性）",

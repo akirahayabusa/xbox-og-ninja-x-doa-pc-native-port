@@ -20,7 +20,8 @@ std::wstring save_hdd()
 std::wstring backup_root() { return g.dir + L"\\" + (game().backups ? std::wstring(game().backups) : L"savedata_backups\\" + saves_title()); }
 // Whether a game runs: its window class (d3d/host.cpp; every game program's). Never while a picture is drawn (--snap): the
 // pictures are compared with the earlier ones, and a test run of another game (the Dead or Alive checks) would show its note.
-bool game_running() { return !g.snapping && FindWindowW(L"BlackLoaderWindow", nullptr) != nullptr; }
+// --as-running (tests): drawn as if one did.
+bool game_running() { return g.snapping ? g.as_running : FindWindowW(L"BlackLoaderWindow", nullptr) != nullptr; }
 // With the folders above it: a game's saves may be set anywhere, and most games' backups are a folder of savedata_backups, itself
 // not there before the first backup (CreateDirectory makes the last folder only, so the button did nothing)
 void open_folder(const std::wstring &dir)

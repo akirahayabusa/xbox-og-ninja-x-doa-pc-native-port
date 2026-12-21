@@ -435,6 +435,8 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int show)
         if (!wcscmp(argv[i], L"--dlc-iso") && i + 1 < argc) snap_dlc_iso = argv[i + 1]; // with --snap: the packs card's image
         if (!wcscmp(argv[i], L"--show-ask") && i + 1 < argc) g.ask = _wtoi(argv[i + 1]); // with --snap: a confirmation (4 reset)
         if (!wcscmp(argv[i], L"--snap-bottom")) g.snap_bottom = true, g.page_scroll = g.scroll_target = 100000; // the page scrolled to its end (the first drawing finds where that is)
+        if (!wcscmp(argv[i], L"--as-running")) g.as_running = true; // with --snap: as if a game ran
+        if (!wcscmp(argv[i], L"--as-unsaved")) game_ini_set("seamfill", game_ini("seamfill") == "1" ? "0" : "1"); // with --snap: a change not saved
         if (!wcscmp(argv[i], L"--music-list")) g.music_list = true; // with --snap: the music row's song list open
         if (!wcscmp(argv[i], L"--music-sim") && i + 1 < argc) g_music_sim = argv[i + 1]; // with --snap: g_music_sim
         if (!wcscmp(argv[i], L"--tab") && i + 1 < argc) g.ctl_tab = _wtoi(argv[i + 1]); // with --snap: the Controls page's tab

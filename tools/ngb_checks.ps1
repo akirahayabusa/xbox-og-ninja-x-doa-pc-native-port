@@ -112,6 +112,10 @@ try {
     # and each page scrolled to its end (--snap-bottom): what lies below the window's first screen, as the Install page's
     # games list with its seventh game, which drew outside its card in 1.1.0
     foreach ($p in 0..8) { $shots.Add(@("p$p-end", @('--snap-bottom', "$p"))) }
+    # as if a game ran, and with a change not saved: their notes and refusals are longer than the page's usual words
+    foreach ($p in 0..8) { $shots.Add(@("p$p-run", @('--as-running', "$p"))) }
+    foreach ($p in 0..8) { $shots.Add(@("p$p-run-end", @('--as-running', '--snap-bottom', "$p"))) }
+    foreach ($p in 2, 3, 4, 6) { $shots.Add(@("p$p-unsaved", @('--as-unsaved', "$p"))) }
     if ($LauncherFull) {
         . "$PSScriptRoot\launcher_counts.ps1" # $asks confirmations, $helps settings' helps, as app.h has them
         foreach ($h in @('image', 'installed', 'register', 'dlc') + (0..($helps - 1) | ForEach-Object { "$_" })) { $shots.Add(@("help-$h", @('--show-help', $h, '0'))) }
