@@ -117,7 +117,6 @@ X(HelpSavesCard,
   L"\n"
   L"The saves are in the standard Xbox format; a copy of the whole savedata folder is a full backup. The location is "
   L"launcher.ini\u2019s hdd, by default the savedata folder beside the launcher.")
-X(OnlineCard, L"联网（Insignia）", L"Online (Insignia)")
 X(LoginHow,
   L"进游戏后：标题菜单「XBOX LIVE」→ 选自己的玩家代号，登录和排行榜都在游戏里。还没有账号：看「注册步骤」，在 xemu 里或直接在移植版里注册。",
   L"In the game: the title menu\u2019s XBOX LIVE \u2192 your gamertag; signing in and the leaderboards are there. No account yet: see How to register (in xemu, or right here in the port).")

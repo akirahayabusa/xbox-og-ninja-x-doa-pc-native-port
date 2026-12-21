@@ -4,8 +4,6 @@
 
 X(WindowTitle, L"隼龙 · 初代 Xbox 合集", // the product (docs/37 §16; the file name says x); the window title adds the game
   L"XBOX OG NINJA×DOA PC Launcher")
-X(Edition, L"PC 原生移植",
-  L"Native PC port")
 X(NavStart, L"开始游戏",
   L"Play") // the navigation, in page order
 X(NavInstall, L"安装",
@@ -38,18 +36,8 @@ X(GameMissing, L"未安装",
   L"Not installed")
 X(Gpu, L"显卡",
   L"Graphics card")
-X(GpuAuto, L"自动（首次启动时选用独立显卡）",
-  L"Automatic (the dedicated card from the first start)")
-X(GpuDedicated, L"独立显卡（高性能）",
-  L"Dedicated (high performance)")
-X(GpuIntegrated, L"集成显卡（省电）",
-  L"Integrated (power saving)")
 X(Display, L"画面",
   L"Display")
-X(Fullscreen, L"全屏",
-  L"Fullscreen")
-X(Windowed, L"窗口",
-  L"Windowed")
 X(Footer, L"非官方粉丝移植 · 需要自备游戏镜像 · 版本 %ls",
   L"Unofficial fan port · your own game image required · version %ls")
 X(ComingSoon, L"此页面将在接下来的步骤中实现。",
@@ -59,8 +47,6 @@ X(FromImage, L"从镜像安装",
   L"Install from a disc image")
 X(Image, L"镜像",
   L"Image")
-X(InstallTo, L"安装到",
-  L"Install to")
 X(Choose, L"选择镜像…",
   L"Choose image…")
 X(Change, L"更改…",
@@ -121,8 +107,6 @@ X(ImageBroken, L"镜像里的游戏不完整（%ls），不能安装。",
   L"The game in this image is incomplete (%ls): it cannot be installed.") // %ls: a Fault text
 X(InstallCheckFailed, L"写入后核对没有通过（%ls），请再安装一次。",
   L"the written copy did not check out (%ls); please install again.") // after InstallFailed; %ls: a Fault text
-X(ChooseExisting, L"选择已有游戏…",
-  L"Use an installed copy…")
 X(NotAnImage, L"不是 Xbox 光盘镜像",
   L"Not an Xbox disc image")
 X(ImageFilter, L"Xbox 光盘镜像 (*.iso)",
@@ -194,8 +178,6 @@ X(Resolution, L"渲染分辨率",
   L"Render resolution")
 X(ResWindow, L"跟随窗口",
   L"Window size")
-X(ResScaleNow, L"当前：Xbox 分辨率的 %g 倍",
-  L"Now: %g\u00D7 the Xbox resolution") // %g
 X(AntiAlias, L"抗锯齿",
   L"Anti-aliasing")
 X(On, L"开",
@@ -439,8 +421,6 @@ X(AboutBilibiliLabel, L"B 站",
   L"bilibili")
 X(AboutEmailLabel, L"邮箱",
   L"Email")
-X(OpenSite, L"打开网站",
-  L"Open")
 X(AboutLicenseLabel, L"授权",
   L"Licence")
 X(AboutLicense, L"GNU 通用公共许可证第 2 版或更新版本（见 LICENSE）",
@@ -659,10 +639,6 @@ X(OnlineStatus, L"可导入的账号",
   L"To import")
 X(OnlineFilesNone, L"导入用：选 xemu 里注册过 Insignia 的 EEPROM 和硬盘镜像",
   L"To import: the EEPROM and hard disk registered in xemu")
-X(OnlineOk, L"✓ 主机身份有效 · 已注册 Insignia",
-  L"✓ Console identity valid · registered with Insignia")
-X(OnlineAccounts, L"  ·  账号：",
-  L"  ·  Accounts: ")
 X(OnlineEepromBad, L"EEPROM 无效（不是 Xbox 的 EEPROM 文件？）",
   L"The EEPROM is not valid (not an Xbox EEPROM file?)")
 X(OnlineEepromUnreadable, L"读不到 EEPROM 文件",
@@ -1381,9 +1357,6 @@ X(SubDoax, L"PC 原生移植 · 沙滩排球与岛上假期", L"Native PC port �
 X(ImageOther,
   L"这是另一作的镜像：已切换到那一作，装到它自己的文件夹。",
   L"This image is another game's: the launcher changed to that game, to install it into its own folder.")
-X(ImageUnknown,
-  L"是 Xbox 镜像，但不是支持的版本：支持美版零售原版光盘和《死或生 3》欧、日、亚洲版（其他版本、改过的镜像都不行）",
-  L"An Xbox image, but not a supported one: the original US retail discs and Dead or Alive 3's European, Japanese and Asian ones are (not other versions or modified images)")
 X(GameCheckedUltimate, L"已核对：死或生 终极版（1 与 2 都能玩）", L"Checked: Dead or Alive Ultimate (both 1 and 2)")
 X(GameCheckedDoa3, L"已核对：死或生 3（美版）", L"Checked: Dead or Alive 3 (US)")
 X(GameCheckedDoa3Eu, L"已核对：死或生 3（欧版，存档单独存放）", L"Checked: Dead or Alive 3 (Europe; its saves are its own)")
@@ -1493,7 +1466,6 @@ X(HelpLibrary,
 X(AspectNote,
   L"1 终极版是 4:3 的游戏，这里选什么都按 4:3 显示",
   L"1 Ultimate is a 4:3 game and shown so whatever is chosen here")
-X(LangDefault, L"默认", L"default")
 X(TabPlayer1, L"1P 键盘", L"1P keys")
 X(TabPlayer2, L"2P 键盘", L"2P keys")
 X(PadsNow, L"已连接的手柄", L"Controllers connected")
@@ -1505,7 +1477,6 @@ X(ImportNote,
   L"选一个放着本作存档的文件夹：以前的 savedata，或 Xbox 硬盘里解出的文件夹。",
   L"Choose a folder with this game's saves: an earlier savedata folder, or one taken from an Xbox hard disk.")
 X(ImportNone, L"这个文件夹里没有本作的存档。", L"There are no saves of this game in that folder.")
-X(AboutNgLabel, L"忍者龙剑传", L"Ninja Gaiden")
 X(HelpImportCard,
   L"把另一个文件夹里本作的存档拿来用。可以选：以前用过的 savedata 文件夹，或里面有 UDATA 的文件夹。只导入左上角选中的这一作。\n"
   L"\n"

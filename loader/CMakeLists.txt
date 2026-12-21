@@ -317,6 +317,10 @@ if(Python3_FOUND)
   add_custom_target(check_layers COMMAND Python3::Interpreter -I "${CMAKE_CURRENT_SOURCE_DIR}/../tools/check_layers.py"
                     COMMENT "layer rules")
   add_dependencies(hayabusa check_layers)
+  # The launcher's texts: no series shown another's (tools/check_launcher_texts.py)
+  add_custom_target(check_launcher_texts COMMAND Python3::Interpreter -I "${CMAKE_CURRENT_SOURCE_DIR}/../tools/check_launcher_texts.py"
+                    COMMENT "launcher texts")
+  add_dependencies(launcher check_launcher_texts)
 else()
   message(WARNING "no Python found: tools/check_layers.py does not run with the build")
 endif()

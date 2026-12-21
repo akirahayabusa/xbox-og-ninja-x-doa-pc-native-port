@@ -2,12 +2,6 @@
 // one of strings.inc. S() gives these while a Dead or Alive game is shown (strings.cpp), so a page asks for the text
 // and gets its series' (taken from the Dead or Alive port's launcher 1.1.0, docs/37 §18 5.4).
 
-X(NavStart, L"开始游戏", L"Play")
-X(NavSupport, L"支持作者", L"Support")
-X(Space,
-  L"将安装到下方的游戏安装路径 · 需要 %.1f GB · 可用 %.1f GB",
-  L"Installs to the game folder below · %.1f GB needed · %.1f GB free")
-X(Installing, L"正在安装 %d / %d", L"Installing %d / %d")
 X(InstallDone, L"安装完成，已核对游戏程序。", L"Installed; the game programs check out.")
 X(GameWrong, L"不是支持的版本：", L"Not the supported build: ")
 X(HelpFromImage,
@@ -45,7 +39,6 @@ X(HelpInstalled,
   L"a file is missing or another build, and the game may not start.\n"
   L"\n"
   L"Saved games are not kept in the game folder, so changing it does not touch them.")
-X(AskOverwriteTitle, L"覆盖已安装的游戏？", L"Replace the installed game?")
 X(ResetGraphics,
   L"把「图形」页恢复为默认：渲染 3×、阴影「中」、影子柔化开、抗锯齿 FXAA、纹理过滤关、垂直同步关、全屏时用 60 Hz 开、低延迟呈现关、填补接缝关、特效原尺寸关、性能参数关、编译预算关、优先于其他程序关、显卡高性能。\n"
   L"\n"
@@ -181,7 +174,6 @@ X(HelpVSync,
   L"fullscreen, and \"Low-latency present\", work only with this on.\n"
   L"\n"
   L"Performance: almost no cost.")
-X(SponsorTitle, L"请作者喝杯奶茶", L"Buy the author a milk tea")
 X(SponsorText,
   L"《死或生》这四作，用的是三个不同年代的 Xbox 开发包，没法做好一作就套到另外三作上：每一作都要从拆解原版程序做起，"
   L"画面、声音、存档、双人操作，一处一处接到 PC 上；接通之后再一个模式、一个场地地走，水面画错了、灯光不见了、打到一半卡住了，"
@@ -196,13 +188,6 @@ X(SponsorText,
   L"It is free and will stay free; nothing in it depends on a donation. If it got you and a friend side by side for another round and feels "
   L"worth a milk tea, either code below works (WeChat Pay, Alipay). Please put your name or nickname in the note, so I know who it came from.\n\n"
   L"If not, that is perfectly fine: enjoy the games, and tell me about anything that goes wrong. That helps just as much.")
-X(SizeScreen, L"跟随屏幕", L"The screen")
-X(TooLargeBorderless, L"超出屏幕：选无边框可铺满", L"Larger than the screen: borderless fills it")
-X(SavesDoneNoneMoved, L"完成。原来没有存档，所以没有移走任何东西。", L"Done. There were no saves there, so nothing was moved.")
-X(FsRes, L"全屏分辨率", L"Fullscreen size")
-X(WindowFsRes,
-  L"全屏与无边框也按这个大小输出，再放大到整个屏幕。",
-  L"Fullscreen and borderless show the picture at this size too, scaled up to the screen.")
 X(SysLangNote,
   L"游戏按主机的系统语言选择文字；美版有英语和日语，欧、日、亚洲版死或生 3 还有德法西意，没有的语言用英语",
   L"Games take their text from the console's language: the US discs have English and Japanese, Dead or Alive 3's European, Japanese and Asian ones also German, French, Spanish and Italian; others fall back to English")
@@ -226,12 +211,6 @@ X(HelpConsole,
   L"it for fewer speakers. The PC has one output, so with the digital output on, Sound has no effect.\n"
   L"\n"
   L"It takes effect the next time a game starts.")
-X(AudioRow, L"声音", L"Sound")
-X(PresentEarly, L"低延迟呈现（实验性）", L"Low-latency present")
-X(Exclusive60, L"全屏时用 60 Hz", L"60 Hz in fullscreen")
-X(SpaceUnknown,
-  L"将安装到下方的游戏安装路径 · 需要 %.1f GB · 可用空间未知",
-  L"Installs to the game folder below · %.1f GB needed · free space unknown")
 X(FixedClockNote,
   L"固定为主机的 59.94 Hz，不对准屏幕。建议关；开着时 60 Hz 屏约每 17 秒多显示一帧。下次启动生效。",
   L"The console\u2019s fixed 59.94 Hz, not lined up with the screen. Best off; on, a 60 Hz screen repeats a frame every ~17 s. Next start.")
@@ -242,9 +221,7 @@ X(ShadowDefault, L"默认", L"default")
 X(ShadowNote,
   L"阴影贴图的大小，以 Xbox 原版为 1×。四作里只有沙滩排球用到。",
   L"The shadow map\u2019s size, the Xbox\u2019s being 1\u00D7. Of the four games only Xtreme Beach Volleyball uses one.")
-X(ShadowSoft, L"影子柔化", L"Soft shadows")
 X(SeamFill, L"填补模型接缝", L"Fill model seams")
-X(CompileBudget, L"编译预算（实验性）", L"Compile budget")
 X(CompileBudgetNote,
   L"未收录的着色器改到后台编译，期间可能短暂缺画面",
   L"Experimental: shaders not made ahead compile in the background; things may be missing briefly")
@@ -266,23 +243,9 @@ X(HelpCompileBudget,
 X(ResetOnline,
   L"联网恢复为关闭，DNS 恢复为 Insignia 公网 DNS；1、2 终极版的 UPnP 和语音聊天恢复为开，麦克风和语音输出恢复为 Windows 默认。本机主机、账号和选好的 xemu 文件不受影响。",
   L"Online goes back to off and DNS to Insignia’s public DNS; in 1 and 2 Ultimate UPnP and voice chat go back to on, the microphone and voice output to Windows’ default. The console, its accounts and the chosen xemu files stay.")
-X(DashNoDns, L"仪表盘没打开：", L"Dashboard not opened: ")
-X(DashNoMachine,
-  L"仪表盘的联网测试没有通过，本机主机还不能联网：在仪表盘 NETWORK SETUP 里再测一次；开着代理的 TUN 时，DNS 改用「本地 InsigniaDNS.exe」或关掉 TUN（DNS 旁的「?」）",
-  L"The dashboard’s network test did not get through, so the console cannot go online yet: test again in NETWORK SETUP; with a proxy’s TUN on, use “Local InsigniaDNS.exe” or turn TUN off (the “?” by DNS)")
-X(OnlineAccountsRow, L"本机账号", L"Accounts")
-X(OnlineDamaged, L"校验不过、没有导入：", L"Did not check out, not imported: ")
-X(OnlineLocalRegistered, L"主机已注册。下一步：在仪表盘里做联网测试", L"Registered. Next: the connection test in the dashboard")
-X(OnlineLocalWillImport,
-  L"开始游戏时会自动从下面选好的 xemu 文件导入以前的主机；也可以现在按「从 xemu 导入」",
-  L"Your earlier console is imported from the xemu files below when the game starts; or press Import now")
-X(OpenDashboard, L"Xbox Live \u4eea\u8868\u76d8", L"Xbox Live")
-X(RebuildConsole, L"重建主机", L"Rebuild")
-X(RegisterSteps, L"注册步骤", L"How to register")
 X(HelpDns,
   L"游戏登录前要先用 DNS 查到 Insignia 服务器的地址。下面两个名字很像，但不是一回事：\n· Insignia 公网 DNS：Insignia 架在网上的 DNS 服务器（46.101.64.175），什么都不用装。\n· 本地 InsigniaDNS.exe：从 Insignia 下载、在你电脑上运行的小程序，在这台电脑的局域网地址（如 192.168.x.x）上回答查询，127.0.0.1 不行。\n\n查询方式选「Insignia 公网 DNS」（推荐）：所有查询都转给它，不用开 InsigniaDNS.exe，也不管 xemu 里怎么设定。\n\n选「本地 InsigniaDNS.exe」：所有查询转给一台运行它的电脑，地址在这里填（「找本机」自动找）；换了电脑或网络只要改这里。\n\n开着代理（Clash 等）的 TUN 时，公网 DNS 会被截走（「检查网络」答出 198.18.x.x / 198.19.x.x）。办法：先关 TUN，启动 InsigniaDNS.exe，再开 TUN，然后选「本地 InsigniaDNS.exe」。或者直接关掉 TUN。\n\n联网对战时 TUN 还会让加入房间失败（游戏的连接被分到不同线路，对手和 Insignia 看到的不是同一个地址）：对战时请关掉 TUN，或在代理规则里让游戏程序直连。",
   L"Before signing in the game looks up Insignia’s servers through DNS. Two things have nearly the same name:\n· Insignia’s public DNS: Insignia’s DNS server on the internet (46.101.64.175); nothing to install.\n· Local InsigniaDNS.exe: a small program from Insignia running on your PC; it answers on that PC’s LAN address (such as 192.168.x.x), not on 127.0.0.1.\n\n“Insignia public DNS” (recommended): every lookup goes to it, with no InsigniaDNS.exe and whatever xemu was set to.\n\n“Local InsigniaDNS.exe”: every lookup goes to a PC running it, at the address entered here (“This PC” finds it); on another PC or network, change it here.\n\nWith a proxy’s (Clash etc.) TUN on, public DNS is captured (Check network answers 198.18.x.x / 198.19.x.x). Turn TUN off, start InsigniaDNS.exe, turn TUN back on, then choose “Local InsigniaDNS.exe”. Or just turn TUN off.\n\nIn online fights TUN also makes joining a match fail (the game’s connections go out different ways, so the opponent and Insignia see different addresses): turn TUN off for fights, or let the game programs go direct in the proxy’s rules.")
-X(OnlineCard, L"联网（Insignia）", L"Online (Insignia)")
 X(AskRebuild,
   L"本机主机的文件坏了或不配套，没法再用。\n\n重建会把旧文件改名为 .old 留在存档文件夹里，再新建一台主机。新主机要重新注册（「注册主机」和仪表盘的联网测试），以前的玩家代号要在仪表盘里按 Insignia 官网的说明找回。\n\n以前在 xemu 里联网玩过的，用下面的「从 xemu 导入」更简单，不用重建。",
   L"This console\u2019s files are damaged or do not match and cannot be used.\n\nRebuild renames the old files to .old in the save folder and makes a new console. It has to be registered again (Register, then the dashboard\u2019s connection test); earlier gamertags are recovered in the dashboard as Insignia\u2019s website explains.\n\nPlayed online in xemu before? Import from xemu below is simpler, with no rebuild.")
