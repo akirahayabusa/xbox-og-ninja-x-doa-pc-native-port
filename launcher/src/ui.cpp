@@ -460,7 +460,7 @@ void Painter::button(int id, D2D1_RECT_F r, const std::wstring &label, bool prim
         gradient(r, {0, r.top}, rgb(hov ? 0xe0484f : kBlood), {0, r.bottom}, rgb(hov ? 0xb82e37 : 0xa8262f));
         stroke(r, 0xe0484f, 0.9f);
     } else {
-        fill(r, hov ? kInk3 : kInk, enabled ? 0.85f : 0.5f);
+        fill(r, hov ? kInk3 : kInk, enabled ? 0.85f : 0.78f); // disabled: still dark enough to read over bright key art
         stroke(r, hov ? kGold : kInk3, enabled ? 1.0f : 0.6f);
     }
     text(label, r, primary ? 15.5f : 13.5f, enabled ? kBone : kAsh, enabled ? 1.0f : 0.6f,
