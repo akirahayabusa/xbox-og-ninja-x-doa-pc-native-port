@@ -297,7 +297,8 @@ series:
   (the buttons for every controller).
 - **Online**: tested by the author on the US disc: signing in to Insignia from XBOX LIVE on the title menu and the
   leaderboards work. The Japanese and European discs are untested.
-- **Not tested yet**: controllers and saving in a full playthrough; no comparison with xemu's pictures or sound; the
+- **Not tested yet**: a playthrough from beginning to end (some missions and the two-player modes of the US disc have been
+  played); real controllers; writing saves; no comparison with xemu's pictures or sound; the
   shaders made ahead (`seed\`) end at the first mission's opening, so a later scene hitches the first time. With a
   problem, please attach `logs\tenchu3.log`.
 

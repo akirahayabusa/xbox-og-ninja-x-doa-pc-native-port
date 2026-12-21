@@ -158,8 +158,8 @@ Each item's verdict and evidence are in `project/docs/06_功能验证矩阵.md` 
 - **Launched programs**: the arcade and SNES versions are playable from the main menu.
 - **Exit game**: the main menu has a last row, 退出游戏 (EXIT GAME on the English menus), that asks "Exit the game?" in
   the game's own confirmation box: Ⓐ yes returns to the desktop, Ⓑ no goes back to the menu.
-- **Online leaderboards (optional)**: with a console and account registered with Insignia, the game's Ranking menu signs
-  in and shows the real leaderboards (tested). The console can be imported from xemu, or made and registered in the port
+- **Online leaderboards (optional)**: with a console and account registered with Insignia, sign in inside the game and
+  see the real leaderboards: in Black's Ranking menu (tested), in 2004's MASTER NINJA TOURNAMENT. The console can be imported from xemu, or made and registered in the port
   without xemu (from 2.2.0). Off by default; see "Online" below.
 - **Saves**: saving, loading and loading back the same slot verified. Saves are in the standard Xbox format; copied
   into xRevive's save folder they load directly (tested). Saves are signed with the same console key whether online
@@ -824,8 +824,9 @@ The command `run.bat` runs (you can also type it yourself):
 - `"Ninja Gaiden Black.exe" --help` lists every option. Some of them (field of view, auto-aim, the PC SETTINGS menus and others) are
   BLACK-only and have no effect on Ninja Gaiden.
 
-**In the game**: select On, press Save. Main menu → Ranking, pick your gamertag to sign in, and view the leaderboards.
-When it connects, the picture's bottom-right corner says so. The Ranking choices that go to the Xbox dashboard (a new
+**In the game**: select On, press Save. In Black: main menu → Ranking, pick your gamertag to sign in, and view the leaderboards.
+In 2004, sign in through MASTER NINJA TOURNAMENT; the first time, choose your country in the game's OPTIONS. When it connects, the
+picture's bottom-right corner says so, in the launcher's language. Black's Ranking choices that go to the Xbox dashboard (a new
 account, network settings, recovering a gamertag) open the same Xbox Live dashboard and come back to the game.
 
 The page writes `hayabusa.ini` next to the game program (`online = 1` and so on), which you can also edit by hand.
