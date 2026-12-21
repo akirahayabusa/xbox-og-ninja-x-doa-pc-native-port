@@ -355,6 +355,9 @@ bool PassRules::satisfied(PassThread *t, void *const *objects, size_t count, boo
         if (which == (int32_t)count) return false;
         take(t, objects[which]);
     }
+    // The status is the place of the object; 0 for a wait for all, whose status is cleared before (0x80019C24) and which
+    // only adds an abandoned mutant (KiWaitSatisfyAll 0x80019E8A-0x80019E92). One that waited gets the place of the object
+    // whose signal ended it, as in a wait for one (KiWaitTest 0x8001C281-0x8001C2E6: the wait block's key into KiUnwaitThread)
     t->status = which | (t->abandoned ? kAbandoned : 0);
     t->abandoned = false;
     if (t == current) wait_done();

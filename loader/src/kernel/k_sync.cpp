@@ -156,6 +156,9 @@ void ksync_set_event(HANDLE event)
         SetEvent(event);
     } else if (auto object = handles::find(event)) {
         pass::set_event(object->body, 1);
+    } else { // no event of the program's: nobody knows of it but Windows
+        KNOTE_ONCE("the port signals a handle %p that is not the program's event", event);
+        SetEvent(event);
     }
 }
 

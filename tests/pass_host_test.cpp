@@ -19,10 +19,19 @@
 // What pass.cpp takes from the rest of the runtime
 Config g_cfg;
 DWORD_PTR g_game_cpu = 1;
+// Handles: h_event (one thread at a time), h_all (notification), h_mutant, h_semaphore; h_file: a pipe's end, whose read
+// Windows ends later; h_done: a thread's handle, which Windows signals when it ends
+HANDLE h_event, h_all, h_mutant, h_semaphore, h_done, h_pipe, h_write;
+
 static thread_local XThread *t_me;
 static std::vector<XThread *> g_threads;
 XThread *xthread_current() { return t_me; }
 XThread *xthread_current_or_null() { return t_me; }
+XThread *xthread_from_handle(HANDLE h)
+{
+    static XThread ended; // the one that ends at once is no game thread here, only a thread's handle
+    return h == h_done ? &ended : nullptr;
+}
 std::vector<XThread *> xthread_all() { return g_threads; }
 bool in_xbe_image(uint32_t) { return false; }
 void game_cpu::leave() { SetThreadAffinityMask(GetCurrentThread(), 2); }
@@ -84,10 +93,6 @@ void queue(void(__stdcall *r)(void *, void *, uint32_t)) // as Windows does when
     to(g_waiter->host_handle, entry, context, nullptr, nullptr);
 }
 
-// Handles: h_event (one thread at a time), h_all (notification), h_mutant, h_semaphore; h_file: a pipe's end, whose read
-// Windows ends later; h_done: an event only Windows knows, as a thread's or file's handle
-HANDLE h_event, h_all, h_mutant, h_semaphore, h_done, h_pipe, h_write;
-
 void make_handles()
 {
     using namespace handles;
@@ -104,7 +109,7 @@ void make_handles()
     check(!get(h_event, XOBJ_EVENT_NOTIFICATION, o), "still there with its other handle");
     check(get(h_event, XOBJ_MUTANT, o) == (NTSTATUS)0xC0000024, "not a mutant");
     check(get((HANDLE)0x12344, XOBJ_MUTANT, o) == XSTATUS_INVALID_HANDLE, "no handle at all");
-    h_done = CreateEventW(nullptr, TRUE, FALSE, nullptr);
+    h_done = CreateThread(nullptr, 0, [](void *) -> DWORD { return 0; }, nullptr, CREATE_SUSPENDED, nullptr);
     h_pipe = CreateNamedPipeW(L"\\\\.\\pipe\\pass_host_test", PIPE_ACCESS_INBOUND | FILE_FLAG_OVERLAPPED, 0, 1, 64, 64, 0, nullptr);
     h_write = CreateFileW(L"\\\\.\\pipe\\pass_host_test", GENERIC_WRITE, 0, nullptr, OPEN_EXISTING, 0, nullptr);
     check(h_pipe != INVALID_HANDLE_VALUE && h_write != INVALID_HANDLE_VALUE, "a pipe");
@@ -126,8 +131,9 @@ void waiter_handles()
     check(wait({h_event, h_semaphore}, false, -1) == 1, "the holder's semaphore");
     check(wait({h_event, h_all}, true, -1) >= 0, "both of the holder's events");
     check(!handles::find(h_event)->header()->SignalState && handles::find(h_all)->header()->SignalState == 1, "one is used up");
-    check(wait({h_event, h_done}, false, -1) == 1, "a handle of Windows' beside an own");
+    check(wait({h_event, h_done}, false, -1) == 1, "a thread's handle beside an own");
     check(wait({h_semaphore, h_done}, true, 50) == XSTATUS_TIMEOUT, "all, with one missing");
+    check(wait({h_semaphore, h_pipe}, false, 0) == XSTATUS_INVALID_HANDLE, "a file's handle beside an own: refused");
     check(wait({h_semaphore, h_semaphore}, true, 0) == (NTSTATUS)0xC0000030, "twice the same in a wait for all");
     // a read that ends later, its event an own one
     static char byte;
@@ -167,7 +173,7 @@ void holder_handles()
     pass::set_event(body(h_event), 1);
     pass::set_event(body(h_all), 1);
     pass::delay(false, &t);
-    SetEvent(h_done);
+    ResumeThread(h_done); // it ends
     pass::delay(false, &t);
     t.QuadPart = -1000000;
     pass::delay(false, &t);

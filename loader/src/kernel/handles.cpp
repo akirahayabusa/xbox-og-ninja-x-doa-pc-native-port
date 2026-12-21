@@ -1,6 +1,7 @@
 #include "kernel/handles.h"
 
 #include "kernel/pass.h"
+#include "xthread.h"
 
 #include <mutex>
 #include <unordered_map>
@@ -14,8 +15,10 @@ auto &g_objects = *new std::unordered_map<HANDLE, std::shared_ptr<Object>>; // n
 
 bool is_event(uint8_t type) { return type == XOBJ_EVENT_NOTIFICATION || type == XOBJ_EVENT_SYNCHRONIZATION; }
 
-// A file's or thread's handle in a wait with the program's own objects: an event of the port's that Windows sets when the
-// handle is signalled. Such a handle stays signalled whoever waits for it, so nothing is lost with the stand-in.
+// A thread's handle in a wait with the program's own objects: an event of the port's that Windows sets when the thread has
+// ended. That stays so, whoever waits for it: nothing is lost with the stand-in. Not for a file, whose handle is unset again
+// when its next call begins (Windows would not end the wait on it then; the stand-in would). None of the games waits so
+// (docs/49 Q1).
 struct StandIn {
     Object object;
     PTP_WAIT wait = nullptr;
@@ -124,6 +127,12 @@ bool wait(const HANDLE *list, uint32_t count, bool all, bool alertable, const LA
             continue;
         }
         if (count == 1) return false;
+        if (!xthread_from_handle(list[i])) {
+            KNOTE_ONCE("a wait for several objects with a handle %p that is neither the program's object nor a thread's: refused",
+                       list[i]);
+            status = XSTATUS_INVALID_HANDLE;
+            return true;
+        }
         others.emplace_back(new StandIn());
         if (!others.back()->start(list[i])) {
             status = XSTATUS_INVALID_HANDLE;
