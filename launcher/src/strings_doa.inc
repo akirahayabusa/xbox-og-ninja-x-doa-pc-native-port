@@ -47,11 +47,11 @@ X(HelpInstalled,
   L"Saved games are not kept in the game folder, so changing it does not touch them.")
 X(AskOverwriteTitle, L"覆盖已安装的游戏？", L"Replace the installed game?")
 X(ResetGraphics,
-  L"把「图形」页恢复为默认：渲染 3×、抗锯齿 FXAA、纹理过滤关、垂直同步关、全屏时用 60 Hz 开、低延迟呈现关、性能参数关、显卡高性能。\n"
+  L"把「图形」页恢复为默认：渲染 3×、阴影「中」、影子柔化开、抗锯齿 FXAA、纹理过滤关、垂直同步关、全屏时用 60 Hz 开、低延迟呈现关、填补接缝关、特效原尺寸关、性能参数关、编译预算关、优先于其他程序关、显卡高性能。\n"
   L"\n"
   L"按「保存」后才会生效；其他页的设定不受影响。",
-  L"Back to the Graphics page's defaults: 3× rendering, FXAA anti-aliasing, texture filtering off, vertical "
-  L"sync off, 60 Hz in fullscreen on, low-latency present off, performance overlay off, the high-performance "
+  L"Back to the Graphics page's defaults: 3× rendering, medium shadows, soft shadows on, FXAA anti-aliasing, texture filtering off, vertical "
+  L"sync off, 60 Hz in fullscreen on, low-latency present off, seam fill off, effects at Xbox size off, performance overlay off, compile budget off, ahead of other programs off, the high-performance "
   L"graphics card.\n"
   L"\n"
   L"It takes effect once saved; the other pages keep their settings.")
@@ -59,14 +59,14 @@ X(GameRunning,
   L"游戏正在运行：请先关闭游戏，再备份、还原或导入存档。",
   L"The game is running: close it before backing up, restoring or importing saves.")
 X(HelpSavesCard,
-  L"游戏把存档写在模拟的 Xbox 硬盘里：位置下的 Partition1\\UDATA 与 TDATA。1 终极版和 2 终极版共用 54430006（玩家档案两作通用），3 是 54430001，沙滩排球是 "
+  L"游戏把存档写在模拟的 Xbox 硬盘里：位置下的 Partition1\\UDATA 与 TDATA。1 终极版和 2 终极版共用 54430006（玩家档案两作通用），3 是 54430001（欧版 4D53002D），沙滩排球是 "
   L"54430007。\n"
   L"\n"
   L"四作共用这一个位置，2 终极版会在里面查找 3 和沙滩排球的存档。cache_ 开头的文件夹是游戏的缓存，各作分开，删掉后下次启动会重新生成。\n"
   L"\n"
   L"存档是标准 Xbox 格式；复制整个 savedata 文件夹就是完整备份。位置在 launcher.ini 的 hdd 里设定，默认是启动器旁的 savedata 文件夹。",
   L"The games write their saves to the emulated Xbox hard disk: Partition1\\UDATA and TDATA under the location."
-  L" 1 and 2 Ultimate share 54430006 (one player profile for both), 3 has 54430001, Xtreme 54430007.\n"
+  L" 1 and 2 Ultimate share 54430006 (one player profile for both), 3 has 54430001 (the European disc 4D53002D), Xtreme 54430007.\n"
   L"\n"
   L"The four games share this one location; 2 Ultimate looks there for saves of 3 and Xtreme. The folders "
   L"starting with cache_ are the games’ caches, one for each; deleted, they are made again at the next start."
@@ -130,11 +130,11 @@ X(HelpPad,
   L"Controller, Joy-Cons (a pair or one), DirectInput pads and USB adapters for older pads. Buttons follow the Xbox layout by "
   L"position: the bottom one is A, the right one B; a PlayStation pad\u2019s touchpad click is Back.")
 X(HelpBackupCard,
-  L"「立即备份」把本作的存档复制到启动器旁的 savedata_backups 文件夹，每份以日期时间命名（1 终极版和 2 终极版的存档在一起）。列表里是最近 3 份备份，「还原」用选中的那份替换现在的存档；"
+  L"「立即备份」把本作的存档复制到启动器旁的 savedata_backups 文件夹（各作有自己的子文件夹），每份以日期时间命名（1 终极版和 2 终极版的存档在一起）。列表里是最近 3 份备份，「还原」用选中的那份替换现在的存档；"
   L"更早的备份在「打开备份文件夹」里。\n"
   L"\n"
   L"还原和导入都不会删除任何存档：被替换的存档会先移到一份新的备份里。游戏运行中不能备份、还原或导入。",
-  L"“Back up now” copies this game's saves to the savedata_backups folder beside the launcher, named by date "
+  L"“Back up now” copies this game's saves to the savedata_backups folder beside the launcher (each game has its own folder in it), named by date "
   L"and time (1 and 2 Ultimate's saves are together). The list shows the last 3; “Restore” replaces the saves "
   L"now in use with the chosen one; older ones are in the backup folder.\n"
   L"\n"
@@ -261,11 +261,11 @@ X(HelpEffectsNative,
   L"光晕、模糊这类特效原本画在比画面小得多的缓冲区里（《死或生 2 终极版》的光晕就是）。默认（关）把它们和画面一起放大并平滑；打开则保持 Xbox 原来的大小，光晕更柔、颗粒更粗，更接近原版主机。\n\n性能：影响很小，打开反而稍省。",
   L"Glow and blur effects are drawn into buffers far smaller than the picture (2 Ultimate\u2019s glow is). Off (the default) scales them with the picture and smooths them; on keeps the Xbox\u2019s size: softer, grainier glow, closer to the console.\n\nPerformance: very little; on is a little cheaper.")
 X(HelpCompileBudget,
-  L"实验性功能，默认关闭。\n\n游戏第一次用到某个着色器时要先编译，每个 2–40 ms。发布包附带的预备资料已经包含四作录过的场景（docs/08），这些地方不会现编；没录到的地方第一次进去可能卡一下。\n\n打开后，每帧当场编译最多用 4 ms，超出的放到后台线程编译，编好之前用到它的东西先不画：卡顿变短，代价是可能有几帧缺东西。",
+  L"实验性功能，默认关闭。\n\n游戏第一次用到某个着色器时要先编译，每个 2–40 ms。发布包附带的预备资料已经包含四作录过的场景，这些地方不会现编；没录到的地方第一次进去可能卡一下。\n\n打开后，每帧当场编译最多用 4 ms，超出的放到后台线程编译，编好之前用到它的东西先不画：卡顿变短，代价是可能有几帧缺东西。",
   L"Experimental, off by default.\n\nA shader is compiled the first time the game uses it, 2\u201340 ms each. The package\u2019s files made ahead hold the scenes recorded in the four games, which are not compiled then; a place not recorded may stutter on a first visit.\n\nOn: at most 4 ms a frame compiled at once, the rest on background threads, and what needs them is not drawn until they are ready: shorter stutters, at the price of a few frames with things missing.")
 X(ResetOnline,
-  L"联网恢复为关闭，DNS 恢复为 Insignia 公网 DNS。本机主机、账号和选好的 xemu 文件不受影响。",
-  L"Online goes back to off and DNS to Insignia’s public DNS. The console, its accounts and the chosen xemu files stay.")
+  L"联网恢复为关闭，DNS 恢复为 Insignia 公网 DNS；1、2 终极版的 UPnP 和语音聊天恢复为开，麦克风和语音输出恢复为 Windows 默认。本机主机、账号和选好的 xemu 文件不受影响。",
+  L"Online goes back to off and DNS to Insignia’s public DNS; in 1 and 2 Ultimate UPnP and voice chat go back to on, the microphone and voice output to Windows’ default. The console, its accounts and the chosen xemu files stay.")
 X(DashNoDns, L"仪表盘没打开：", L"Dashboard not opened: ")
 X(DashNoMachine,
   L"仪表盘的联网测试没有通过，本机主机还不能联网：在仪表盘 NETWORK SETUP 里再测一次；开着代理的 TUN 时，DNS 改用「本地 InsigniaDNS.exe」或关掉 TUN（DNS 旁的「?」）",
@@ -300,14 +300,25 @@ X(AskUninstall,
   L"从游戏硬盘上删除「%s」（%s）。\n\n之后开始游戏会运行光盘原版。更新随时可以用上面的「安装更新」装回来，或在游戏里登录 Insignia 时按提示重新下载（联网对战需要更新版）。",
   L"Deletes “%s” (%s) from the game’s hard disk.\n\nThe game then starts with the disc’s programs. The update comes back with Install above at any time, or downloads again when the game signs in to Insignia (online play needs it).")
 X(HelpRegister,
-  L"两种方式，选一种。下面说到的按钮在「本机主机」一行，只在用得到时出现（例如已经有主机时不显示「新建主机」）。七作共用这一台主机：在任何一作里注册过，其他作品都能用。\n\n\u25A0 方式一：已经在 xemu 里注册过 Insignia\n1. 关掉 xemu。\n2. 在「xemu EEPROM」「xemu 硬盘镜像」两行选 xemu 用的文件（如 eeprom.bin、xbox_hdd.qcow2，位置在 xemu 设置的「系统」页）。建议先备份这两个文件。\n3. 点「从 xemu 导入」。「本机账号」一行显示你的玩家代号就完成了。\n\n\u25A0 方式二：直接在移植版里注册\n要准备两样东西：Insignia 的注册程序 Insignia-Setup.iso（Insignia 官网免费下载）；以及微软的 Xbox 仪表盘（升级到 Insignia 要求的 5960 版），移植版从中取出 Xbox Live 仪表盘，它是微软的文件，移植版不能附带。仪表盘可以来自：装过官方仪表盘的 xemu 硬盘镜像（xbox_hdd.qcow2，不必注册过）；自己 Xbox 的硬盘镜像；或用 FTP 从改机 Xbox 拷出的整个 C 盘（选其中的 xboxdash.xbe）。xemu 官网的现成硬盘镜像没有微软仪表盘，不能用。\n1. 点「新建主机」：生成一台新的 Xbox 主机，保存在存档目录里。\n2. 点「注册主机」，第一次会让你选 Insignia-Setup.iso。注册程序打开后约 18 秒才能操作；选「Register Xbox」，看到 \u201cYour Xbox was successfully registered\u201d 后选「Quit Setup Assistant」退出。\n3. 点「Xbox Live 仪表盘」，第一次会让你选上面说的硬盘镜像（或拷出的 C 盘里的 xboxdash.xbe）。进入后选「NETWORK SETUP」做一次连接测试，主机账户在这一步建立。开着代理（Clash 等）的 TUN 时这一步会失败：DNS 改用「本地 InsigniaDNS.exe」或关掉 TUN。\n4. 在 insignia.live 首页填邮箱申请订阅码，订阅码会发到邮箱。\n5. 在仪表盘选「NEW ACCOUNT」：选国家、取玩家代号、填订阅码。服务免费；到信用卡一步按官网说明填测试卡号和假资料，不要填真卡；账单邮箱要和申请订阅码时一样。最后设一个通行码。已有的玩家代号用「ACCOUNT MANAGEMENT」找回到这台主机。\n6. 退出仪表盘（BACK 退到底，或直接关窗口）。「本机账号」一行显示你的玩家代号就完成了。\n\n第一次在游戏里登录时，Insignia 会要求先装游戏更新：按 A，游戏自己下载安装，装好后回到游戏。也可以先在「安装」页从别的玩家导出的文件夹装好。游戏里的更新失败（下载中断、装不上、每次登录都又要更新）时：关掉游戏，删掉存档文件夹里 cache_dou\\Partition5 下的 $t 文件夹（游戏下载更新用的临时文件夹，不是存档），再进游戏重新更新。\n\n删除账号：「本机账号」每个玩家代号右边的「删除」把它从这台主机拿掉（七作共用这台主机）；玩家代号还在 Insignia 上，以后可以用「ACCOUNT MANAGEMENT」找回。\n\n第一次联网时 Windows 防火墙会询问是否允许游戏联网，请允许。\n\n三种方式都不用改仪表盘里的 DNS：移植版会把查询转给本页「DNS」卡片选的服务器。具体操作以 Insignia 官网和它的 Discord 为准。",
-  L"Two ways; pick one. The buttons named below are on the This console row, shown only when they apply (with a console here there is no New console). The seven games share this one console: registered in any of them, it serves them all.\n\n\u25A0 1. Registered with Insignia in xemu already\n1. Close xemu.\n2. Choose xemu\u2019s files in the xemu EEPROM and xemu hard disk rows (e.g. eeprom.bin and xbox_hdd.qcow2; xemu\u2019s System settings show where they are). Back them up first.\n3. Press Import. The Accounts row then shows your gamertag.\n\n\u25A0 2. In the port\nYou need Insignia\u2019s Setup Assistant, Insignia-Setup.iso (free on Insignia\u2019s website), and Microsoft\u2019s Xbox dashboard (updated to 5960, as Insignia asks): the port takes the Xbox Live dashboard from it, as it is Microsoft\u2019s and cannot come with the port. It can come from an xemu hard disk image with the official dashboard (xbox_hdd.qcow2, registered or not), an image of your own Xbox\u2019s disk, or a copy of a modded Xbox\u2019s whole C: taken by FTP (choose its xboxdash.xbe). The ready-made image on xemu\u2019s website has no Microsoft dashboard and does not work.\n1. Press New console: the port makes a new Xbox console in the save folder.\n2. Press Register; the first time it asks for Insignia-Setup.iso. The Setup Assistant takes about 18 seconds before it answers the pad; choose Register Xbox, and after \u201cYour Xbox was successfully registered\u201d choose Quit Setup Assistant.\n3. Press Xbox Live; the first time it asks for the hard disk image above (or the xboxdash.xbe in a copy of C:). In the dashboard choose NETWORK SETUP and run the connection test: it makes the console\u2019s machine account. With a proxy\u2019s (Clash etc.) TUN on this step fails: use \u201cLocal InsigniaDNS.exe\u201d or turn TUN off.\n4. Enter your email on insignia.live to get a subscription code; it is emailed to you.\n5. In the dashboard choose NEW ACCOUNT: country, gamertag, the code. The service is free: at the card step use the test card and made-up details as the site says, never a real card; the billing email must be the one you got the code with. Last, set a pass code. A gamertag you already have is recovered onto this console with ACCOUNT MANAGEMENT.\n6. Leave the dashboard (BACK all the way, or close its window). The Accounts row then shows your gamertag.\n\nThe first time you sign in in the game, Insignia asks for the title update: press A, the game downloads and installs it and comes back. It can also be installed beforehand on the Install page, from a folder another player exported. If the update fails in the game (the download stops, it does not install, or it is asked for at every sign-in): close the game, delete the $t folder in cache_dou\\Partition5 of the save folder (where the game downloads the update to; no saves are there), and sign in again.\n\nDeleting an account: Delete beside a gamertag in the Accounts row takes it off this console (the seven games share it); the gamertag stays on Insignia and can be recovered later with ACCOUNT MANAGEMENT.\n\nThe first time the game goes online Windows Firewall asks whether to let it: allow it.\n\nNo way needs the dashboard\u2019s DNS setting changed: the port sends every lookup to the server chosen in this page\u2019s DNS card. For the details, Insignia\u2019s site and Discord have the last word.")
+  L"两种方式，选一种。下面说到的按钮在「本机主机」一行，只在用得到时出现（例如已经有主机时不显示「新建主机」）。七作共用这一台主机：在任何一作里注册过，其他作品都能用。\n\n\u25A0 方式一：已经在 xemu 里注册过 Insignia\n1. 关掉 xemu。\n2. 在「xemu EEPROM」「xemu 硬盘镜像」两行选 xemu 用的文件（如 eeprom.bin、xbox_hdd.qcow2，位置在 xemu 设置的「系统」页）。建议先备份这两个文件。\n3. 点「从 xemu 导入」。「本机账号」一行显示你的玩家代号就完成了。\n\n\u25A0 方式二：直接在移植版里注册\n要准备两样东西：Insignia 的注册程序 Insignia-Setup.iso（Insignia 官网免费下载）；以及微软的 Xbox 仪表盘（升级到 Insignia 要求的 5960 版），移植版从中取出 Xbox Live 仪表盘，它是微软的文件，移植版不能附带。仪表盘可以来自：装过官方仪表盘的 xemu 硬盘镜像（xbox_hdd.qcow2，不必注册过）；自己 Xbox 的硬盘镜像；或用 FTP 从改机 Xbox 拷出的整个 C 盘（选其中的 xboxdash.xbe）。xemu 官网的现成硬盘镜像没有微软仪表盘，不能用。\n1. 点「新建主机」：生成一台新的 Xbox 主机，保存在存档目录里。\n2. 点「注册主机」，第一次会让你选 Insignia-Setup.iso。注册程序打开后约 18 秒才能操作；选「Register Xbox」，看到 \u201cYour Xbox was successfully registered\u201d 后选「Quit Setup Assistant」退出。\n3. 点「Xbox Live 仪表盘」，第一次会让你选上面说的硬盘镜像（或拷出的 C 盘里的 xboxdash.xbe）。进入后选「NETWORK SETUP」做一次连接测试，主机账户在这一步建立。开着代理（Clash 等）的 TUN 时这一步会失败：DNS 改用「本地 InsigniaDNS.exe」或关掉 TUN。\n4. 在 insignia.live 首页填邮箱申请订阅码，订阅码会发到邮箱。\n5. 在仪表盘选「NEW ACCOUNT」：选国家、取玩家代号、填订阅码。服务免费；到信用卡一步按官网说明填测试卡号和假资料，不要填真卡；账单邮箱要和申请订阅码时一样。最后设一个通行码。已有的玩家代号用「ACCOUNT MANAGEMENT」找回到这台主机。\n6. 退出仪表盘（BACK 退到底，或直接关窗口）。「本机账号」一行显示你的玩家代号就完成了。\n\n第一次在游戏里登录时，Insignia 会要求先装游戏更新：按 A，游戏自己下载安装，装好后回到游戏。也可以先在「安装」页从别的玩家导出的文件夹装好。\n\n" UPDATE_FAILED_ZH L"\n\n删除账号：「本机账号」每个玩家代号右边的「删除」把它从这台主机拿掉（七作共用这台主机）；玩家代号还在 Insignia 上，以后可以用「ACCOUNT MANAGEMENT」找回。\n\n第一次联网时 Windows 防火墙会询问是否允许游戏联网，请允许。\n\n两种方式都不用改仪表盘里的 DNS：移植版会把查询转给本页「DNS」卡片选的服务器。具体操作以 Insignia 官网和它的 Discord 为准。",
+  L"Two ways; pick one. The buttons named below are on the This console row, shown only when they apply (with a console here there is no New console). The seven games share this one console: registered in any of them, it serves them all.\n\n\u25A0 1. Registered with Insignia in xemu already\n1. Close xemu.\n2. Choose xemu\u2019s files in the xemu EEPROM and xemu hard disk rows (e.g. eeprom.bin and xbox_hdd.qcow2; xemu\u2019s System settings show where they are). Back them up first.\n3. Press Import. The Accounts row then shows your gamertag.\n\n\u25A0 2. In the port\nYou need Insignia\u2019s Setup Assistant, Insignia-Setup.iso (free on Insignia\u2019s website), and Microsoft\u2019s Xbox dashboard (updated to 5960, as Insignia asks): the port takes the Xbox Live dashboard from it, as it is Microsoft\u2019s and cannot come with the port. It can come from an xemu hard disk image with the official dashboard (xbox_hdd.qcow2, registered or not), an image of your own Xbox\u2019s disk, or a copy of a modded Xbox\u2019s whole C: taken by FTP (choose its xboxdash.xbe). The ready-made image on xemu\u2019s website has no Microsoft dashboard and does not work.\n1. Press New console: the port makes a new Xbox console in the save folder.\n2. Press Register; the first time it asks for Insignia-Setup.iso. The Setup Assistant takes about 18 seconds before it answers the pad; choose Register Xbox, and after \u201cYour Xbox was successfully registered\u201d choose Quit Setup Assistant.\n3. Press Xbox Live; the first time it asks for the hard disk image above (or the xboxdash.xbe in a copy of C:). In the dashboard choose NETWORK SETUP and run the connection test: it makes the console\u2019s machine account. With a proxy\u2019s (Clash etc.) TUN on this step fails: use \u201cLocal InsigniaDNS.exe\u201d or turn TUN off.\n4. Enter your email on insignia.live to get a subscription code; it is emailed to you.\n5. In the dashboard choose NEW ACCOUNT: country, gamertag, the code. The service is free: at the card step use the test card and made-up details as the site says, never a real card; the billing email must be the one you got the code with. Last, set a pass code. A gamertag you already have is recovered onto this console with ACCOUNT MANAGEMENT.\n6. Leave the dashboard (BACK all the way, or close its window). The Accounts row then shows your gamertag.\n\nThe first time you sign in in the game, Insignia asks for the title update: press A, the game downloads and installs it and comes back. It can also be installed beforehand on the Install page, from a folder another player exported.\n\n" UPDATE_FAILED_EN L"\n\nDeleting an account: Delete beside a gamertag in the Accounts row takes it off this console (the seven games share it); the gamertag stays on Insignia and can be recovered later with ACCOUNT MANAGEMENT.\n\nThe first time the game goes online Windows Firewall asks whether to let it: allow it.\n\nNeither way needs the dashboard\u2019s DNS setting changed: the port sends every lookup to the server chosen in this page\u2019s DNS card. For the details, Insignia\u2019s site and Discord have the last word.")
 X(HelpImportCard,
   L"把另一个文件夹里本作的存档拿来用。可以选：以前用过的 savedata 文件夹，或里面有 UDATA 的文件夹。只导入左上角选中的这一作（1 终极版和 2 终极版一起）。\n"
   L"\n"
-  L"从实机或 xemu 取出的存档可以复制进来，但游戏会用主机的密钥检查存档，别的主机做的存档可能会显示损坏。",
+  L"从实机或 xemu 取出的存档可以复制进来，但游戏会用主机的密钥检查存档，别的主机做的存档可能会显示损坏：导入后点上面「备份」卡片里的「一键重签」就能读（美版《死或生 3》的存档不带签名，没有这个按钮，也不需要）。",
   L"Takes this game's saves from another folder: an earlier savedata folder, or a folder with UDATA in it."
   L" Only the game chosen at the top left (1 and 2 Ultimate together).\n"
   L"\n"
   L"Saves taken from a console or from xemu can be copied in, but the games check them with the console's "
-  L"key: saves made on another console may show as damaged.")
+  L"key: saves made on another console may show as damaged: press Re-sign saves in the Backups card above after importing, and they load (the US Dead or Alive 3 does not sign its saves: no button, and none needed).")
+X(HelpOnline,
+  L"用你自己的 Insignia 账号和别的玩家联网对战。四作里只有 1、2 终极版能联网：2 代在 MODE SELECT 选「DOA ONLINE」，1 代在标题菜单选。《死或生 3》《沙滩排球》原版没有 Xbox Live；主机、账号和 DNS 七作共用，所以这一页照样能管理它们。\n\n"
+  L"游戏用的是存档目录里的主机身份（online_eeprom.bin）和账号（online_accounts.bin），有两种来源：在本页「新建主机」再「注册主机」；或点「从 xemu 导入」，复制你在 xemu 里注册好的那台主机和它的账号（xemu 的文件只读，不会被修改，也不会上传到别处）。\n\n"
+  L"存档目录里的 online_eeprom.bin 就是你的主机身份：不要把它发给别人。\n\n"
+  L"默认关闭；关闭时游戏看不到网络。用的是从 xemu 导入的主机时，xemu 在运行就不会开联网，因为同一台主机不能同时登录两次；本机新建的主机不受影响。\n\n"
+  L"联网对战需要游戏更新版：第一次登录时游戏会提示，按 A 下载安装，也可以先在「安装」页装好。\n\n" UPDATE_FAILED_ZH,
+  L"Play other people online with your own Insignia account. Of the four games only 1 and 2 Ultimate go online: DOA ONLINE, in 2 Ultimate’s MODE SELECT and on 1 Ultimate’s title menu. Dead or Alive 3 and Xtreme never had Xbox Live; the console, its accounts and DNS are shared by all seven games, so they can be managed here too.\n\n"
+  L"The game uses the console identity (online_eeprom.bin) and accounts (online_accounts.bin) in the save folder, from either of two places: New console, then Register, on this page; or Import, which copies the console you registered in xemu and its accounts (xemu’s files are only read, never changed or sent anywhere).\n\n"
+  L"online_eeprom.bin in the save folder is your console’s identity: do not give it to anyone.\n\n"
+  L"Off by default; off, the game sees no network. With a console imported from xemu, the port stays offline while xemu runs, since one console cannot sign in twice; a console made here is not affected.\n\n"
+  L"Online play needs the title update: the game asks for it at the first sign-in (press A, it downloads and installs), or install it beforehand on the Install page.\n\n" UPDATE_FAILED_EN)
