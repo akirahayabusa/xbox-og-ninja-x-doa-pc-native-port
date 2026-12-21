@@ -1,2 +1,2 @@
-e5b669faadf51eda
-made with tools/make_shader_seed.py
+858a937426723d52
+stamped, shader_seed.bin unchanged: 1ae4494 changed only the constants ffp_vs.cpp uploads, no HLSL. Runs of this build without a seed, Tenchu 3 only: Village 16 of 16 shaders in its seed, the user's castle run 23 of 23; the other games were not run again

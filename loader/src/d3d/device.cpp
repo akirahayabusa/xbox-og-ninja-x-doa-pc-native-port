@@ -2700,7 +2700,10 @@ void release_loader_shaders()
 void resend_game_state(IDirect3DDevice9 *d)
 {
     forget_sent_state();
-    for (int i = 0; i < 10; i++) d->SetTransform(kTransforms[i], &g_st.transforms[i]);
+    for (int i = 0; i < 10; i++) {
+        const D3DMATRIX m = i == 1 ? host_projection(g_st.transforms[i]) : g_st.transforms[i];
+        d->SetTransform(kTransforms[i], &m);
+    }
     g_host_xf_stale = 0;
     if (g_material_set) d->SetMaterial(&g_material);
     for (auto &kv : g_lights) d->SetLight(kv.first, &kv.second);
@@ -3193,13 +3196,30 @@ void host_transform_changed(int i, const D3DMATRIX *m)
 }
 } // namespace
 
+// A projection whose far plane is beyond what a float holds has _33 = far / (far - near) at 1 or a step or two from it:
+// Tenchu 3's is 1.00000012. The vertex's depth and its distance (w) then differ by a constant only, but the pipeline
+// makes each from its own four products, and with _33 not exactly 1 the two sums are rounded apart. Tenchu's levels are
+// 15,000 units from the origin, where that is about 0.002 units, some 40 steps of the 24-bit depth at 700 units away:
+// more than the 24 or so between a lit wall and the dark one 1.45 units behind it, so black patches flew over the walls
+// whenever the camera moved (docs/04 14). With _33 = 1 both sums are rounded the same; the depth moves by at most 8
+// steps. Projections with a nearer far plane are left alone. cfg:farone:0 sends the game's own.
+D3DMATRIX host_projection(const D3DMATRIX &P)
+{
+    D3DMATRIX m = P;
+    if (g_cfg.far_one && P._34 == 1.0f && P._44 == 0.0f && P._13 == 0.0f && P._23 == 0.0f && P._14 == 0.0f && P._24 == 0.0f &&
+        std::fabs(P._33 - 1.0f) < 5e-7f)
+        m._33 = 1.0f;
+    return m;
+}
+
 void flush_host_transforms(IDirect3DDevice9 *d)
 {
     while (g_host_xf_stale) {
         unsigned long i;
         _BitScanForward(&i, g_host_xf_stale);
         g_host_xf_stale &= g_host_xf_stale - 1;
-        d->SetTransform(kTransforms[i], &g_st.transforms[i]);
+        const D3DMATRIX m = i == 1 ? host_projection(g_st.transforms[i]) : g_st.transforms[i];
+        d->SetTransform(kTransforms[i], &m);
     }
 }
 

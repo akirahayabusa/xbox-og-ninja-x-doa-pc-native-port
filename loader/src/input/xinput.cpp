@@ -317,6 +317,7 @@ void read_press_file(uint32_t now_ms)
                     else if (k == "ffpdebug") g_cfg.ffp_debug = (unsigned)atoi(line.c_str() + c + 1);
                     else if (k == "zmode") g_cfg.zmode = atoi(line.c_str() + c + 1);
                     else if (k == "texcheck") g_cfg.tex_every_frame = v;
+                    else if (k == "farone") g_cfg.far_one = v;
                     else if (k == "texhash") g_cfg.tex_hash_moving = v;
                     else if (k == "texperiodic") g_cfg.tex_periodic = v;
                     else if (k == "ring") g_cfg.draw_ring = v;

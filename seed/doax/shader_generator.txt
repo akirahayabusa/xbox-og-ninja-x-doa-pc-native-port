@@ -1,2 +1,2 @@
-e5b669faadf51eda
-restamped 2026-12-21: 337e311 and 13fa771 changed only when vshader.cpp sends a program to the compile threads (compile_if_seeded, vs_create, vsh_seed_prewarm's log); vsh_to_hlsl and every other HLSL writer unchanged since abf5294; shader_seed.bin unchanged; runs of 81e58b3's build without a seed: doax 39 of 40 in the seed; the ones not in it are device.cpp's fixed kCopyPS / kZFillPS (unchanged, not the generator's), each compiled at its first use in 1-2 ms
+858a937426723d52
+stamped, shader_seed.bin unchanged: 1ae4494 changed only the constants ffp_vs.cpp uploads, no HLSL. Runs of this build without a seed, Tenchu 3 only: Village 16 of 16 shaders in its seed, the user's castle run 23 of 23; the other games were not run again
