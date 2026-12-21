@@ -45,6 +45,20 @@ private:
     HostWait &operator=(const HostWait &) = delete;
 };
 
+// Work of the host's the console does not have (a shader compiled), that touches nothing of the game's: a thread that comes
+// before this one by the console's rules takes over meanwhile, as in the game's code; the work goes on beside it, and at
+// its end this thread waits for its turn. No lock another game thread takes may be held over it.
+class HostWork {
+public:
+    HostWork();
+    ~HostWork();
+
+private:
+    XThread *me_;
+    HostWork(const HostWork &) = delete;
+    HostWork &operator=(const HostWork &) = delete;
+};
+
 // The kernel's calls
 NTSTATUS wait_object(void *object, bool alertable, const LARGE_INTEGER *timeout);
 void wait_satisfied(); // a wait of the host's that was over at once

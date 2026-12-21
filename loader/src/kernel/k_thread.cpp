@@ -393,6 +393,14 @@ int32_t __stdcall KeSetBasePriorityThread(void *Thread, int32_t Increment)
     if (!(t->priorities_logged.load(std::memory_order_relaxed) & bit) && !(t->priorities_logged.fetch_or(bit) & bit) && logged++ < 64)
         logf("[k] thread '%s' base priority %d -> %d (host %d), from %08x", t->name, old, Increment, host_priority(Increment),
              (uint32_t)(uintptr_t)_ReturnAddress());
+    if (g_cfg.stall_test && t == xthread_current_or_null() && (old > 0 || Increment > 0)) {
+        static std::atomic<uint32_t> last{0}, count{0};
+        uint32_t was = last, now = GetTickCount();
+        if (now - was >= (uint32_t)g_cfg.stall_test && last.compare_exchange_strong(was, now)) {
+            Sleep(3); // as a wait of the host's own there, which the console does not have
+            if (const uint32_t n = ++count; !(n & (n - 1))) logf("[k] note: stall test: %u stalls", n);
+        }
+    }
     t->base_priority = Increment;
     if (t->host_handle) restore_host_priority(t);
     if (t->held_by) {

@@ -122,6 +122,8 @@ void usage()
            "  --no-creator-first (comparison) a new game thread starts at once, not when its creator first waits\n"
            "                    (as on the console)\n"
            "  --pass-scheduler  (in development) the game's threads take turns by the console's rules, not Windows' priorities\n"
+           "  --pass-check      (diagnosis) with it: logs a thread that runs without its turn, and host code under one it interrupts\n"
+           "  --stall-test N    (tests) a game thread above priority 0 sleeps 3 ms in the host in a change of its priority, at most every N ms\n"
            "  --no-file-attr-mask (comparison) file attributes go to Windows as the game gave them (DOAX's soundtracks: refused)\n"
            "  --thread-yield-after-create (tests) the creator gives up its time right after it lets a new thread go\n"
            "  --offline-net-stub (comparison) online play off: XNetStartup and WSAStartup report no network, not\n"
@@ -364,6 +366,12 @@ bool parse_args()
         else if (a == L"--no-callback-tls") g_cfg.callback_tls = false;
         else if (a == L"--thread-resume-first") g_cfg.thread_resume_first = true;
         else if (a == L"--no-creator-first") g_cfg.creator_first = false;
+        else if (a == L"--pass-check") g_cfg.pass_check = true;
+        else if (a == L"--stall-test") {
+            std::wstring v;
+            if (!next(v)) return false;
+            g_cfg.stall_test = _wtoi(v.c_str());
+        }
         else if (a == L"--pass-scheduler") g_cfg.pass_scheduler = true;
         else if (a == L"--thread-yield-after-create") g_cfg.thread_yield_test = true;
         else if (a == L"--no-file-attr-mask") g_cfg.file_attr_mask = false;

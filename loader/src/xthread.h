@@ -57,6 +57,9 @@ struct XThread {
     volatile long held = 0;
     PassThread pass;         // its place in the pass scheduler, and what it sleeps on there (kernel/pass.h)
     HANDLE pass_go = nullptr;
+    bool pass_frozen = false; // it lost the pass in the middle of the game's code: suspended there until it has it again
+    bool pass_host_work = false; // in a pass::HostWork (under the scheduler's lock): it may lose the pass and work on
+    uint32_t pass_floor = 0;  // its stack where the game's code began (--pass-check)
     uint32_t start_routine = 0, start_context = 0, system_routine = 0;
     char name[32] = {};
 };

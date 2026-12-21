@@ -51,6 +51,7 @@ void PassRules::run(PassThread *t)
 {
     current = t;
     if (!t) return;
+    runs++;
     t->state = PassThread::kRunning;
     t->grant_next = granted;
     granted = t;

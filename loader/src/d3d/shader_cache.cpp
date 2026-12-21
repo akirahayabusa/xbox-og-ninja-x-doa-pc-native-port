@@ -1,6 +1,7 @@
 #include "d3d/shader_cache.h"
 
 #include "common.h"
+#include "kernel/pass.h"
 #include "perf.h"
 
 #include <algorithm>
@@ -262,6 +263,7 @@ HRESULT cached_compile(const std::string &hlsl, const char *name, const char *pr
 {
     *code = nullptr;
     if (errors) *errors = nullptr;
+    pass::HostWork work; // outside the lock: at its end this thread may wait for its turn
     std::lock_guard<std::mutex> g(g_lock);
     LARGE_INTEGER t0, t1, f;
     QueryPerformanceCounter(&t0);
@@ -600,6 +602,7 @@ void warm_drop_all()
 
 HRESULT create_vertex_shader(IDirect3DDevice9 *d, ID3DBlob *code, IDirect3DVertexShader9 **out)
 {
+    pass::HostWork work;
     {
         std::lock_guard<std::mutex> g(g_lock);
         if (IUnknown *w = take_warm(d, true, code)) {
@@ -620,6 +623,7 @@ HRESULT create_vertex_shader(IDirect3DDevice9 *d, ID3DBlob *code, IDirect3DVerte
 
 HRESULT create_pixel_shader(IDirect3DDevice9 *d, ID3DBlob *code, IDirect3DPixelShader9 **out)
 {
+    pass::HostWork work;
     {
         std::lock_guard<std::mutex> g(g_lock);
         if (IUnknown *w = take_warm(d, false, code)) {

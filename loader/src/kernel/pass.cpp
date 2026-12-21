@@ -3,10 +3,13 @@
 #include "common.h"
 #include "d3d/thunk.h"
 #include "game_cpu.h"
+#include "image.h"
 #include "kernel/kexports.h"
 #include "xthread.h"
 
 #include <algorithm>
+#include <intrin.h>
+#include <utility>
 
 namespace pass {
 
@@ -17,11 +20,12 @@ namespace {
 
 CRITICAL_SECTION g_lock; // the rules' state; held for moments, never while waiting for anything
 PassRules g_rules;
-HANDLE g_clock_wake;
+HANDLE g_clock_wake, g_preempt_wake;
 int64_t g_clock_due; // when the clock thread looks next (under g_lock); 0: when it is woken
-std::atomic<uint32_t> g_switches, g_late;
-
-void lock() { EnterCriticalSection(&g_lock); } // finish() leaves it
+std::atomic<uint32_t> g_late;
+int64_t g_standby_since;     // how long threads chosen to take over waited for that (under g_lock)
+uint32_t g_standby_ms[5];    // up to 0.1, 0.5, 1, 4 ms, and longer
+int64_t g_standby_longest;
 
 int64_t now_100ns()
 {
@@ -33,6 +37,23 @@ int64_t now_100ns()
     LARGE_INTEGER t;
     QueryPerformanceCounter(&t);
     return t.QuadPart / f * 10000000 + t.QuadPart % f * 10000000 / f + 1; // never 0
+}
+
+// The running thread's time (under g_lock). The console's clock takes 3 units off its quantum each millisecond
+// (0x80031E20); here the time since the last look is taken off at each change, and the clock thread looks when it is over
+constexpr int64_t kUnits = 3, kUnitTime = 10000; // 3 units in 10000 x 100 ns
+int64_t g_charged;                               // the time is taken off up to here
+
+void lock() // finish() leaves it
+{
+    EnterCriticalSection(&g_lock);
+    const int64_t now = now_100ns(), units = (now - g_charged) * kUnits / kUnitTime;
+    if (!g_rules.current) {
+        g_charged = now;
+    } else if (units > 0) {
+        g_charged += units * kUnitTime / kUnits;
+        g_rules.quantum_used((int)std::min<int64_t>(units, PassRules::kQuantum));
+    }
 }
 
 XThread *thread_of(const PassThread *t) { return (XThread *)t->owner; }
@@ -47,21 +68,48 @@ HANDLE go_event(XThread *t)
     return t->pass_go;
 }
 
+// When the running thread's time is over; 0: nobody runs
+int64_t time_over() { return g_rules.current ? g_charged + (int64_t)g_rules.current->quantum * kUnitTime / kUnits + 1 : 0; }
+
+void tell_clock(int64_t due) // under g_lock
+{
+    if (!due || (g_clock_due && g_clock_due <= due)) return;
+    g_clock_due = due;
+    SetEvent(g_clock_wake);
+}
+
 // The end of every change: the lock is left, the threads that may go on are told, and `me` waits if it is none of them.
 // Alertable: a file's completion routine may run meanwhile (apc_entry).
 void finish(XThread *me, bool wait, bool alertable = false)
 {
-    PassThread *granted = g_rules.granted;
+    for (PassThread **g = &g_rules.granted; *g;) // one in a HostWork looks for itself at its end
+        if (thread_of(*g)->pass_host_work) *g = (*g)->grant_next;
+        else g = &(*g)->grant_next;
+    PassThread *granted = g_rules.granted, *const runs = g_rules.current;
     g_rules.granted = nullptr;
+    bool thaw = false;
+    if (runs) {
+        thaw = thread_of(runs)->pass_frozen && std::exchange(thread_of(runs)->pass_frozen, false);
+        tell_clock(time_over());
+    }
+    if (g_switch_due && !g_rules.standby) { // it took over
+        const int64_t waited = now_100ns() - g_standby_since;
+        g_standby_ms[waited <= 1000 ? 0 : waited <= 5000 ? 1 : waited <= 10000 ? 2 : waited <= 40000 ? 3 : 4]++;
+        g_standby_longest = std::max(g_standby_longest, waited);
+    } else if (!g_switch_due && g_rules.standby) {
+        g_standby_since = now_100ns();
+    }
     g_switch_due = g_rules.standby != nullptr;
+    const bool interrupt = g_switch_due && !holds(me); // else its own call's end does it
     LeaveCriticalSection(&g_lock);
     while (granted) {
         PassThread *next = granted->grant_next; // read before the thread goes on
         if (granted == (me ? &me->pass : nullptr)) wait = false;
+        else if (granted == runs && thaw) ResumeThread(thread_of(granted)->host_handle);
         else SetEvent(thread_of(granted)->pass_go);
         granted = next;
-        g_switches.fetch_add(1, std::memory_order_relaxed);
     }
+    if (interrupt) SetEvent(g_preempt_wake);
     if (!wait) return;
     for (;;) {
         const DWORD r = WaitForSingleObjectEx(me->pass_go, 2000, alertable);
@@ -100,32 +148,200 @@ bool due_time(const LARGE_INTEGER *timeout, int64_t &due)
     return true;
 }
 
-void tell_clock(int64_t due) // under g_lock
+HANDLE make_timer()
 {
-    if (!due || (g_clock_due && g_clock_due <= due)) return;
-    g_clock_due = due;
-    SetEvent(g_clock_wake);
+    HANDLE t = CreateWaitableTimerExW(nullptr, nullptr, 0x2 /* CREATE_WAITABLE_TIMER_HIGH_RESOLUTION */, TIMER_ALL_ACCESS);
+    return t ? t : CreateWaitableTimerW(nullptr, FALSE, nullptr);
 }
 
-// Ends the waits whose time is over: beside the game's CPU, so that no game thread keeps it off
+void set_timer(HANDLE timer, int64_t left)
+{
+    LARGE_INTEGER at;
+    at.QuadPart = -std::max<int64_t>(1, left);
+    SetWaitableTimer(timer, &at, 0, nullptr, nullptr, FALSE);
+}
+
+// Ends the waits whose time is over, and the running thread's time: beside the game's CPU, so that no game thread keeps it off
 DWORD WINAPI clock_thread(void *)
 {
     game_cpu::leave();
     SetThreadPriority(GetCurrentThread(), THREAD_PRIORITY_TIME_CRITICAL);
-    HANDLE timer = CreateWaitableTimerExW(nullptr, nullptr, 0x2 /* CREATE_WAITABLE_TIMER_HIGH_RESOLUTION */, TIMER_ALL_ACCESS);
-    if (!timer) timer = CreateWaitableTimerW(nullptr, FALSE, nullptr);
+    HANDLE timer = make_timer();
     const HANDLE both[2] = {g_clock_wake, timer};
     for (;;) {
         lock();
-        g_clock_due = g_rules.expire(now_100ns());
-        const int64_t due = g_clock_due;
+        int64_t due = g_rules.expire(now_100ns());
+        if (const int64_t over = time_over()) due = due ? std::min(due, over) : over;
+        g_clock_due = due;
         finish(nullptr, false);
-        if (due) {
-            LARGE_INTEGER left;
-            left.QuadPart = -std::max<int64_t>(1, due - now_100ns());
-            SetWaitableTimer(timer, &left, 0, nullptr, nullptr, FALSE);
-        }
+        if (due) set_timer(timer, due - now_100ns());
         WaitForMultipleObjects(due ? 2 : 1, both, FALSE, INFINITE);
+    }
+}
+
+struct Stops { // since the start, for dump()
+    uint32_t done, in_work, in_host, at_irql, late;
+    int64_t time, longest; // from the suspend to the proof that it stands, of those done
+} g_stops;
+
+// Is the suspended thread in the game's own code, where it can stay as it is? In the port's or Windows' code it may hold a
+// lock the others need (the heap's, the log's); at IRQL 2 the console does not switch threads. False too in the middle of
+// a system call or an exception, whose start a 32-bit thread's registers do not tell.
+bool in_game_code(const XThread *t, CONTEXT &c)
+{
+    constexpr DWORD kReporting = 0x80000000, kService = 0x10000000, kException = 0x08000000; // winnt.h CONTEXT_*
+    c.ContextFlags = CONTEXT_CONTROL | 0x40000000 /* CONTEXT_EXCEPTION_REQUEST */;
+    if (!GetThreadContext(t->host_handle, &c)) return false; // (returns only once the thread stands)
+    if ((c.ContextFlags & kReporting) && (c.ContextFlags & (kService | kException))) return false;
+    return in_xbe_image(c.Eip);
+}
+
+uint32_t g_code_from, g_code_to; // this DLL's code
+bool in_this_dll(uint32_t a)
+{
+    if (!g_code_to) {
+        MEMORY_BASIC_INFORMATION m;
+        VirtualQuery((void *)&in_this_dll, &m, sizeof m); // BaseAddress is only the page asked about: ask for the section
+        const uint32_t dll = (uint32_t)(uintptr_t)m.AllocationBase;
+        VirtualQuery((void *)(uintptr_t)(dll + 0x1000), &m, sizeof m);
+        g_code_from = dll + 0x1000;
+        g_code_to = g_code_from + (uint32_t)m.RegionSize;
+    }
+    return a >= g_code_from && a < g_code_to;
+}
+
+// Is this right after a call: E8 rel32, or FF /2 with a register, or an address with no, a byte or a dword displacement
+bool after_call(const uint8_t *r)
+{
+    auto indirect = [&](int n) { return r[-n] == 0xFF && (r[1 - n] & 0x38) == 0x10; };
+    if (r[-5] == 0xE8) return in_this_dll((uint32_t)(uintptr_t)r + *(const uint32_t *)(r - 4));
+    return indirect(2) || indirect(3) || indirect(4) || indirect(6) || indirect(7);
+}
+
+bool after_call_any(const uint8_t *r) { return r[-5] == 0xE8 || after_call(r); }
+
+// --pass-check: a thread stopped in the game's code that a host function called would keep what that one holds. Only
+// calls known to hold nothing are allowed (docs/49 Q3); every other return address into this DLL is logged once
+void check_stack(const XThread *t, const CONTEXT &c)
+{
+    static uint32_t seen[32];
+    static size_t count;
+    if (t->pass_floor <= c.Esp || t->pass_floor - c.Esp > 0x100000) return; // on a fiber's stack
+    for (const uint32_t *p = (const uint32_t *)(uintptr_t)(c.Esp & ~3u); (uint32_t)(uintptr_t)p < t->pass_floor; p++) {
+        if (!in_this_dll(*p) || !after_call((const uint8_t *)(uintptr_t)*p)) continue;
+        if (std::find(seen, seen + count, *p) != seen + count || count == 32) continue;
+        seen[count++] = *p;
+        logf("[pass] CHECK: thread '%s' stopped at %08x under host code at the dll + 0x%x", t->name, (uint32_t)c.Eip,
+             *p - g_code_from + 0x1000);
+    }
+}
+
+// Interrupts the thread that has the pass when another should run and no call of its own ends soon. It waits for the thread
+// to stand (tens of microseconds; milliseconds on a full machine) with no lock held, so nothing else waits for that.
+// --pass-check: what keeps a thread that should take over waiting: the call the game made, read off the suspended thread's
+// stack into `text` (logged once the thread goes on: it may hold the log's lock)
+void describe_call(const XThread *t, const CONTEXT &c, char (&text)[256])
+{
+    uint32_t game = 0, host[4] = {};
+    int n = 0;
+    if (t->pass_floor > c.Esp && t->pass_floor - c.Esp < 0x100000)
+        for (const uint32_t *p = (const uint32_t *)(uintptr_t)(c.Esp & ~3u); (uint32_t)(uintptr_t)p < t->pass_floor && !game; p++) {
+            if (in_xbe_image(*p) && in_xbe_image(*p - 7) && after_call_any((const uint8_t *)(uintptr_t)*p)) game = *p;
+            else if (in_this_dll(*p) && in_this_dll(*p - 7) && after_call_any((const uint8_t *)(uintptr_t)*p) && n < 4) host[n++] = *p - g_code_from + 0x1000;
+        }
+    sprintf_s(text, "thread '%s' at %08x (IRQL %u, stack %08x of %08x), called from the game at %08x through the dll + 0x%x 0x%x 0x%x 0x%x", t->name,
+              (uint32_t)c.Eip, t->irql, (uint32_t)c.Esp, t->pass_floor, game, host[0], host[1], host[2], host[3]);
+}
+
+DWORD WINAPI preempt_thread(void *)
+{
+    game_cpu::leave();
+    SetThreadPriority(GetCurrentThread(), THREAD_PRIORITY_TIME_CRITICAL);
+    HANDLE timer = make_timer();
+    const HANDLE both[2] = {g_preempt_wake, timer};
+    int64_t told_since = 0;
+    for (;;) {
+        WaitForSingleObject(g_preempt_wake, INFINITE);
+        while (g_switch_due) {
+            lock();
+            XThread *t = g_rules.current && g_rules.standby ? thread_of(g_rules.current) : nullptr;
+            const uint32_t runs = g_rules.runs;
+            const int64_t since = g_standby_since;
+            if (t && t->pass_host_work) {
+                g_rules.dispatch();
+                finish(nullptr, false);
+                g_stops.in_work++;
+                break;
+            }
+            LeaveCriticalSection(&g_lock); // only a look
+            if (!t) break;
+            const int64_t from = now_100ns();
+            CONTEXT c = {};
+            if (SuspendThread(t->host_handle) == (DWORD)-1) break;
+            const bool game = in_game_code(t, c), low = t->irql < 2;
+            const int64_t took = now_100ns() - from;
+            bool stopped = false;
+            if (game && low) { // so it does not hold g_lock
+                if (g_cfg.pass_check) check_stack(t, c);
+                lock();
+                stopped = g_rules.current == &t->pass && g_rules.runs == runs && g_rules.standby;
+                if (stopped) {
+                    t->pass_frozen = true;
+                    stopped = g_rules.dispatch();
+                    if (!stopped) t->pass_frozen = false;
+                }
+                finish(nullptr, false);
+            }
+            if (stopped) {
+                g_stops.done++;
+                g_stops.time += took;
+                g_stops.longest = std::max(g_stops.longest, took);
+                if (took > 10000) g_stops.late++;
+                break;
+            }
+            static uint32_t told;
+            char text[256];
+            const bool tell = g_cfg.pass_check && since != told_since && from - since > 40000 && told < 40;
+            if (tell) describe_call(t, c, text);
+            ResumeThread(t->host_handle);
+            if (tell) {
+                told++, told_since = since;
+                logf("[pass] CHECK: %.1f ms already for a higher thread to take over from %s", (from - since) / 10000.0, text);
+            }
+            if (!game) g_stops.in_host++;
+            else if (!low) g_stops.at_irql++;
+            set_timer(timer, 5000); // again in half a millisecond, or when something changes
+            WaitForMultipleObjects(2, both, FALSE, INFINITE);
+        }
+    }
+}
+
+// --pass-check: every millisecond the threads without the pass are looked at: none may be in the game's code, but where it
+// was interrupted. A thread that got or lost the pass meanwhile is not judged
+DWORD WINAPI check_thread(void *)
+{
+    game_cpu::leave();
+    HANDLE timer = make_timer();
+    uint32_t looks = 0, wrong = 0;
+    for (;;) {
+        set_timer(timer, 10000);
+        WaitForSingleObject(timer, INFINITE);
+        for (XThread *t : xthread_all()) {
+            if (t->pass.foreign || t->pass.state == PassThread::kEnded || t->pass_frozen) continue;
+            const uint32_t runs = g_rules.runs;
+            if (g_rules.current == &t->pass || SuspendThread(t->host_handle) == (DWORD)-1) continue;
+            CONTEXT c = {};
+            const bool game = in_game_code(t, c);
+            const bool same = g_rules.runs == runs && g_rules.current != &t->pass && !t->pass_frozen;
+            ResumeThread(t->host_handle);
+            looks++;
+            if (game && same && wrong++ < 20)
+                logf("[pass] CHECK: thread '%s' (state %d) runs at %08x without the pass", t->name, t->pass.state, (uint32_t)c.Eip);
+        }
+        if (looks >= 100000) {
+            logf("[pass] check: %u looks at threads without the pass, %u in the game's code", looks, wrong);
+            looks = wrong = 0;
+        }
     }
 }
 
@@ -193,15 +409,21 @@ bool start(const std::vector<uint32_t> &imports)
     }
     InitializeCriticalSection(&g_lock);
     g_clock_wake = CreateEventW(nullptr, FALSE, FALSE, nullptr);
+    g_preempt_wake = CreateEventW(nullptr, FALSE, FALSE, nullptr);
     HANDLE h = CreateThread(nullptr, 0, clock_thread, nullptr, CREATE_SUSPENDED, nullptr);
-    if (!g_clock_wake || !h) {
-        logf("[pass] no thread for its clock (error %lu): the threads run as without it", GetLastError());
+    HANDLE p = CreateThread(nullptr, 0, preempt_thread, nullptr, CREATE_SUSPENDED, nullptr);
+    if (!g_clock_wake || !g_preempt_wake || !h || !p) {
+        logf("[pass] no threads for its clock (error %lu): the game's threads run as without it", GetLastError());
         return false;
     }
+    g_charged = now_100ns();
     g_on = true;
     xd3d::thunk_exit_check(&g_switch_due, &g_check_saved);
     ResumeThread(h);
+    ResumeThread(p);
     CloseHandle(h);
+    CloseHandle(p);
+    if (g_cfg.pass_check) CloseHandle(CreateThread(nullptr, 0, check_thread, nullptr, 0, nullptr));
     logf("[pass] the game's threads run by the console's rules, one at a time (--pass-scheduler)");
     return true;
 }
@@ -219,6 +441,7 @@ void created(XThread *t, bool suspended)
 void wait_first(XThread *t)
 {
     if (t->pass.foreign) return;
+    t->pass_floor = (uint32_t)(uintptr_t)_AddressOfReturnAddress();
     lock();
     // it may have been given the pass before it came here: the event says so
     finish(t, true);
@@ -237,6 +460,27 @@ void check_slow()
     if (!g_on || !me || me->irql >= 2 || !holds(me)) return;
     lock();
     finish_call(me);
+}
+
+HostWork::HostWork() : me_(nullptr)
+{
+    if (!g_on) return;
+    XThread *me = xthread_current_or_null();
+    if (!holds(me) || me->irql >= 2 || me->pass_host_work) return;
+    me_ = me;
+    lock();
+    me->pass_host_work = true;
+    g_rules.dispatch();
+    finish(nullptr, false);
+}
+
+HostWork::~HostWork()
+{
+    if (!me_) return;
+    lock();
+    me_->pass_host_work = false;
+    if (holds(me_)) finish_call(me_);
+    else finish(me_, true);
 }
 
 HostWait::HostWait(int inc) : increment(inc), me_(nullptr)
@@ -425,7 +669,13 @@ void dump()
 {
     if (!g_on) return;
     static const char *const states[] = {"new", "ready", "next", "runs", "waits", "suspended", "ended"};
-    logf("[pass] %u changes of the running thread; now:", g_switches.load());
+    const Stops s = g_stops;
+    logf("[pass] %u changes of the running thread; %u interrupted (%.1f us each to stop, %.2f ms at most, %u over 1 ms), %u in the host's "
+         "own work; tried in vain: %u in host code, %u at IRQL 2; now:", g_rules.runs, s.done, s.done ? s.time / 10.0 / s.done : 0.0, s.longest / 10000.0,
+         s.late, s.in_work, s.in_host, s.at_irql);
+    logf("[pass]   a higher thread that became ready beside the running one's calls had to wait: up to 0.1 ms %u times, 0.5 %u, 1 %u, "
+         "4 %u, longer %u; %.2f ms at most", g_standby_ms[0], g_standby_ms[1], g_standby_ms[2], g_standby_ms[3], g_standby_ms[4],
+         g_standby_longest / 10000.0);
     for (XThread *t : xthread_all()) { // a look without the lock: a thread that stands still keeps its place
         const PassThread &p = t->pass;
         if (!p.foreign)

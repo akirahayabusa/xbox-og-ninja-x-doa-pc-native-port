@@ -44,6 +44,7 @@ public:
 
     PassThread *current = nullptr;
     PassThread *standby = nullptr;
+    uint32_t runs = 0;             // how often another thread began to run
     PassThread *granted = nullptr; // threads that may go on since the caller last took this list (grant_next)
 
     void create(PassThread *t, bool suspended);
