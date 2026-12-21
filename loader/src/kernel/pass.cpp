@@ -111,10 +111,11 @@ void finish(XThread *me, bool wait, bool alertable = false)
     }
     if (interrupt) SetEvent(g_preempt_wake);
     if (!wait) return;
+    me->pass_owed = true;
     for (;;) {
         const DWORD r = WaitForSingleObjectEx(me->pass_go, 2000, alertable);
-        if (r == WAIT_OBJECT_0) return;
-        if (r == WAIT_IO_COMPLETION && g_rules.current == &me->pass) return; // apc_entry took the pass
+        if (r == WAIT_OBJECT_0) me->pass_owed = false;
+        if (!me->pass_owed) return; // or apc_entry took it
         if (r == WAIT_TIMEOUT && me->pass.state == PassThread::kReady && g_late++ < 8) {
             logf("[pass] thread '%s' (priority %d) has been ready for 2 s:", me->name, me->pass.priority);
             dump();
@@ -367,13 +368,19 @@ void __stdcall apc_entry(void *context, void *iosb, uint32_t reserved)
     const Apc a = *(Apc *)context;
     delete (Apc *)context;
     XThread *me = xthread_current();
-    {
+    if (!me->pass.foreign) {
+        // In a wait of finish() the event is owed even where the rules gave it the pass already: Windows can end the wait
+        // for this routine long before the thread has the CPU. Left set, it would end a later wait without the pass
         lock();
-        const bool wait = !me->pass.foreign && !holds(me);
-        if (wait && me->pass.state == PassThread::kWaiting) g_rules.wake(&me->pass, XSTATUS_USER_APC, 0);
+        const bool wait = me->pass_owed || !holds(me);
+        me->pass_owed = false;
+        if (me->pass.state == PassThread::kWaiting) g_rules.wake(&me->pass, XSTATUS_USER_APC, 0);
         finish(me, wait);
+        check(); // a switch that came due while it had the pass and not yet the CPU
     }
+    const int32_t status = me->pass.status; // the wait's, which the routine's own waits write too
     a.routine(a.context, iosb, reserved);
+    me->pass.status = status;
 }
 
 // The end of a library call's thunk (d3d/thunk.cpp): every register the caller may still use is kept
@@ -405,11 +412,13 @@ void *const g_check_saved = (void *)&check_saved;
 bool start(const std::vector<uint32_t> &imports)
 {
     // Handles of events, semaphores and mutants are Windows' objects still: who a signal wakes is not known here. Enough
-    // for one event waited for alone; not for several objects at once, nor for semaphores and mutants (docs/49 phase 1)
+    // for one event waited for alone; not for several objects at once, nor for semaphores and mutants, nor a pulse, which
+    // is over before a thread that gave up the pass waits (docs/49 phase 1)
     static const struct {
         uint32_t ordinal;
         const char *name;
-    } later[] = {{235, "NtWaitForMultipleObjectsEx"}, {193, "NtCreateSemaphore"}, {192, "NtCreateMutant"}};
+    } later[] = {{235, "NtWaitForMultipleObjectsEx"}, {193, "NtCreateSemaphore"}, {192, "NtCreateMutant"},
+                 {205, "NtPulseEvent"}};
     for (const auto &l : later)
         if (std::find(imports.begin(), imports.end(), l.ordinal) != imports.end()) {
             logf("[pass] --pass-scheduler: not for this program yet (it imports %s): the threads run as without it", l.name);
@@ -613,9 +622,10 @@ int set_base_priority(XThread *t, int increment)
 
 void set_boost_off(XThread *t, bool off)
 {
-    lock();
+    XThread *me = xthread_current_or_null();
+    enter(me);
     t->pass.boost_off = off;
-    LeaveCriticalSection(&g_lock);
+    finish_call(me);
 }
 
 NTSTATUS suspend(XThread *t, uint32_t *before)
@@ -623,7 +633,7 @@ NTSTATUS suspend(XThread *t, uint32_t *before)
     XThread *me = xthread_current_or_null();
     enter(me);
     if (t->pass.state == PassThread::kEnded) {
-        LeaveCriticalSection(&g_lock);
+        finish_call(me);
         return (NTSTATUS)0xC000004B; // STATUS_THREAD_IS_TERMINATING (NtSuspendThread 0x80021ACA)
     }
     const int count = g_rules.suspend(&t->pass);
@@ -669,6 +679,11 @@ void *apc_routine(void *routine, void *&context)
     if (!g_on || !routine) return routine;
     context = new Apc{(void(__stdcall *)(void *, void *, uint32_t))routine, context};
     return (void *)&apc_entry;
+}
+
+void apc_not_queued(void *routine, void *context)
+{
+    if (routine == (void *)&apc_entry) delete (Apc *)context;
 }
 
 void stop_here()

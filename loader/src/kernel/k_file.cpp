@@ -537,6 +537,7 @@ NTSTATUS __stdcall NtReadFile(HANDLE FileHandle, HANDLE Event, void *ApcRoutine,
         return host::NtReadFile(FileHandle, Event, routine, ApcContext, (host::IO_STATUS_BLOCK *)IoStatusBlock, Buffer, Length,
                                 ByteOffset, nullptr);
     });
+    if ((uint32_t)s >= 0xC0000000) pass::apc_not_queued(routine, ApcContext); // an error at once: Windows queues none
     KTRACE("%p '%s', ev %p, apc %p, %p, len 0x%x, off %lld) -> 0x%08x (", FileHandle, handle_desc(FileHandle).c_str(), Event,
            ApcRoutine, Buffer, Length, ByteOffset ? ByteOffset->QuadPart : -1LL, s);
     if (!NT_OK(s) && s != XSTATUS_PENDING && s != (NTSTATUS)0xC0000011 /* END_OF_FILE */) {
@@ -563,6 +564,7 @@ NTSTATUS __stdcall NtWriteFile(HANDLE FileHandle, HANDLE Event, void *ApcRoutine
         return host::NtWriteFile(FileHandle, Event, routine, ApcContext, (host::IO_STATUS_BLOCK *)IoStatusBlock, Buffer, Length,
                                  ByteOffset, nullptr);
     });
+    if ((uint32_t)s >= 0xC0000000) pass::apc_not_queued(routine, ApcContext);
     KTRACE("%p '%s', ev %p, apc %p, %p, len 0x%x, off %lld) -> 0x%08x (", FileHandle, handle_desc(FileHandle).c_str(), Event,
            ApcRoutine, Buffer, Length, ByteOffset ? ByteOffset->QuadPart : -1LL, s);
     if (!NT_OK(s) && s != XSTATUS_PENDING) logf("[k] NtWriteFile('%s') failed 0x%08x", handle_desc(FileHandle).c_str(), s);

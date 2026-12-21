@@ -929,7 +929,7 @@ int run(void *reserve, unsigned reserve_size)
         logf("could not start the kernel DPC/timer thread");
         return 1;
     }
-    starve_guard_start();
+    if (!pass::on()) starve_guard_start(); // with the pass scheduler the thread that has the CPU is the one that should
 
     xk::set_image_file_name(g_cfg.xbe_path, g_cfg.game_dir);
     if (!g_cfg.launch_data.empty()) xk::load_launch_data(g_cfg.launch_data);

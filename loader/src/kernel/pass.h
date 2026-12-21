@@ -78,6 +78,7 @@ void pulse(const void *key, int increment);
 
 // An asynchronous file call's completion routine: Windows runs it in the middle of the thread's wait, without the pass
 void *apc_routine(void *routine, void *&context);
+void apc_not_queued(void *routine, void *context); // the call failed at once: what apc_routine made is given back
 
 [[noreturn]] void stop_here(); // the thread waits for the program's end (on or off)
 void dump();                   // the threads' places, to the log
