@@ -278,9 +278,14 @@ series:
   the Xbox system language itself. The launcher knows the image by its `default.xbe`, installs it to `game_tenchu3\`; the
   program is `Tenchu Return from Darkness.exe`.
 - **Picture**: 4:3 only, no widescreen, so the launcher's aspect list has only 4:3; no voice.
-- **Controllers**: one each for two players: the one whose A picks the mode is player 1, START on another joins as player 2
-  in a two-player mode. To play as two with one controller and the keyboard, choose "Swap 1P / 2P" on the Controls page:
-  each then has a port of its own. All controllers can also drive player 1.
+- **Controllers and keyboard**: in co-op and versus each player has a controller or a set of keys: the one whose A picks the
+  mode is player 1, START from the other joins as player 2 in a two-player mode. Two can share one keyboard, or one plays on a
+  controller and one on the keyboard (a single controller is player 1; "Swap 1P / 2P" on the Controls page makes it player 2);
+  each player's controller has remapped buttons of its own. This game walks with the left stick and changes items with the
+  D-pad. The default keys: player 1 moves with W S A D, Q E change the item, J K L I are X Y A B, U O the triggers, Enter is
+  Start; player 2 moves with the arrows, Delete and Page Down change the item, number pad 1 2 3 5 are X Y A B, 4 6 the
+  triggers, + is Start. All can be changed. Keys and remapped buttons changed in an earlier version are kept for player 1
+  (the buttons for every controller).
 - **Online**: tested by the author on the US disc: signing in to Insignia from XBOX LIVE on the title menu and the
   leaderboards work. The Japanese and European discs are untested.
 - **Not tested yet**: controllers and saving in a full playthrough; no comparison with xemu's pictures or sound; the

@@ -116,8 +116,8 @@ const GameInfo kGames[] = {
     }(),
     [] { // Tenchu 3 (project/docs/40): its Japanese, US and European discs. As its program (loader games/tenchu/programs.cpp):
          // launcher.ini game_tenchu3 holds the folder, the program its default.xbe (the European one starts UK.xbe or
-         // France.xbe by the console's language). A port for each pad (its versus play), the keyboard player 1's
-         // (the loader's default), no communicator; Xbox Live: the Online switch (the user signed in to Insignia and saw the
+         // France.xbe by the console's language). A port for each pad and two keyboard players (its co-op and
+         // versus; loader games/tenchu/tenchu.cpp), no communicator; Xbox Live: the Online switch (the user signed in to Insignia and saw the
          // leaderboards on the US disc, 2026-12-13, run/t3_online), no UPnP (no matches between players known);
          // nothing known to sign its saves, so no re-sign; no key art of its own yet (the user's pictures to come)
         GameInfo g = {};
@@ -129,7 +129,7 @@ const GameInfo kGames[] = {
         g.help_from_image = Str::HelpFromImageTenchu3; g.hero = 0; g.hero_h = 450; g.extra = Extra::None;
         g.buffer_w = 640; // all four programs, the European disc's (PAL) too: run/t3_snd7, t3_us1, t3_eu2, t3_fr2
         g.aspects = kAspectsTenchu; g.aspect_count = 1; g.aspect_note = Str::AspectNoteTenchu3;
-        g.pad_ports = true; g.online = true;
+        g.pad_ports = g.two_boards = true; g.online = true;
         return g;
     }(),
 };

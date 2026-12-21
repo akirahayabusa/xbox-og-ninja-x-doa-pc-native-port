@@ -3,10 +3,12 @@
 // trigger, a D-pad direction or a stick fully to one side. hayabusa.ini: kb_<input> = Key[,Key] (two keys at most),
 // padmap_<input> = <input> (that game input comes from this button of the PC pad; absent = the same button).
 // BLACK keeps its own action bindings (input/bindings.cpp).
-// Dead or Alive's programs (GameHooks::two_boards, input/ports.h) have two players on the one keyboard,
+// Dead or Alive's and Tenchu 3's programs (GameHooks::two_boards, input/ports.h) have two players on the one keyboard,
 // each with keys of their own (kp1_<input>, kp2_<input>), and each of the four players' pads its own remapping
 // (pad1_<input> .. pad4_<input>, instead of padmap_<input>).
 #pragma once
+
+#include "padlayout.h"
 
 #include <cstdint>
 #include <cstdio>
@@ -24,6 +26,7 @@ constexpr int kButtons = kDUp; // A .. RThumb: the inputs a PC pad button can be
 const char *ini_name(int input);
 
 constexpr int kPadPlayers = 4; // the console's controller ports
+void set_player_defaults(const padlayout::PlayerKeys &keys); // the game's two keyboard players' keys, before its lines are read
 bool load_ini(const char *key, const char *value); // kb_*, kp1_*, kp2_*, padmap_*, pad1_* .. pad4_* lines; false if not one of them
 void save_ini(FILE *f, bool players); // players: the per-player lines too (only the programs that have them, so the
                                       // other programs' files stay as they were)

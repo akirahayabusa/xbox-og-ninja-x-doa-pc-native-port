@@ -98,8 +98,8 @@ static void hayabusa_ini_tests()
     expect("Tenchu 3 takes the old values it has", get(f, "tenchu3", "msaa"), "4");
     expect("Tenchu 3 has no picture shape (4:3 only)", get(f, "tenchu3", "aspect"), "");
     expect("Tenchu 3 has no screen-flash setting", get(f, "tenchu3", "move_flash"), "");
-    expect("Tenchu 3 has the one keyboard player's keys", get(f, "tenchu3", "kb_a"), "J");
-    expect("Tenchu 3 has no second keyboard player", get(f, "tenchu3", "kp1_a"), "");
+    expect("Tenchu 3: Ninja Gaiden's keys are not its", get(f, "tenchu3", "kb_a"), "");
+    expect("Tenchu 3 has a player's keys as DOA", get(f, "tenchu3", "kp1_a"), "K");
     expect("Tenchu 3: a global key", get(f, "tenchu3", "language"), "2");
     if (f.sections.size() != game_sections().size()) fail("the split", std::to_string(f.sections.size()) + " sections");
     for (const std::string &l : f.head)
@@ -165,10 +165,34 @@ static void hayabusa_ini_tests()
         applies_is("a key: Tenchu 3 lacks it", "tenchu3", k, "1", false);
     applies_is("a key: Tenchu 3 has no 16:9", "tenchu3", "aspect", "16:9", false);
     applies_is("a key: Tenchu 3 has no 4:3 line either (its only shape)", "tenchu3", "aspect", "4:3", false);
-    for (const char *k : {"kp1_a", "kp2_a", "pad1_a", "pad2_a", "pad3_a", "pad4_a"})
-        applies_is("a prefix: Tenchu 3 has one keyboard player and one remapping", "tenchu3", k, "B", false);
-    for (const char *k : {"kb_a", "padmap_a", "pad_ports", "pad_swap", "msaa", "scale", "shadow", "online"})
+    for (const char *k : {"kb_a", "padmap_a"})
+        applies_is("a prefix: Tenchu 3 has two keyboard players and a remapping for each pad", "tenchu3", k, "B", false);
+    for (const char *k : {"kp1_a", "kp2_a", "pad1_a", "pad2_a", "pad3_a", "pad4_a", "pad_ports", "pad_swap", "msaa", "scale", "shadow", "online"})
         applies_is("Tenchu 3 keeps it", "tenchu3", k, "1", true);
+
+    // Tenchu 3's settings from before it had two keyboard players (1.2.3): what was changed stays the player's
+    const std::vector<std::string> before = {"[black]", "kb_a = Space", "padmap_a = b",
+                                             "[tenchu3]", "kb_a = Space", "kb_b = I", "kb_x = J,Num1", "padmap_a = b", "padmap_b = a", ""};
+    File t = parse(before);
+    carry_player_keys(t);
+    expect("carried: a changed key is player 1's", get(t, "tenchu3", "kp1_a"), "Space");
+    expect("carried: two keys", get(t, "tenchu3", "kp1_x"), "J,Num1");
+    expect("carried: a key left as it was, the old default with it", get(t, "tenchu3", "kp1_lup"), "W");
+    expect("carried: player 2 loses the key player 1 has", get(t, "tenchu3", "kp2_x"), keynames::ini_name(0xBC));
+    expect("carried: and the arrows, player 1's right stick", get(t, "tenchu3", "kp2_lup"), "none");
+    expect("carried: player 2's others are the defaults", get(t, "tenchu3", "kp2_a"), "");
+    for (const char *k : {"pad1_a", "pad2_a", "pad3_a", "pad4_a"}) expect("carried: every pad's remapping", get(t, "tenchu3", k), "b");
+    expect("carried: the old line stays", get(t, "tenchu3", "kb_a"), "Space");
+    expect("carried: not Ninja Gaiden's", get(t, "black", "kp1_a"), "");
+    const std::vector<std::string> once = lines(t);
+    carry_player_keys(t);
+    if (lines(t) != once) fail("carried", "a second time");
+    File u = parse({"[tenchu3]", "kb_a = L", "kb_lup = W"}); // as the game writes them with nothing changed
+    carry_player_keys(u);
+    expect("carried: nothing changed, the new defaults", get(u, "tenchu3", "kp1_a"), "");
+    File w = parse({"[tenchu3]", "kb_a = Space", "kp1_a = P"});
+    carry_player_keys(w);
+    expect("carried: not over the player's new keys", get(w, "tenchu3", "kp1_a") + get(w, "tenchu3", "kp1_b"), "P");
 }
 
 int main()
@@ -206,6 +230,19 @@ int main()
         }
         if (!padlayout::kDefaults[i][0]) fail("an input without a default key", padlayout::kIni[i]);
     }
+
+    // two players on one keyboard, each table: no key twice
+    for (const auto *t : {&padlayout::kPlayerKeys, &padlayout::kPlayerKeysStick}) {
+        std::set<uint16_t> used;
+        for (const auto &player : *t)
+            for (const auto &input : player)
+                for (uint16_t k : input) {
+                    if (!k) continue;
+                    if (!used.insert(k).second) fail("a players' default key on two inputs", keynames::ini_name(k));
+                }
+    }
+    if (&hini::player_keys("tenchu3") != &padlayout::kPlayerKeysStick || &hini::player_keys("doa2u") != &padlayout::kPlayerKeys)
+        fail("the players' default keys", "Tenchu 3 walks with the stick, Dead or Alive with the D-pad");
 
     // SHA-256
     if (sha256_hex("abc", 3) != "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad") fail("sha256", "abc");

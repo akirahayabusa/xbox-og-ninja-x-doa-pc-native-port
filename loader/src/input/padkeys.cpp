@@ -108,6 +108,12 @@ void save_keys(FILE *f, const char *prefix, const uint16_t (&keys)[kInputs][2])
 
 const char *ini_name(int input) { return input >= 0 && input < kInputs ? kIni[input] : ""; }
 
+void set_player_defaults(const padlayout::PlayerKeys &keys)
+{
+    ensure_defaults();
+    memcpy(g_player_keys, keys, sizeof g_player_keys);
+}
+
 bool load_ini(const char *key, const char *value)
 {
     ensure_defaults();

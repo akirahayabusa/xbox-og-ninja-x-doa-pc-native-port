@@ -360,7 +360,7 @@ static std::string kb_value(uint16_t k0, uint16_t k1)
 uint16_t kb_key(int player, int input, int slot)
 {
     std::string v = game_ini(kb_ini(player, input).c_str());
-    if (v.empty()) return game().two_boards ? padlayout::kPlayerKeys[player][input][slot] : padlayout::kDefaults[input][slot];
+    if (v.empty()) return game().two_boards ? hini::player_keys(game().section)[player][input][slot] : padlayout::kDefaults[input][slot];
     size_t comma = v.find(',');
     return keynames::from_ini(slot == 0 ? v.substr(0, comma) : comma == std::string::npos ? "" : v.substr(comma + 1));
 }
@@ -493,10 +493,11 @@ static std::vector<KeyDefault> page_keys(Page p, const GameInfo &gi)
     }
     if (p != kControls) return out;
     const bool two = gi.two_boards;
+    const padlayout::PlayerKeys &keys = hini::player_keys(gi.section);
     for (int pl = 0; pl < (two ? 2 : 1); pl++)
         for (int i = 0; i < padlayout::kInputs; i++)
             out.push_back({kb_ini(two, pl, i),
-                           two ? kb_value(padlayout::kPlayerKeys[pl][i][0], padlayout::kPlayerKeys[pl][i][1])
+                           two ? kb_value(keys[pl][i][0], keys[pl][i][1])
                                  : kb_value(padlayout::kDefaults[i][0], padlayout::kDefaults[i][1]),
                            false, nullptr});
     for (int pl = 0; pl < (two ? kPadPlayers : 1); pl++)
@@ -528,11 +529,12 @@ void reset_page(Page p)
 }
 
 // Copy from: whether another game's settings on page p can be copied to the shown one (controls only between games
-// with one keyboard and pad layout: their keys differ)
+// with one keyboard and pad layout, and one table of default keys: their keys differ)
 bool can_copy(Page p, int from)
 {
     if (from < 0 || from >= kGameCount || from == g.module) return false;
-    return p == kDisplay || p == kGraphics || (p == kControls && kGames[from].two_boards == game().two_boards);
+    return p == kDisplay || p == kGraphics || (p == kControls && kGames[from].two_boards == game().two_boards &&
+                                                   &hini::player_keys(kGames[from].section) == &hini::player_keys(game().section));
 }
 
 // Copy from: another game's settings on page p (its page's values: changed or saved, the default where it has none)
