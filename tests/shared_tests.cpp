@@ -241,6 +241,10 @@ int main()
                     if (!used.insert(k).second) fail("a players' default key on two inputs", keynames::ini_name(k));
                 }
     }
+    // Tenchu 3's player 1 has the one player's keys, but for the camera (the right stick, the last four)
+    for (int i = 0; i < padlayout::kInputs - 4; i++)
+        if (memcmp(padlayout::kPlayerKeysStick[0][i], padlayout::kDefaults[i], sizeof padlayout::kDefaults[i]))
+            fail("a key of Tenchu 3's player 1 is not 1.2.3's", padlayout::kIni[i]);
     if (&hini::player_keys("tenchu3") != &padlayout::kPlayerKeysStick || &hini::player_keys("doa2u") != &padlayout::kPlayerKeys)
         fail("the players' default keys", "Tenchu 3 walks with the stick, Dead or Alive with the D-pad");
 

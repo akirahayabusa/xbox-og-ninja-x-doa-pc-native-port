@@ -143,14 +143,14 @@ X(ResetControls,
 X(HelpKeyboard,
   L"两位玩家可以同时用一个键盘，各有自己的键位，始终都有效。每个按键会直接按下手柄上对应的输入，每个输入可以设两个键；同一个键只能给一位玩家的一个输入。\n"
   L"\n"
-  L"这一作走路用左摇杆，十字键是换道具，所以默认键位和死或生不同：玩家 1 用 WASD 移动，Q E 换道具，R F Z C 是右摇杆，J K L I 是 X Y A B，U O 是扳机，回车是 Start；玩家 2 用方向键移动，Delete 和 Page Down 换道具，小键盘 1 2 3 5 是 X Y A B，4 6 是扳机，9 0 / * 是右摇杆，+ 是 Start。"
+  L"这一作走路用左摇杆，十字键是换道具，所以默认键位和死或生不同：玩家 1 用 WASD 移动，T G F H 换道具，Y M U P 是右摇杆（上下左右），J K L I 是 X Y A B，O 是左扳机，Q 是右扳机，B 是 Start；玩家 2 用方向键移动，Delete 和 Page Down 换道具，小键盘 1 2 3 5 是 X Y A B，4 6 是扳机，9 0 / * 是右摇杆，+ 是 Start。"
   L"没有小键盘时，玩家 2 还可以用 , . / ; 和 [ ]，' 是 Start。用小键盘要打开 NumLock。\n"
   L"\n"
   L"键盘与手柄可以同时使用；只有游戏窗口在最前面时按键才有效。普通键盘同时按下很多键时可能漏键，这是键盘本身的限制。",
   L"Two players can share one keyboard, each with keys of their own, both always active. A key presses the "
   L"controller's input directly, two keys an input at most; one key belongs to one input of one player.\n"
   L"\n"
-  L"Defaults: this game walks with the left stick and changes items with the D-pad, so they differ from Dead or Alive\u2019s: player 1 moves with WASD, Q E change the item, R F Z C are the right stick, J K L I are X Y A B, U O the triggers, Enter is Start; player 2 moves "
+  L"Defaults: this game walks with the left stick and changes items with the D-pad, so they differ from Dead or Alive\u2019s: player 1 moves with WASD, T G F H are the D-pad (items), Y M U P the right stick (up, down, left, right), J K L I are X Y A B, O the left trigger, Q the right, B is Start; player 2 moves "
   L"with the arrows, Delete and Page Down change the item, number pad 1 2 3 5 are X Y A B, 4 6 the triggers, 9 0 / * the right stick, + is Start. Without a number pad player "
   L"2 also has , . / ; and [ ], with ' as Start. The number pad needs NumLock on.\n"
   L"\n"
