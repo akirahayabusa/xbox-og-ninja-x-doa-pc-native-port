@@ -10,6 +10,7 @@
 #include "d3d/dispatch.h"
 #include "d3d/host.h"
 #include "d3d/state.h"
+#include "d3d/tex_hash.h"
 #include "perf.h"
 
 #include <algorithm>
@@ -96,15 +97,7 @@ struct Init {
 
 uint32_t fmt_of(const PixelContainer *pc) { return (pc->Format >> FMT_FORMAT_SHIFT) & 0xFF; }
 
-uint32_t sample_hash(const uint8_t *p, uint32_t bytes)
-{
-    uint32_t h = 2166136261u;
-    uint32_t n = bytes / 4;
-    const uint32_t *d = (const uint32_t *)p;
-    uint32_t step = n > 8192 ? n / 4096 : 1;
-    for (uint32_t i = 0; i < n; i += step) h = (h ^ d[i]) * 16777619u;
-    return h;
-}
+uint32_t sample_hash(const uint8_t *p, uint32_t bytes) { return texture_sample_hash(p, bytes, g_cfg.tex_hash_moving); }
 
 // Morton-order offset tables for one mip level.
 struct Swizzle {

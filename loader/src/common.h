@@ -293,6 +293,7 @@ struct Config {
     bool draw_ring = true;        // press-file "cfg:ring:0": indexed draws through DrawIndexedPrimitiveUP again (d3d/draw.cpp)
     bool tex_periodic = false;    // press-file "cfg:texperiodic:1": also re-hash stable textures every 16th frame (write-watch fallback)
     bool tex_every_frame = false; // press-file "cfg:texcheck:1": check every texture's contents every frame (diagnosis of stale images)
+    bool tex_hash_moving = true;  // press-file "cfg:texhash:0": the contents check reads the first dword of each group again (d3d/tex_hash.h)
     int zmode = 3;             // press-file "cfg:zmode:N": fixed-function sampling of a depth-format header (0 depth, 1 bytes, 2 shadow func vs 0, 3 back buffer colour)
     bool no_rdtsc = false;     // --no-rdtsc: leave rdtsc to the host TSC (diagnosis)
     bool host_ffp = false;     // --host-ffp: fixed-function draws use the host's pixel pipeline, not the generated stage shader
