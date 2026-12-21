@@ -297,7 +297,7 @@ series:
 - **Online**: tested by the author on the US disc: signing in to Insignia from XBOX LIVE on the title menu and the
   leaderboards work. The Japanese and European discs are untested.
 - **Not tested yet**: controllers and saving in a full playthrough; no comparison with xemu's pictures or sound; the
-  shaders made ahead (`seed\`) end at the first mission's opening, so a later scene hitches the first time; no launcher picture of its own yet (the series' name and stripes instead). With a
+  shaders made ahead (`seed\`) end at the first mission's opening, so a later scene hitches the first time. With a
   problem, please attach `logs\tenchu3.log`.
 
 Details and evidence: `project/docs/39_天诛3静态分析.md`, `project/docs/40_天诛3移植计划.md`.
@@ -459,7 +459,8 @@ data, or code from the Microsoft Xbox Development Kit. Please use your own legal
 
 The exceptions are the pictures in `launcher/art/` and the programs' icons:
 - the launcher's backgrounds: Ninja Gaiden's taken from the author's own website (its Ryu Hayabusa key art is Koei
-  Tecmo's); Dead or Alive's screenshots of the games running in this port, Koei Tecmo's artwork;
+  Tecmo's); Dead or Alive's screenshots of the games running in this port, Koei Tecmo's artwork; Tenchu's the US game's title
+  screen running in this port, its rights holders' artwork;
 - the icons: Ninja Gaiden's the game's Dragon Sword texture on a plate drawn by the author (`tools/make_icons.py`);
   Dead or Alive's "DOA" lettering drawn by the author (`tools/make_doa_icon.ps1`), Tenchu's 天诛 lettering on the same
   plate with an indigo bar (the same script) and the launcher's 隼 over two crossed bars, drawn by the author

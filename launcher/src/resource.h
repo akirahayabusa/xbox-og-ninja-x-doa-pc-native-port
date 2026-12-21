@@ -9,3 +9,4 @@
 #define IDR_HERO_DOA2 107
 #define IDR_HERO_DOA3 108
 #define IDR_HERO_DOAX 109
+#define IDR_HERO_TENCHU3 110

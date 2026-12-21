@@ -119,14 +119,14 @@ const GameInfo kGames[] = {
          // France.xbe by the console's language). A port for each pad and two keyboard players (its co-op and
          // versus; loader games/tenchu/tenchu.cpp), no communicator; Xbox Live: the Online switch (the user signed in to Insignia and saw the
          // leaderboards on the US disc, 2026-12-13, run/t3_online), no UPnP (no matches between players known);
-         // nothing known to sign its saves, so no re-sign; no key art of its own yet (the user's pictures to come)
+         // nothing known to sign its saves, so no re-sign; the US disc's title screen behind it
         GameInfo g = {};
         g.series = kSeriesTenchu; g.key = L"tenchu3"; g.section = "tenchu3"; g.exe = L"Tenchu Return from Darkness.exe";
         g.folder_key = L"game_tenchu3"; g.key_holds_folder = true; g.folder = L"game_tenchu3"; g.xbe = L"default.xbe";
         g.title_id = L"46530005"; g.log = L"tenchu3.log"; g.brand = L"RETURN FROM DARKNESS";
         g.kicker = L"TENCHU 3  \x00B7  NATIVE PC PORT"; g.tab = Str::TabTenchu3; g.name = Str::NameTenchu3;
         g.title = Str::TitleTenchu3; g.subtitle = Str::SubTenchu3; g.is_this = Str::GameIsTenchu3;
-        g.help_from_image = Str::HelpFromImageTenchu3; g.hero = 0; g.hero_h = 450; g.extra = Extra::None;
+        g.help_from_image = Str::HelpFromImageTenchu3; g.hero = IDR_HERO_TENCHU3; g.hero_h = 506; g.extra = Extra::None;
         g.buffer_w = 640; // all four programs, the European disc's (PAL) too: run/t3_snd7, t3_us1, t3_eu2, t3_fr2
         g.aspects = kAspectsTenchu; g.aspect_count = 1; g.aspect_note = Str::AspectNoteTenchu3;
         g.pad_ports = g.two_boards = true; g.online = true;
