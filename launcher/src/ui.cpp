@@ -460,10 +460,10 @@ void Painter::button(int id, D2D1_RECT_F r, const std::wstring &label, bool prim
         gradient(r, {0, r.top}, rgb(hov ? 0xe0484f : kBlood), {0, r.bottom}, rgb(hov ? 0xb82e37 : 0xa8262f));
         stroke(r, 0xe0484f, 0.9f);
     } else {
-        fill(r, hov ? kInk3 : kInk, enabled ? 0.85f : 0.78f); // disabled: still dark enough to read over bright key art
+        fill(r, hov ? kInk3 : kInk, 0.96f); // nearly solid: read over bright key art too
         stroke(r, hov ? kGold : kInk3, enabled ? 1.0f : 0.6f);
     }
-    text(label, r, primary ? 15.5f : 13.5f, enabled ? kBone : kAsh, enabled ? 1.0f : 0.6f,
+    text(label, r, primary ? 15.5f : 13.5f, enabled ? kBone : kAsh, enabled ? 1.0f : 0.75f,
          primary ? DWRITE_FONT_WEIGHT_SEMI_BOLD : DWRITE_FONT_WEIGHT_NORMAL, nullptr, DWRITE_TEXT_ALIGNMENT_CENTER);
 }
 
@@ -838,7 +838,7 @@ void Painter::drop_list(int id, float x, float y, const ListShape &sh, const Lis
 {
     D2D1_RECT_F box = {x, y, x + sh.box_w, y + 32};
     bool open = g.list_open == id, hov = g.hover == id || open;
-    fill(box, hov ? kInk3 : kInk, 0.9f, 3);
+    fill(box, hov ? kInk3 : kInk, 0.96f, 3);
     stroke(box, hov ? kGold : kInk3, 1.0f, 3);
     // the choice keeps its whole width; the dimmer detail takes what is left (trimmed when long: 16:10's note)
     const float a_full = std::min(box.left + 12 + measure(shown.a, 13.5f, DWRITE_FONT_WEIGHT_SEMI_BOLD) + 2, box.right - 34);
