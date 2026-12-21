@@ -153,8 +153,12 @@ int __cdecl idle_pass()
     const int own = *g_idle_priority;
     g_idle_thread = t;
     if (g_cfg.pass_trace && pass::on() && *g_idle_flag) { // --pass-trace: did a pass asked for lose the CPU in its middle?
-        const auto given = [t] { return t->pass_handoffs[0] + t->pass_handoffs[1] + t->pass_handoffs[2]; };
-        const uint32_t before = given();
+        // Both ways back count: a wait's (the hand-offs) and a stop's in the game's code (the rules' ready time: thawed,
+        // not handed off)
+        const auto given = [t] {
+            return (int64_t)t->pass_handoffs[0] + t->pass_handoffs[1] + t->pass_handoffs[2] + t->pass.ready_time;
+        };
+        const int64_t before = given();
         const int more = g_idle_pass();
         static uint32_t asked, lost;
         asked++;
