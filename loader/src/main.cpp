@@ -87,6 +87,7 @@ void usage()
            "  --multicore       do not pin the process to one CPU\n"
            "  --honour-boost-off a game turning its threads' priority boosts off does it on the host too (default: not)\n"
            "  --cri-idle-as-game the CRI idle thread keeps a raise that came too late (as before)\n"
+           "  --cri-idle-late-test (tests) that late raise forced once, after the first stop it served\n"
            "  --no-starve-guard  a game thread at the highest priority may keep the game's CPU for good (as before)\n"
            "  --loose-thread-order Dead or Alive 3 and Xtreme: Windows' boosts may lift a thread over one the game set above\n"
            "                    it (as before; default: the console's order)\n"
@@ -267,6 +268,7 @@ bool parse_args()
         else if (a == L"--cri-shared-counts") g_cfg.cri_shared_counts = true;
         else if (a == L"--honour-boost-off") g_cfg.honour_boost_off = true;
         else if (a == L"--cri-idle-as-game") g_cfg.cri_idle_lowered = false;
+        else if (a == L"--cri-idle-late-test") g_cfg.cri_idle_late_test = true;
         else if (a == L"--no-starve-guard") g_cfg.starve_guard = false;
         else if (a == L"--loose-thread-order") g_cfg.strict_order = false;
         else if (a == L"--thread-start-own-level") g_cfg.thread_start_raised = false;

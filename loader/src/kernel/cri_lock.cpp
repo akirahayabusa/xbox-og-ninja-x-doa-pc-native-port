@@ -62,6 +62,7 @@
 #include <condition_variable>
 #include <initializer_list>
 #include <mutex>
+#include <utility>
 
 namespace {
 
@@ -141,11 +142,29 @@ const volatile uint32_t *g_idle_flag;   // 1: a thread waits for a pass
 const volatile int32_t *g_idle_priority; // the thread's own
 int(__cdecl *g_idle_pass)();
 
+// --cri-idle-late-test (tests): the main thread's raise comes late once, as it did on the host (above): "idle to 16; resume
+// it" after the idle thread was done. Forced in the idle thread itself: once it has served a request (the flag cleared),
+// its own lowering (DOAX 0x189E1C) and its own suspend (0x189E3D) are skipped once, so it goes on at 16 with the flag 0
+XThread *g_idle_thread;
+bool g_late_done, g_late_skip_suspend;
 int __cdecl idle_pass()
 {
     XThread *t = xthread_current();
     const int own = *g_idle_priority;
-    if (!*g_idle_flag && t->base_priority > own) {
+    g_idle_thread = t;
+    if (g_cfg.pass_trace && pass::on() && *g_idle_flag) { // --pass-trace: did a pass asked for lose the CPU in its middle?
+        const auto given = [t] { return t->pass_handoffs[0] + t->pass_handoffs[1] + t->pass_handoffs[2]; };
+        const uint32_t before = given();
+        const int more = g_idle_pass();
+        static uint32_t asked, lost;
+        asked++;
+        if (given() != before) lost++;
+        if (given() != before || asked % 100 == 1)
+            logf("[pass] CRI idle thread: %u passes asked for, %u lost the CPU in the middle%s", asked, lost,
+                 given() != before ? " (this one)" : "");
+        return more;
+    }
+    if (g_cfg.cri_idle_lowered && !*g_idle_flag && t->base_priority > own) {
         KNOTE_ONCE("CRI idle thread: raised to %d after it was done, back to %d", t->base_priority, own);
         xk::KeSetBasePriorityThread(xthread_kthread(t), own);
     }
@@ -256,7 +275,7 @@ bool install_cri_lock(const BuildProfile &profile)
 // r; jne", then, in either order, "mov [flag], 0" and "mov ecx, [its priority]; mov edx, [its handle]; push ecx; push edx"
 void install_cri_idle(uint32_t text, uint32_t size)
 {
-    if (!g_cfg.cri_idle_lowered || size < 128) return;
+    if ((!g_cfg.cri_idle_lowered && !g_cfg.cri_idle_late_test) || size < 128) return;
     const uint8_t *const code = (const uint8_t *)(uintptr_t)text, *const end = code + size - 64;
     const uint8_t *found = nullptr;
     int hits = 0;
@@ -284,5 +303,19 @@ void install_cri_idle(uint32_t text, uint32_t size)
         return;
     }
     patch_rel32((uint32_t)(uintptr_t)found, 0xE8, (void *)&idle_pass);
-    logf("kernel: the CRI idle thread (its pass called at 0x%08x) gives back a priority given too late", (uint32_t)(uintptr_t)found);
+    logf(g_cfg.cri_idle_lowered ? "kernel: the CRI idle thread (its pass called at 0x%08x) gives back a priority given too late"
+                                : "kernel: the CRI idle thread's pass (called at 0x%08x) hooked for --cri-idle-late-test only",
+         (uint32_t)(uintptr_t)found);
+}
+
+bool cri_idle_late_test(bool suspend, int priority)
+{
+    if (!g_cfg.cri_idle_late_test) return false;
+    XThread *const me = xthread_current_or_null();
+    if (!me || me != g_idle_thread) return false;
+    if (suspend) return std::exchange(g_late_skip_suspend, false);
+    if (g_late_done || priority != *g_idle_priority || me->base_priority != 16 || *g_idle_flag) return false;
+    g_late_done = g_late_skip_suspend = true;
+    logf("TEST: the CRI idle thread stays at 16 and goes on after it was done, the flag 0 (--cri-idle-late-test)");
+    return true;
 }

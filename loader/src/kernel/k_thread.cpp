@@ -1,4 +1,5 @@
 // Threads. Every Xbox thread is a real Windows thread with an XThread context bound to it.
+#include "kernel/cri_lock.h"
 #include "kernel/kexports.h"
 #include "kernel/nt.h"
 #include "kernel/pass.h"
@@ -386,6 +387,7 @@ int32_t __stdcall KeSetBasePriorityThread(void *Thread, int32_t Increment)
         return 0;
     }
     int32_t old = t->base_priority;
+    if (g_cfg.cri_idle_late_test && cri_idle_late_test(false, Increment)) return old;
     // which priorities the game asks for (docs/07 #7): each thread and value once
     // (no lock here or below that a thread of a low priority could hold: the sound servers come here in their passes)
     static std::atomic<int> logged{0};
@@ -504,6 +506,10 @@ static bool safe_to_hold(HANDLE thread)
 NTSTATUS __stdcall NtSuspendThread(HANDLE ThreadHandle, uint32_t *PreviousSuspendCount)
 {
     KTRACE("%p", ThreadHandle);
+    if (g_cfg.cri_idle_late_test && GetThreadId(ThreadHandle) == GetCurrentThreadId() && cri_idle_late_test(true, 0)) {
+        if (PreviousSuspendCount) *PreviousSuspendCount = 0;
+        return XSTATUS_SUCCESS;
+    }
     if (XThread *t = passed_thread(ThreadHandle)) return pass::suspend(t, PreviousSuspendCount);
     ULONG prev = 0;
     NTSTATUS s = host::NtSuspendThread(ThreadHandle, &prev);
