@@ -97,6 +97,9 @@ inline const BuildProfile kProfileNgbBasicX2 = ngb_family(
     "NINJA GAIDEN BLACK va-zh-x2 (basic)", 41,
     L"Ninja Gaiden Black[\u4E2D\u82F1\u6587\u7248]", true);
 
+// The window title of the old Ninja Gaiden games inside Black and 2004, arcade and SNES (the user, 2026-12-21)
+inline constexpr const wchar_t *kTitleClassic = L"Classic Ninja Gaiden";
+
 // The programs Ninja Gaiden Black x2.1 launches (docs/06 of the port project): the arcade Ninja Gaiden of the original release
 // (NinjaTomoe.xbe Japanese, NinjaTrilogy.xbe US; XDK 5849) and the SNES trilogy added by x2.1 (NinjaFCJ.xbe Japanese,
 // NinjaFCU.xbe US; XDK 5659). Plain (non-LTCG) D3D8 / DSOUND: the HLE tables come from XbSymbolDatabase names
@@ -106,13 +109,13 @@ inline const BuildProfile kProfileNinjaTomoe = {
     "NINJA GAIDEN BLACK x2.1: NinjaTomoe.xbe (arcade Ninja Gaiden, Japanese)",
     0x5443000D, 31, Game::NinjaGaidenBlack, Program::Arcade,
     {{0x90440, 0x9044C}, {0x90450, 0x90468}, {0x9046C, 0x9047C}},
-    0x0008798C, 0, 0, kTomoeQpc, 1, 0x0006CD14, "NinjaTomoe", kTitleNgbHurricaneX21,
+    0x0008798C, 0, 0, kTomoeQpc, 1, 0x0006CD14, "NinjaTomoe", kTitleClassic,
 };
 inline const BuildProfile kProfileNinjaTrilogy = {
     "NINJA GAIDEN BLACK x2.1: NinjaTrilogy.xbe (arcade Ninja Gaiden, US)",
     0x5443000D, 31, Game::NinjaGaidenBlack, Program::Arcade,
     {{0x90440, 0x9044C}, {0x90450, 0x90468}, {0x9046C, 0x9047C}},
-    0x0008798C, 0, 0, kTomoeQpc, 1, 0x0006CD14, "NinjaTrilogy", kTitleNgbHurricaneX21,
+    0x0008798C, 0, 0, kTomoeQpc, 1, 0x0006CD14, "NinjaTrilogy", kTitleClassic,
 };
 
 // The US release's two arcade programs with the retail certificate (4 bytes at 0x220-0x224, as default.xbe above).
@@ -120,13 +123,13 @@ inline const BuildProfile kProfileNinjaTomoeRetail = {
     "NINJA GAIDEN BLACK NTSC-U: NinjaTomoe.xbe (arcade Ninja Gaiden, Japanese; retail certificate)",
     0x5443000D, 31, Game::NinjaGaidenBlack, Program::Arcade,
     {{0x90440, 0x9044C}, {0x90450, 0x90468}, {0x9046C, 0x9047C}},
-    0x0008798C, 0, 0, kTomoeQpc, 1, 0x0006CD14, "NinjaTomoe", kTitleNgbHurricaneX21,
+    0x0008798C, 0, 0, kTomoeQpc, 1, 0x0006CD14, "NinjaTomoe", kTitleClassic,
 };
 inline const BuildProfile kProfileNinjaTrilogyRetail = {
     "NINJA GAIDEN BLACK NTSC-U: NinjaTrilogy.xbe (arcade Ninja Gaiden, US; retail certificate)",
     0x5443000D, 31, Game::NinjaGaidenBlack, Program::Arcade,
     {{0x90440, 0x9044C}, {0x90450, 0x90468}, {0x9046C, 0x9047C}},
-    0x0008798C, 0, 0, kTomoeQpc, 1, 0x0006CD14, "NinjaTrilogy", kTitleNgbHurricaneX21,
+    0x0008798C, 0, 0, kTomoeQpc, 1, 0x0006CD14, "NinjaTrilogy", kTitleClassic,
 };
 
 inline const uint32_t kFcjQpc[] = {0x0033B5D4};
@@ -134,14 +137,14 @@ inline const BuildProfile kProfileNinjaFCJ = {
     "NINJA GAIDEN BLACK x2.1: NinjaFCJ.xbe (SNES trilogy, Japanese)",
     0x5443000D, -1, Game::NinjaGaidenBlack, Program::Snes,
     {{0x35C3C0, 0x35C3CC}, {0x35C3D0, 0x35C3E8}, {0x35C3EC, 0x35C3FC}},
-    0x003547AC, 0, 0, kFcjQpc, 1, 0x0033B5D4, "NinjaFCJ", kTitleNgbHurricaneX21,
+    0x003547AC, 0, 0, kFcjQpc, 1, 0x0033B5D4, "NinjaFCJ", kTitleClassic,
 };
 inline const uint32_t kFcuQpc[] = {0x001D5E94};
 inline const BuildProfile kProfileNinjaFCU = {
     "NINJA GAIDEN BLACK x2.1: NinjaFCU.xbe (SNES trilogy, US)",
     0x5443000D, -1, Game::NinjaGaidenBlack, Program::Snes,
     {{0x1F6C00, 0x1F6C0C}, {0x1F6C10, 0x1F6C28}, {0x1F6C2C, 0x1F6C3C}},
-    0x001EF06C, 0, 0, kFcuQpc, 1, 0x001D5E94, "NinjaFCU", kTitleNgbHurricaneX21,
+    0x001EF06C, 0, 0, kFcuQpc, 1, 0x001D5E94, "NinjaFCU", kTitleClassic,
 };
 
 // NINJA GAIDEN (2004, title 54430003): the title update 1.06.04 (Xbox Live, 2004-09-17; TDATA/54430003/$u/default.xbe),
@@ -242,13 +245,13 @@ inline const BuildProfile kProfileNg04EuTomoe = {
     "NINJA GAIDEN (2004) PAL disc: NinjaTomoe.xbe (SNES trilogy, Japanese)",
     0x54430003, -1, Game::NinjaGaiden2004, Program::Snes,
     {{0x35C440, 0x35C44C}, {0x35C450, 0x35C468}, {0x35C46C, 0x35C47C}},
-    0x0035482C, 0, 0, kNg04EuSnesQpc, 1, 0x0033B674, "NG04EUTomoe", L"Ninja Gaiden",
+    0x0035482C, 0, 0, kNg04EuSnesQpc, 1, 0x0033B674, "NG04EUTomoe", kTitleClassic,
 };
 inline const BuildProfile kProfileNg04EuTrilogy = {
     "NINJA GAIDEN (2004) PAL disc: NinjaTrilogy.xbe (SNES trilogy, US)",
     0x54430003, -1, Game::NinjaGaiden2004, Program::Snes,
     {{0x35C440, 0x35C44C}, {0x35C450, 0x35C468}, {0x35C46C, 0x35C47C}},
-    0x0035482C, 0, 0, kNg04EuSnesQpc, 1, 0x0033B674, "NG04EUTomoe", L"Ninja Gaiden",
+    0x0035482C, 0, 0, kNg04EuSnesQpc, 1, 0x0033B674, "NG04EUTomoe", kTitleClassic,
 };
 
 // Ninja Gaiden 2004's own SNES trilogy programs: x2.1's NinjaFCJ / NinjaFCU are these with the title id changed and one
@@ -257,13 +260,13 @@ inline const BuildProfile kProfileNg04Tomoe = {
     "NINJA GAIDEN (2004): NinjaTomoe.xbe (SNES trilogy, Japanese)",
     0x54430003, -1, Game::NinjaGaiden2004, Program::Snes,
     {{0x35C3C0, 0x35C3CC}, {0x35C3D0, 0x35C3E8}, {0x35C3EC, 0x35C3FC}},
-    0x003547AC, 0, 0, kFcjQpc, 1, 0x0033B5D4, "NinjaFCJ", L"Ninja Gaiden",
+    0x003547AC, 0, 0, kFcjQpc, 1, 0x0033B5D4, "NinjaFCJ", kTitleClassic,
 };
 inline const BuildProfile kProfileNg04Trilogy = {
     "NINJA GAIDEN (2004): NinjaTrilogy.xbe (SNES trilogy, US)",
     0x54430003, -1, Game::NinjaGaiden2004, Program::Snes,
     {{0x1F6C00, 0x1F6C0C}, {0x1F6C10, 0x1F6C28}, {0x1F6C2C, 0x1F6C3C}},
-    0x001EF06C, 0, 0, kFcuQpc, 1, 0x001D5E94, "NinjaFCU", L"Ninja Gaiden",
+    0x001EF06C, 0, 0, kFcuQpc, 1, 0x001D5E94, "NinjaFCU", kTitleClassic,
 };
 
 // NINJA GAIDEN (2004)'s downloader.xbe (disc 1.02.04): the XDK's Xbox Live content downloader (library DOWNLDR, XDK
