@@ -41,16 +41,17 @@ inline constexpr uint16_t kPlayerKeys[2][kInputs][2] = {
 
 // The same for a game that walks with the left stick alone (Tenchu 3: its D-pad picks the item, seen in its versus,
 // docs/48 P26): the keys that move press the stick; the items are beside them (Q E, T G; Delete, Page Down, Home, End) and
-// the camera is on R F Z C and the number pad's 9 0 / *. The buttons are kPlayerKeys'.
-// VK_NEXT 0x22, VK_END 0x23, VK_HOME 0x24, VK_DELETE 0x2E, VK_NUMPAD0 0x60, VK_NUMPAD9 0x69, VK_MULTIPLY 0x6A, VK_DIVIDE 0x6F
+// the camera is on R F Z C and the number pad's 9 0 / *. The buttons are kPlayerKeys'; the stick clicks, which had
+// keys in 1.2.3, are X M and Insert, Page Up.
+// VK_PRIOR 0x21, VK_NEXT 0x22, VK_END 0x23, VK_HOME 0x24, VK_INSERT 0x2D, VK_DELETE 0x2E, VK_NUMPAD0 0x60, VK_NUMPAD9 0x69, VK_MULTIPLY 0x6A, VK_DIVIDE 0x6F
 inline constexpr uint16_t kPlayerKeysStick[2][kInputs][2] = {
     {{'L', 0}, {'I', 0}, {'J', 0}, {'K', 0}, {'H', 0}, {'N', 0}, {'U', 0}, {'O', 0},
-     {0x0D, 'B'}, {0x08, 'V'}, {0, 0}, {0, 0},
+     {0x0D, 'B'}, {0x08, 'V'}, {'X', 0}, {'M', 0},
      {'T', 0}, {'G', 0}, {'Q', 0}, {'E', 0},
      {'W', 0}, {'S', 0}, {'A', 0}, {'D', 0}, {'R', 0}, {'F', 0}, {'Z', 0}, {'C', 0}},
     {{0x63, 0xBF}, {0x65, 0xBA}, {0x61, 0xBC}, {0x62, 0xBE},
      {0x67, 0}, {0x68, 0}, {0x64, 0xDB}, {0x66, 0xDD},
-     {0x6B, 0xDE}, {0x6D, 0}, {0, 0}, {0, 0},
+     {0x6B, 0xDE}, {0x6D, 0}, {0x2D, 0}, {0x21, 0},
      {0x24, 0}, {0x23, 0}, {0x2E, 0}, {0x22, 0},
      {0x26, 0}, {0x28, 0}, {0x25, 0}, {0x27, 0}, {0x69, 0}, {0x60, 0}, {0x6F, 0}, {0x6A, 0}}};
 using PlayerKeys = uint16_t[2][kInputs][2];
