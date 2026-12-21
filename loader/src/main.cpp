@@ -123,6 +123,8 @@ void usage()
            "                    (as on the console)\n"
            "  --pass-scheduler  (in development) the game's threads take turns by the console's rules, not Windows' priorities\n"
            "  --pass-check      (diagnosis) with it: logs a thread that runs without its turn, and host code under one it interrupts\n"
+           "  --pass-trace      (tests) timings to the log: the delays' overshoot; with --pass-scheduler also each try to stop the\n"
+           "                    running thread, the lock's waits, how soon a thread runs once given the pass, the clock's lateness\n"
            "  --stall-test N    (tests) a game thread above priority 0 sleeps 3 ms in the host in a change of its priority, at most every N ms\n"
            "  --no-file-attr-mask (comparison) file attributes go to Windows as the game gave them (DOAX's soundtracks: refused)\n"
            "  --thread-yield-after-create (tests) the creator gives up its time right after it lets a new thread go\n"
@@ -367,6 +369,7 @@ bool parse_args()
         else if (a == L"--thread-resume-first") g_cfg.thread_resume_first = true;
         else if (a == L"--no-creator-first") g_cfg.creator_first = false;
         else if (a == L"--pass-check") g_cfg.pass_check = true;
+        else if (a == L"--pass-trace") g_cfg.pass_trace = true;
         else if (a == L"--stall-test") {
             std::wstring v;
             if (!next(v)) return false;

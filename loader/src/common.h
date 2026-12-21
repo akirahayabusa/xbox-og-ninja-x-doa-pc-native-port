@@ -195,6 +195,7 @@ struct Config {
                                       // (kernel/k_thread.cpp PsCreateSystemThreadEx)
     bool creator_first = true; // --no-creator-first (comparison): a new game thread is let go at once, not kept suspended
                                // until its creator waits (kernel/k_thread.cpp hold_for_creator)
+    bool pass_trace = false;     // --pass-trace (tests): the pass scheduler's timings to the log (kernel/pass.cpp dump)
     bool pass_check = false;     // --pass-check (diagnosis): threads that run without the pass, host code under one it interrupts
     int stall_test = 0;          // --stall-test N (tests): a thread above 0 sleeps 3 ms in the host in a change of its priority, at most every N ms
     bool pass_scheduler = false; // --pass-scheduler: which game thread runs is the console's rules' choice (kernel/pass.h)

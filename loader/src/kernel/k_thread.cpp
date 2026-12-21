@@ -427,6 +427,20 @@ NTSTATUS __stdcall KeDelayExecutionThread(uint8_t WaitMode, BOOLEAN Alertable, L
 {
     KTRACE("%u, %u, %lld", WaitMode, Alertable, Interval ? Interval->QuadPart : 0LL);
     kthread_creator_waits();
+    if (g_cfg.pass_trace && Interval && Interval->QuadPart < 0) { // --pass-trace: how much longer than asked a delay took
+        LARGE_INTEGER f, a, z;
+        QueryPerformanceFrequency(&f);
+        QueryPerformanceCounter(&a);
+        const NTSTATUS s = pass::on() ? pass::delay(Alertable != 0, Interval) : host::NtDelayExecution(Alertable, Interval);
+        QueryPerformanceCounter(&z);
+        if (XThread *t = xthread_current_or_null()) {
+            const int64_t over = (z.QuadPart - a.QuadPart) * 10000000 / f.QuadPart + Interval->QuadPart;
+            t->delay_over_time += over;
+            t->delay_asked += -Interval->QuadPart;
+            t->delays++;
+        }
+        return s;
+    }
     if (pass::on()) return pass::delay(Alertable != 0, Interval);
     return host::NtDelayExecution(Alertable, Interval);
 }

@@ -44,9 +44,24 @@ int64_t now_100ns()
 constexpr int64_t kUnits = 3, kUnitTime = 10000; // 3 units in 10000 x 100 ns
 int64_t g_charged;                               // the time is taken off up to here
 
+// --pass-trace: how long the lock was waited for, when it was taken
+struct LockWaits {
+    uint32_t n[5]; // up to 10 us, 50, 100, 1000, longer
+    int64_t time, longest;
+} g_lock_waits;
+
 void lock() // finish() leaves it
 {
-    EnterCriticalSection(&g_lock);
+    if (g_cfg.pass_trace && !TryEnterCriticalSection(&g_lock)) {
+        const int64_t from = now_100ns();
+        EnterCriticalSection(&g_lock);
+        const int64_t took = now_100ns() - from;
+        g_lock_waits.n[took <= 100 ? 0 : took <= 500 ? 1 : took <= 1000 ? 2 : took <= 10000 ? 3 : 4]++;
+        g_lock_waits.time += took;
+        g_lock_waits.longest = std::max(g_lock_waits.longest, took);
+    } else if (!g_cfg.pass_trace) {
+        EnterCriticalSection(&g_lock);
+    }
     const int64_t now = now_100ns(), units = (now - g_charged) * kUnits / kUnitTime;
     if (!g_rules.current) {
         g_charged = now;
@@ -80,6 +95,12 @@ void tell_clock(int64_t due) // under g_lock
 
 // The end of every change: the lock is left, the threads that may go on are told, and `me` waits if it is none of them.
 // Alertable: a file's completion routine may run meanwhile (apc_entry).
+thread_local bool t_clock; // --pass-trace: this is the pass's clock
+struct {
+    int64_t time, longest;
+    uint32_t n, over[4];
+} g_clock_late;
+
 void finish(XThread *me, bool wait, bool alertable = false)
 {
     for (PassThread **g = &g_rules.granted; *g;) // one in a HostWork looks for itself at its end
@@ -95,6 +116,9 @@ void finish(XThread *me, bool wait, bool alertable = false)
     if (g_switch_due && !g_rules.standby) { // it took over
         const int64_t waited = now_100ns() - g_standby_since;
         g_standby_ms[waited <= 1000 ? 0 : waited <= 5000 ? 1 : waited <= 10000 ? 2 : waited <= 40000 ? 3 : 4]++;
+        if (g_cfg.pass_trace && waited > 10000 && runs)
+            logf("[pass] slow: '%s' was ready for %.2f ms beside '%s'", granted ? thread_of(granted)->name : "?", waited / 10000.0,
+                 thread_of(runs)->name);
         g_standby_longest = std::max(g_standby_longest, waited);
     } else if (!g_switch_due && g_rules.standby) {
         g_standby_since = now_100ns();
@@ -106,7 +130,13 @@ void finish(XThread *me, bool wait, bool alertable = false)
         PassThread *next = granted->grant_next; // read before the thread goes on
         if (granted == (me ? &me->pass : nullptr)) wait = false;
         else if (granted == runs && thaw) ResumeThread(thread_of(granted)->host_handle);
-        else SetEvent(thread_of(granted)->pass_go);
+        else {
+            if (g_cfg.pass_trace) {
+                thread_of(granted)->pass_given = now_100ns();
+                thread_of(granted)->pass_given_by = me && !me->pass.foreign ? 1 : t_clock ? 2 : 0;
+            }
+            SetEvent(thread_of(granted)->pass_go);
+        }
         granted = next;
     }
     if (interrupt) SetEvent(g_preempt_wake);
@@ -114,7 +144,16 @@ void finish(XThread *me, bool wait, bool alertable = false)
     me->pass_owed = true;
     for (;;) {
         const DWORD r = WaitForSingleObjectEx(me->pass_go, 2000, alertable);
-        if (r == WAIT_OBJECT_0) me->pass_owed = false;
+        if (r == WAIT_OBJECT_0) {
+            me->pass_owed = false;
+            if (g_cfg.pass_trace && me->pass_given) { // only it writes these
+                const int64_t took = now_100ns() - me->pass_given;
+                const int by = me->pass_given_by;
+                me->pass_handoff_time[by] += took;
+                me->pass_handoff_longest[by] = std::max(me->pass_handoff_longest[by], took);
+                me->pass_handoffs[by]++;
+            }
+        }
         if (!me->pass_owed) return; // or apc_entry took it
         if (r == WAIT_TIMEOUT && me->pass.state == PassThread::kReady && g_late++ < 8) {
             logf("[pass] thread '%s' (priority %d) has been ready for 2 s:", me->name, me->pass.priority);
@@ -177,6 +216,7 @@ void set_timer(HANDLE timer, int64_t left)
 // Ends the waits whose time is over, and the running thread's time: beside the game's CPU, so that no game thread keeps it off
 DWORD WINAPI clock_thread(void *)
 {
+    t_clock = true;
     game_cpu::leave();
     SetThreadPriority(GetCurrentThread(), THREAD_PRIORITY_TIME_CRITICAL);
     HANDLE timer = make_timer();
@@ -188,7 +228,14 @@ DWORD WINAPI clock_thread(void *)
         g_clock_due = due;
         finish(nullptr, false);
         if (due) set_timer(timer, due - now_100ns());
-        WaitForMultipleObjects(due ? 2 : 1, both, FALSE, INFINITE);
+        const DWORD why = WaitForMultipleObjects(due ? 2 : 1, both, FALSE, INFINITE);
+        if (g_cfg.pass_trace && why == WAIT_OBJECT_0 + 1) { // --pass-trace: how late Windows woke the clock
+            const int64_t late = now_100ns() - due;
+            g_clock_late.time += late;
+            g_clock_late.longest = std::max(g_clock_late.longest, late);
+            g_clock_late.n++;
+            g_clock_late.over[late < 1000 ? 0 : late < 5000 ? 1 : late < 10000 ? 2 : 3]++;
+        }
     }
 }
 
@@ -305,6 +352,9 @@ DWORD WINAPI preempt_thread(void *)
                 }
                 finish(nullptr, false);
             }
+            // Logged once the thread goes on, or stands in the game's code: suspended, it may hold the log's lock
+            if (g_cfg.pass_trace && stopped)
+                logf("[pass] try: '%s' stood after %lld us at %08x (game): stopped", t->name, took / 10, (uint32_t)c.Eip);
             if (stopped) {
                 g_stops.done++;
                 g_stops.time += took;
@@ -317,6 +367,9 @@ DWORD WINAPI preempt_thread(void *)
             const bool tell = g_cfg.pass_check && since != told_since && from - since > 40000 && told < 40;
             if (tell) describe_call(t, c, text);
             ResumeThread(t->host_handle);
+            if (g_cfg.pass_trace)
+                logf("[pass] try: '%s' stood after %lld us at %08x (%s)", t->name, took / 10, (uint32_t)c.Eip,
+                     !game ? (in_this_dll(c.Eip) ? "this dll" : "elsewhere") : low ? "game" : "game, IRQL 2");
             if (tell) {
                 told++, told_since = since;
                 logf("[pass] CHECK: %.1f ms already for a higher thread to take over from %s", (from - since) / 10000.0, text);
@@ -746,6 +799,11 @@ Calls game_calls(const XThread *t)
 
 void dump()
 {
+    if (g_cfg.pass_trace) // with the pass or without
+        for (XThread *t : xthread_all())
+            if (t->delays)
+                logf("[pass]   %-10s %u delays of %.1f us on average took %.1f us longer than asked", t->name, t->delays,
+                     t->delay_asked / 10.0 / t->delays, t->delay_over_time / 10.0 / t->delays);
     if (!g_on) return;
     static const char *const states[] = {"new", "ready", "next", "runs", "waits", "suspended", "ended"};
     const Stops s = g_stops;
@@ -755,6 +813,21 @@ void dump()
     logf("[pass]   a higher thread that became ready beside the running one's calls had to wait: up to 0.1 ms %u times, 0.5 %u, 1 %u, "
          "4 %u, longer %u; %.2f ms at most", g_standby_ms[0], g_standby_ms[1], g_standby_ms[2], g_standby_ms[3], g_standby_ms[4],
          g_standby_longest / 10000.0);
+    if (g_cfg.pass_trace) {
+        logf("[pass]   its clock woke %u times for a due time, %.1f us late on average, %.2f ms at most; under 0.1 ms %u, 0.5 %u, "
+             "1 %u, longer %u", g_clock_late.n, g_clock_late.n ? g_clock_late.time / 10.0 / g_clock_late.n : 0.0,
+             g_clock_late.longest / 10000.0, g_clock_late.over[0], g_clock_late.over[1], g_clock_late.over[2], g_clock_late.over[3]);
+        const LockWaits &w = g_lock_waits;
+        logf("[pass]   the lock was waited for: up to 10 us %u times, 50 %u, 100 %u, 1000 %u, longer %u; %.1f ms in all, %.2f ms at most",
+             w.n[0], w.n[1], w.n[2], w.n[3], w.n[4], w.time / 10000.0, w.longest / 10000.0);
+        for (XThread *t : xthread_all())
+            for (int by = 0; by < 3; by++)
+                if (t->pass_handoffs[by])
+                    logf("[pass]   %-10s given the pass by %s: ran %u times, %.1f us later on average, %.2f ms at most (%.1f ms in all)",
+                         t->name, by == 1 ? "a game thread " : by == 2 ? "its clock     " : "another thread", t->pass_handoffs[by],
+                         t->pass_handoff_time[by] / 10.0 / t->pass_handoffs[by], t->pass_handoff_longest[by] / 10000.0,
+                         t->pass_handoff_time[by] / 10000.0);
+    }
     for (XThread *t : xthread_all()) { // a look without the lock: a thread that stands still keeps its place
         const PassThread &p = t->pass;
         if (!p.foreign)

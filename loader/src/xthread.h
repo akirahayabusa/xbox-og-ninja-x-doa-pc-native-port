@@ -57,6 +57,12 @@ struct XThread {
     volatile long held = 0;
     PassThread pass;         // its place in the pass scheduler, and what it sleeps on there (kernel/pass.h)
     HANDLE pass_go = nullptr;
+    int64_t pass_given = 0;   // --pass-trace: when its pass_go was set, whether by a game thread; how long it took to run, by
+    uint8_t pass_given_by = 0; // [0] another thread, [1] a game thread, [2] the pass's clock
+    int64_t pass_handoff_time[3] = {}, pass_handoff_longest[3] = {};
+    uint32_t pass_handoffs[3] = {};
+    int64_t delay_over_time = 0, delay_asked = 0; // --pass-trace: the delays' time beyond what was asked, what was asked
+    uint32_t delays = 0;
     bool pass_owed = false;   // it waits for pass_go: each time it gets the pass then, the event is set once, and taken once
     bool pass_frozen = false; // it lost the pass in the middle of the game's code: suspended there until it has it again
     bool pass_host_work = false; // in a pass::HostWork (under the scheduler's lock): it may lose the pass and work on

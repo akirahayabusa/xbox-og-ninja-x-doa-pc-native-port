@@ -75,6 +75,7 @@ struct Frame {
     float present;        // ms from the vblank to the end of Present (gamma/AA passes, Present)
     float cat[kCatCount]; // ms per category (exclusive)
     float others_kcyc;    // CPU of the other game threads during the frame, in 1000s of cycles
+    float own_kcyc;       // ... and the render thread's own: what is left of the frame's time, nobody of the game used
     uint32_t draws, verts, vbytes, tex_uploads, tex_bytes;
     uint32_t compiles;  // D3DCompile runs started (on this thread or a compile thread): shaders made new
     uint32_t cache_hits; // shaders the shader cache had instead (the seed, an earlier run, a compile thread, this run)
@@ -550,13 +551,13 @@ void write_report(Recording *r)
     if (FILE *f = _wfopen((dir + L"\\frames.csv").c_str(), L"w")) {
         fprintf(f, "frame,t_ms,vblanks,late,cpu_ms,work_ms,present_ms,pace_ms,draw_ms,convert_ms,texture_ms,compile_ms,rtcopy_ms,"
                    "other_game_threads_ms,draws,vertices,vertex_kb,texture_uploads,texture_kb,compiles,rt_copies,render_w,render_h,"
-                   "shader_cache_hits\n");
+                   "shader_cache_hits,render_thread_ms\n");
         for (size_t i = 0; i < F.size(); i++) {
             const Frame &x = F[i];
-            fprintf(f, "%zu,%.2f,%u,%d,%.3f,%.3f,%.3f,%.3f,%.3f,%.3f,%.3f,%.3f,%.3f,%.3f,%u,%u,%.1f,%u,%.1f,%u,%u,%u,%u,%u\n", i, x.t, x.vblanks,
+            fprintf(f, "%zu,%.2f,%u,%d,%.3f,%.3f,%.3f,%.3f,%.3f,%.3f,%.3f,%.3f,%.3f,%.3f,%u,%u,%.1f,%u,%.1f,%u,%u,%u,%u,%u,%.3f\n", i, x.t, x.vblanks,
                     x.vblanks > x.interval ? 1 : 0, x.work + x.present, x.work, x.present, x.pace, x.cat[kDraw], x.cat[kConvert],
                     x.cat[kTexture], x.cat[kCompile], x.cat[kRtCopy], x.others_kcyc * kcyc_ms, x.draws, x.verts, x.vbytes / 1024.0,
-                    x.tex_uploads, x.tex_bytes / 1024.0, x.compiles, x.rt_copies, x.rw, x.rh, x.cache_hits);
+                    x.tex_uploads, x.tex_bytes / 1024.0, x.compiles, x.rt_copies, x.rw, x.rh, x.cache_hits, x.own_kcyc * kcyc_ms);
         }
         fclose(f);
     }
@@ -1022,6 +1023,11 @@ void frame_end(uint32_t render_w, uint32_t render_h)
         }
         for (int c = 0; c < kCatCount; c++) f.cat[c] = ms(g_cat_ticks[c].exchange(0));
         f.others_kcyc = others_delta() / 1000.0f;
+        static uint64_t own_last;
+        uint64_t own = 0;
+        QueryThreadCycleTime(GetCurrentThread(), &own);
+        f.own_kcyc = own_last ? (own - own_last) / 1000.0f : 0;
+        own_last = own;
         f.draws = g_draws.exchange(0);
         f.verts = g_verts.exchange(0);
         f.vbytes = g_vbytes.exchange(0);
