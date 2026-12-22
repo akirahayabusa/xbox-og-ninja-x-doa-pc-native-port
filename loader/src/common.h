@@ -363,6 +363,12 @@ std::wstring host_full_path(const std::wstring &p); // absolute (kernel/k_file.c
 // Request process exit; the host main thread performs it.
 void request_exit(int code, const char *why);
 bool exit_requested();
+// A waitable timer that wakes one thread, within about 0.5 ms where Windows has it (10 1803 and later), else an ordinary one
+inline HANDLE precise_timer()
+{
+    HANDLE t = CreateWaitableTimerExW(nullptr, nullptr, 0x2 /* CREATE_WAITABLE_TIMER_HIGH_RESOLUTION */, TIMER_ALL_ACCESS);
+    return t ? t : CreateWaitableTimerW(nullptr, FALSE, nullptr);
+}
 
 // Address -> "name+off" using functions.csv if it was loaded (crash reports and hook logs).
 void symbols_load(const std::wstring &csv_path);

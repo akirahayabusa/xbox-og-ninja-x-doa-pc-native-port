@@ -378,7 +378,7 @@ LONG CALLBACK trap(EXCEPTION_POINTERS *ep)
 void __stdcall usb_thread(void *)
 {
     device_interrupt_thread();
-    HANDLE timer = CreateWaitableTimerExW(nullptr, nullptr, CREATE_WAITABLE_TIMER_HIGH_RESOLUTION, TIMER_ALL_ACCESS);
+    HANDLE timer = precise_timer();
     LARGE_INTEGER due;
     due.QuadPart = -10000;
     SetWaitableTimer(timer, &due, 1, nullptr, nullptr, FALSE);
