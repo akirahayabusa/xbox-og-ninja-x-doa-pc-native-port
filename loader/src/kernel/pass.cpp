@@ -212,6 +212,7 @@ void finish(XThread *me, bool wait, bool alertable = false)
     }
     if (!wait) return;
     me->pass_owed = true;
+    uint32_t runs_before = g_rules.runs; // (a look without the lock) for the 2 s line: did others run in those 2 s
     for (;;) {
         const DWORD r = WaitForSingleObjectEx(me->pass_go, 2000, alertable);
         if (r == WAIT_OBJECT_0) {
@@ -226,9 +227,11 @@ void finish(XThread *me, bool wait, bool alertable = false)
         }
         if (!me->pass_owed) return; // or apc_entry took it
         if (r == WAIT_TIMEOUT && me->pass.state == PassThread::kReady && g_late++ < 8) {
-            logf("[pass] thread '%s' (priority %d) has been ready for 2 s:", me->name, me->pass.priority);
+            logf("[pass] thread '%s' (priority %d) has been ready for 2 s, %u changes of the running thread meanwhile:", me->name,
+                 me->pass.priority, g_rules.runs - runs_before);
             dump();
         }
+        if (r == WAIT_TIMEOUT) runs_before = g_rules.runs;
     }
 }
 
