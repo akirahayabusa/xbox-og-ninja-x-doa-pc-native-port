@@ -100,9 +100,10 @@ enum Lent : uint8_t { kLentDispatch = 1, kLentVoices = 2 }; // for which lock; a
 void lend_priority(XThread *holder, Lent lock);
 void give_back_priority(XThread *holder, Lent lock);
 void xthread_set_dpc_active(bool active);
+void xthread_set_irql_slot(uint8_t irql); // the KPCR.Irql the game reads through fs:
 inline void *xthread_kthread(XThread *t) { return t->ethread; }
 
-// IRQL emulation. Raising to DISPATCH_LEVEL (2) or above takes a global lock, which gives the
+// IRQL emulation (irql.cpp). Raising to DISPATCH_LEVEL (2) or above takes a global lock, which gives the
 // mutual exclusion that code written for the single-CPU Xbox gets from raising IRQL.
 uint8_t xthread_raise_irql(uint8_t new_irql);
 void xthread_lower_irql(uint8_t new_irql);

@@ -50,6 +50,7 @@ add_library(hayabusa SHARED
   src/xbe.cpp
   src/image.cpp
   src/xthread.cpp
+  src/irql.cpp
   src/game_cpu.cpp
   src/process_priority.cpp
   src/hooks.cpp
