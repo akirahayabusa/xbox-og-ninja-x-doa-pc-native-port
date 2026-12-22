@@ -81,6 +81,7 @@ add_library(hayabusa SHARED
   src/kernel/ktable.cpp
   src/kernel/k_memory.cpp
   src/kernel/k_thread.cpp
+  src/kernel/handles.cpp
   src/kernel/k_sync.cpp
   src/kernel/k_dpc.cpp
   src/kernel/k_file.cpp
@@ -109,6 +110,8 @@ add_library(hayabusa SHARED
   src/xdk/x4928.cpp
   src/xdk/xdk.cpp
   src/kernel/cri_lock.cpp
+  src/kernel/pass.cpp
+  src/kernel/pass_rules.cpp
   src/kernel/starve_guard.cpp
   src/d3d/device.cpp
   src/d3d/frame_clock.cpp
@@ -337,6 +340,21 @@ target_include_directories(status_dos_test PRIVATE src)
 target_compile_options(status_dos_test PRIVATE /W3 /utf-8 /EHsc)
 add_custom_command(TARGET status_dos_test POST_BUILD COMMAND status_dos_test COMMENT "status_dos test")
 add_dependencies(hayabusa status_dos_test)
+
+# The console's rules for which thread runs (kernel/pass_rules.cpp), alone (tests/pass_rules_test.cpp; docs/49)
+add_executable(pass_rules_test ../tests/pass_rules_test.cpp src/kernel/pass_rules.cpp)
+target_include_directories(pass_rules_test PRIVATE src)
+target_compile_options(pass_rules_test PRIVATE /W3 /utf-8 /EHsc)
+add_custom_command(TARGET pass_rules_test POST_BUILD COMMAND pass_rules_test COMMENT "pass rules test")
+add_dependencies(hayabusa pass_rules_test)
+# ... and with real threads: completion routines that come in a wait, the objects behind handles (tests/pass_host_test.cpp)
+add_executable(pass_host_test ../tests/pass_host_test.cpp src/kernel/pass.cpp src/kernel/pass_rules.cpp
+               src/kernel/handles.cpp)
+target_include_directories(pass_host_test PRIVATE src ../shared)
+target_compile_definitions(pass_host_test PRIVATE NOMINMAX WIN32_LEAN_AND_MEAN _CRT_SECURE_NO_WARNINGS)
+target_compile_options(pass_host_test PRIVATE /W3 /utf-8 /EHsc)
+add_custom_command(TARGET pass_host_test POST_BUILD COMMAND pass_host_test COMMENT "pass host test")
+add_dependencies(hayabusa pass_host_test)
 
 # The keyboard's two players and the players' pad remapping (input/padkeys.cpp), alone, with a keyboard of its own
 # (tests/padkeys_test.cpp, from doa-native: DOA's release ran it)

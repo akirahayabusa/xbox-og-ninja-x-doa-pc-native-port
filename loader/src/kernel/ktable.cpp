@@ -3,6 +3,7 @@
 #include "game_features.h"
 
 #include "kernel/kexports.h"
+#include "kernel/pass.h"
 #include "xbe.h"
 
 #include <cstring>
@@ -271,7 +272,7 @@ extern "C" uint64_t __stdcall rt_stub_called(uint32_t ordinal, const uint32_t *a
              sym_name(args[-1]).c_str());
     if (g_cfg.strict) {
         request_exit(2, "unimplemented kernel call (--strict)");
-        Sleep(INFINITE);
+        pass::stop_here();
     }
     uint32_t bytes = 0;
     if (e) {

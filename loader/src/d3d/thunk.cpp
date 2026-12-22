@@ -49,6 +49,9 @@ __declspec(naked) void span_leave_saved()
     }
 }
 
+const volatile uint8_t *g_exit_due;
+void *const *g_exit_call;
+
 void *const g_span_enter = (void *)&span_enter_saved, *const g_span_leave = (void *)&span_leave_saved;
 
 // call dword ptr [p]
@@ -146,6 +149,12 @@ void *first_call_gate(const Hle &h)
     return gate;
 }
 
+void thunk_exit_check(const volatile uint8_t *due, void *const *call)
+{
+    g_exit_due = due;
+    g_exit_call = call;
+}
+
 // Generate the thunk described in dispatch.h. Returns nullptr on a bad spec. `span`: a D3D library call, timed for the
 // engine's load meter (game_load.cpp).
 void *make_thunk(const Hle &h, bool span)
@@ -221,6 +230,14 @@ void *make_thunk(const Hle &h, bool span)
     }
     buf[n++] = 0x81; buf[n++] = 0xC4; // add esp, 128
     { uint32_t k = 128; memcpy(buf + n, &k, 4); n += 4; }
+    if (g_exit_due) {
+        buf[n++] = 0x80, buf[n++] = 0x3D; // cmp byte ptr [due], 0
+        const uint32_t due = (uint32_t)(uintptr_t)g_exit_due;
+        memcpy(buf + n, &due, 4), n += 4;
+        buf[n++] = 0x00;
+        buf[n++] = 0x74, buf[n++] = 6; // je: over the call
+        n += emit_call_ptr(buf + n, g_exit_call);
+    }
     if (stack_args) {
         buf[n++] = 0xC2; // ret imm16
         uint16_t r = (uint16_t)(stack_args * 4);

@@ -12,6 +12,7 @@
 #pragma once
 
 #include "common.h"
+#include "kernel/pass_rules.h"
 
 #include <atomic>
 #include <vector>
@@ -54,6 +55,18 @@ struct XThread {
     HANDLE hold_timer = nullptr;
     LARGE_INTEGER held_since = {}; // when it was kept back (the log's "let go after ... ms")
     volatile long held = 0;
+    PassThread pass;         // its place in the pass scheduler, and what it sleeps on there (kernel/pass.h)
+    HANDLE pass_go = nullptr;
+    int64_t pass_given = 0;   // --pass-trace: when its pass_go was set, whether by a game thread; how long it took to run, by
+    uint8_t pass_given_by = 0; // [0] another thread, [1] a game thread, [2] the pass's clock
+    int64_t pass_handoff_time[3] = {}, pass_handoff_longest[3] = {};
+    uint32_t pass_handoffs[3] = {};
+    int64_t delay_over_time = 0, delay_asked = 0; // --pass-trace: the delays' time beyond what was asked, what was asked
+    uint32_t delays = 0;
+    bool pass_owed = false;   // it waits for pass_go: each time it gets the pass then, the event is set once, and taken once
+    bool pass_frozen = false; // it lost the pass in the middle of the game's code: suspended there until it has it again
+    bool pass_host_work = false; // in a pass::HostWork (under the scheduler's lock): it may lose the pass and work on
+    uint32_t pass_floor = 0;  // its stack where the game's code began (--pass-check)
     // Its waits so far, and whether a read it started is done and waits for one of them to be told (kernel/k_file.cpp
     // read_after_wait)
     std::atomic<uint32_t> waits{0};
@@ -73,6 +86,7 @@ XThread *xthread_current();                // current context, creating one for 
 XThread *xthread_current_or_null();
 XThread *xthread_from_kthread(const void *kthread);
 XThread *xthread_from_handle(HANDLE h);
+XThread *xthread_by_tid(DWORD host_tid);
 void xthread_register(XThread *t);
 std::vector<XThread *> xthread_all();
 bool strict_thread_order(); // the game relies on the console's thread order and has it here (kernel/k_thread.cpp)

@@ -64,6 +64,7 @@ struct Config {
     bool tex_pool = true;      // --no-tex-pool: no textures made ahead (d3d/texture.cpp texture pool; comparisons, a way out)
     bool cri_shared_counts = false; // --cri-shared-counts: the CRI lock's count wrappers as the game has them (kernel/cri_lock.cpp)
     bool honour_boost_off = false; // --honour-boost-off: a game's KeSetDisableBoostThread is done on the host too (kernel/k_thread.cpp)
+    bool cri_idle_late_test = false; // --cri-idle-late-test (tests): that raise forced once (kernel/cri_lock.cpp)
     int cri_unlock_stall = 0;     // --cri-unlock-stall-test N (tests): leaving the CRI lock, a thread at 0 or below sleeps 3 ms
                                   // in the host, at most every N ms (kernel/cri_lock.cpp)
     int cri_unlock_stall_from = 0; // ... from this many seconds after a thread first left it
@@ -201,6 +202,10 @@ struct Config {
                                       // (kernel/k_thread.cpp PsCreateSystemThreadEx)
     bool creator_first = true; // --no-creator-first (comparison): a new game thread is let go at once, not kept suspended
                                // until its creator waits (kernel/k_thread.cpp hold_for_creator)
+    bool pass_trace = false;     // --pass-trace (tests): the pass scheduler's timings to the log (kernel/pass.cpp dump)
+    bool pass_check = false;     // --pass-check (diagnosis): threads that run without the pass, host code under one it interrupts
+    int stall_test = 0;          // --stall-test N (tests): a thread above 0 sleeps 3 ms in the host in a change of its priority, at most every N ms
+    bool pass_scheduler = false; // hayabusa.ini pass_scheduler / --pass-scheduler: which game thread runs is the console's rules' choice (kernel/pass.h)
     bool file_attr_mask = true; // --no-file-attr-mask (comparison): a file's attributes go to Windows as the game gave them
                                 // (kernel/k_file.cpp NtCreateFile; Windows refuses bits the console's kernel ignores)
     bool thread_yield_test = false; // --thread-yield-after-create (tests): the creator gives up the rest of its time right

@@ -1,12 +1,15 @@
 // Synchronization.
 //
-// Handle-based objects (NtCreateEvent, NtCreateSemaphore) are real Windows objects.
+// Handle-based objects (NtCreateEvent, NtCreateSemaphore) are real Windows objects; with the pass scheduler the port's own
+// (kernel/handles.h).
 // Dispatcher objects that live in Xbox memory (KEVENT, KTIMER, KSEMAPHORE, critical sections) keep their
 // state in the Xbox structure (SignalState is the truth, game code may read or write it directly); a host
 // event per object address is only used to wake waiters.
 #include "image.h"
+#include "kernel/handles.h"
 #include "kernel/kexports.h"
 #include "kernel/nt.h"
+#include "kernel/pass.h"
 #include "xthread.h"
 
 #include <algorithm>
@@ -103,9 +106,32 @@ NTSTATUS wait_result(DWORD r)
 
 } // namespace
 
+// A wait on Windows' objects, `wait` called with its timeout. With the pass scheduler: once without waiting; the pass is
+// given up only where it has to wait
+template <class F> static NTSTATUS host_wait(LARGE_INTEGER *timeout, F wait)
+{
+    if (!pass::on()) return wait(timeout);
+    LARGE_INTEGER now = {};
+    NTSTATUS s = wait(&now);
+    if (s != XSTATUS_TIMEOUT || (timeout && !timeout->QuadPart)) {
+        pass::wait_satisfied();
+        return s;
+    }
+    pass::HostWait given_up;
+    s = wait(timeout);
+    if (s == XSTATUS_TIMEOUT) given_up.increment = 0;
+    return s;
+}
+
 // The KEVENT for an event handle (ObReferenceObjectByHandle), made on first use
 void *ksync_event_object(HANDLE handle)
 {
+    if (pass::on()) {
+        std::shared_ptr<handles::Object> object;
+        if (handles::get(handle, XOBJ_EVENT_NOTIFICATION, object)) return nullptr;
+        new std::shared_ptr<handles::Object>(object); // never freed: kernel-mode code may hold it after the handle is closed
+        return object->body;
+    }
     EnterCriticalSection(&g_disp);
     auto it = g_event_proxy.find(handle);
     XKEVENT *e = it != g_event_proxy.end() ? it->second : nullptr;
@@ -124,8 +150,21 @@ void *ksync_event_object(HANDLE handle)
     return e;
 }
 
+void ksync_set_event(HANDLE event)
+{
+    if (!pass::on()) {
+        SetEvent(event);
+    } else if (auto object = handles::find(event)) {
+        pass::set_event(object->body, 1);
+    } else { // no event of the program's: nobody knows of it but Windows
+        KNOTE_ONCE("the port signals a handle %p that is not the program's event", event);
+        SetEvent(event);
+    }
+}
+
 void ksync_handle_duplicated(HANDLE from, HANDLE to)
 {
+    if (pass::on()) return handles::duplicated(from, to);
     EnterCriticalSection(&g_disp);
     auto it = g_event_type.find(from);
     if (it != g_event_type.end()) {
@@ -137,6 +176,7 @@ void ksync_handle_duplicated(HANDLE from, HANDLE to)
 
 void ksync_handle_closed(HANDLE handle)
 {
+    if (pass::on()) return handles::closed(handle);
     EnterCriticalSection(&g_disp);
     g_event_type.erase(handle);
     auto it = g_event_proxy.find(handle);
@@ -160,11 +200,15 @@ NTSTATUS ksync_wait_object(void *object, bool alertable, const LARGE_INTEGER *ti
 {
     kthread_waits();
     auto *h = (XDISPATCHER_HEADER *)object;
-    if (HANDLE ph = proxy_handle(object)) return wait_result(WaitForSingleObjectEx(ph, ktimeout_ms(timeout), alertable));
+    auto wait_handle = [&](HANDLE handle) {
+        return host_wait((LARGE_INTEGER *)timeout, [&](LARGE_INTEGER *t) { return wait_result(WaitForSingleObjectEx(handle, ktimeout_ms(t), alertable)); });
+    };
+    if (HANDLE ph = proxy_handle(object)) return wait_handle(ph);
     if (h->Type == XOBJ_THREAD) {
         if (XThread *t = xthread_from_kthread(object))
-            return wait_result(WaitForSingleObjectEx(t->host_handle, ktimeout_ms(timeout), alertable));
+            return wait_handle(t->host_handle);
     }
+    if (pass::on()) return pass::wait_object(object, alertable, timeout);
     DWORD ms = ktimeout_ms(timeout);
     // the deadline on a 1 ms clock: on GetTickCount64 (~15.6 ms steps) a 1-2 ms timeout ran until the next step.
     // The game's and XAPI's own KeWaitForSingleObject calls all wait without a timeout (docs/07 #6).
@@ -193,9 +237,14 @@ NTSTATUS ksync_wait_object(void *object, bool alertable, const LARGE_INTEGER *ti
     }
 }
 
-void ksync_signal_object(void *object)
+void ksync_signal_object(void *object, int increment)
 {
     auto *h = (XDISPATCHER_HEADER *)object;
+    if (pass::on()) {
+        if (h->Type == XOBJ_TIMER_NOTIFICATION || h->Type == XOBJ_TIMER_SYNCHRONIZATION) pass::timer_expired(object);
+        else pass::set_event(object, increment);
+        return;
+    }
     EnterCriticalSection(&g_disp);
     h->SignalState = 1;
     g_gen[object]++;
@@ -210,6 +259,11 @@ NTSTATUS __stdcall NtCreateEvent(HANDLE *EventHandle, XOBJECT_ATTRIBUTES *Object
                                  BOOLEAN InitialState)
 {
     std::string name = oa_name(ObjectAttributes);
+    if (pass::on()) {
+        KTRACE("%p, '%s', %u, %u", EventHandle, name.c_str(), EventType, InitialState);
+        return handles::create(EventHandle, (uint8_t)(EventType == 0 ? XOBJ_EVENT_NOTIFICATION : XOBJ_EVENT_SYNCHRONIZATION),
+                               InitialState != 0, 0, false, name);
+    }
     HANDLE h = CreateEventA(nullptr, EventType == 0 /* NotificationEvent = manual reset */, InitialState,
                             name.empty() ? nullptr : name.c_str());
     DWORD err = GetLastError();
@@ -225,6 +279,13 @@ NTSTATUS __stdcall NtCreateEvent(HANDLE *EventHandle, XOBJECT_ATTRIBUTES *Object
 NTSTATUS __stdcall NtSetEvent(HANDLE EventHandle, int32_t *PreviousState)
 {
     KTRACE("%p", EventHandle);
+    if (pass::on()) {
+        std::shared_ptr<handles::Object> object;
+        if (NTSTATUS s = handles::get(EventHandle, XOBJ_EVENT_NOTIFICATION, object)) return s;
+        const int32_t before = pass::set_event(object->body, 1); // 0x80013200
+        if (PreviousState) *PreviousState = before;
+        return XSTATUS_SUCCESS;
+    }
     LONG prev = 0;
     NTSTATUS s = host::NtSetEvent(EventHandle, &prev);
     if (PreviousState) *PreviousState = prev;
@@ -234,6 +295,12 @@ NTSTATUS __stdcall NtSetEvent(HANDLE EventHandle, int32_t *PreviousState)
 NTSTATUS __stdcall NtClearEvent(HANDLE EventHandle)
 {
     KTRACE("%p", EventHandle);
+    if (pass::on()) {
+        std::shared_ptr<handles::Object> object;
+        const NTSTATUS s = handles::get(EventHandle, XOBJ_EVENT_NOTIFICATION, object);
+        if (!s) object->header()->SignalState = 0;
+        return s;
+    }
     return ResetEvent(EventHandle) ? XSTATUS_SUCCESS : XSTATUS_INVALID_HANDLE;
 }
 
@@ -242,6 +309,10 @@ NTSTATUS __stdcall NtClearEvent(HANDLE EventHandle)
 NTSTATUS __stdcall NtCreateMutant(HANDLE *MutantHandle, XOBJECT_ATTRIBUTES *ObjectAttributes, BOOLEAN InitialOwner)
 {
     std::string name = oa_name(ObjectAttributes);
+    if (pass::on()) {
+        KTRACE("%p, '%s', %u", MutantHandle, name.c_str(), InitialOwner);
+        return handles::create(MutantHandle, XOBJ_MUTANT, InitialOwner ? 0 : 1, 0, InitialOwner != 0, name);
+    }
     HANDLE h = CreateMutexA(nullptr, InitialOwner, name.empty() ? nullptr : name.c_str());
     DWORD err = GetLastError();
     KTRACE("%p, '%s', %u) -> %p (", MutantHandle, name.c_str(), InitialOwner, h);
@@ -253,6 +324,14 @@ NTSTATUS __stdcall NtCreateMutant(HANDLE *MutantHandle, XOBJECT_ATTRIBUTES *Obje
 NTSTATUS __stdcall NtReleaseMutant(HANDLE MutantHandle, int32_t *PreviousCount)
 {
     KTRACE("%p", MutantHandle);
+    if (pass::on()) {
+        std::shared_ptr<handles::Object> object;
+        if (NTSTATUS s = handles::get(MutantHandle, XOBJ_MUTANT, object)) return s;
+        int32_t before;
+        const NTSTATUS s = pass::release_mutant(object->body, before);
+        if (!s && PreviousCount) *PreviousCount = before;
+        return s;
+    }
     if (PreviousCount) *PreviousCount = 0;
     return ReleaseMutex(MutantHandle) ? XSTATUS_SUCCESS : 0xC0000046 /* STATUS_MUTANT_NOT_OWNED */;
 }
@@ -261,6 +340,11 @@ NTSTATUS __stdcall NtCreateSemaphore(HANDLE *SemaphoreHandle, XOBJECT_ATTRIBUTES
                                      int32_t MaximumCount)
 {
     std::string name = oa_name(ObjectAttributes);
+    if (pass::on()) {
+        KTRACE("%p, '%s', %d, %d", SemaphoreHandle, name.c_str(), InitialCount, MaximumCount);
+        if (MaximumCount <= 0 || InitialCount < 0 || InitialCount > MaximumCount) return XSTATUS_INVALID_PARAMETER;
+        return handles::create(SemaphoreHandle, XOBJ_SEMAPHORE, InitialCount, MaximumCount, false, name);
+    }
     HANDLE h = CreateSemaphoreA(nullptr, InitialCount, MaximumCount, name.empty() ? nullptr : name.c_str());
     KTRACE("%p, '%s', %d, %d) -> %p (", SemaphoreHandle, name.c_str(), InitialCount, MaximumCount, h);
     if (!h) return XSTATUS_INVALID_PARAMETER;
@@ -271,6 +355,15 @@ NTSTATUS __stdcall NtCreateSemaphore(HANDLE *SemaphoreHandle, XOBJECT_ATTRIBUTES
 NTSTATUS __stdcall NtReleaseSemaphore(HANDLE SemaphoreHandle, int32_t ReleaseCount, int32_t *PreviousCount)
 {
     KTRACE("%p, %d", SemaphoreHandle, ReleaseCount);
+    if (pass::on()) {
+        if (ReleaseCount <= 0) return XSTATUS_INVALID_PARAMETER; // 0x800135D5
+        std::shared_ptr<handles::Object> object;
+        if (NTSTATUS s = handles::get(SemaphoreHandle, XOBJ_SEMAPHORE, object)) return s;
+        int32_t before;
+        const NTSTATUS s = pass::release_semaphore(object->body, 1, ReleaseCount, before);
+        if (!s && PreviousCount) *PreviousCount = before;
+        return s;
+    }
     LONG prev = 0;
     NTSTATUS s = host::NtReleaseSemaphore(SemaphoreHandle, ReleaseCount, &prev);
     if (PreviousCount) *PreviousCount = prev;
@@ -281,14 +374,18 @@ NTSTATUS __stdcall NtWaitForSingleObject(HANDLE Handle, BOOLEAN Alertable, LARGE
 {
     KTRACE("%p, %u, %lld", Handle, Alertable, Timeout ? Timeout->QuadPart : -1LL);
     kthread_waits();
-    return host::NtWaitForSingleObject(Handle, Alertable, Timeout);
+    NTSTATUS s;
+    if (pass::on() && handles::wait(&Handle, 1, false, Alertable != 0, Timeout, s)) return s;
+    return host_wait(Timeout, [&](LARGE_INTEGER *t) { return host::NtWaitForSingleObject(Handle, Alertable, t); });
 }
 
 NTSTATUS __stdcall NtWaitForSingleObjectEx(HANDLE Handle, uint8_t WaitMode, BOOLEAN Alertable, LARGE_INTEGER *Timeout)
 {
     KTRACE("%p, %u, %u, %lld", Handle, WaitMode, Alertable, Timeout ? Timeout->QuadPart : -1LL);
     kthread_waits();
-    return host::NtWaitForSingleObject(Handle, Alertable, Timeout);
+    NTSTATUS s;
+    if (pass::on() && handles::wait(&Handle, 1, false, Alertable != 0, Timeout, s)) return s;
+    return host_wait(Timeout, [&](LARGE_INTEGER *t) { return host::NtWaitForSingleObject(Handle, Alertable, t); });
 }
 
 // Ninja Gaiden Black's bundled NES / SNES programs (NinjaTomoe.xbe, NinjaTrilogy.xbe) import it; Xbox WaitAll = 0 and
@@ -298,12 +395,18 @@ NTSTATUS __stdcall NtWaitForMultipleObjectsEx(uint32_t Count, HANDLE *Handles, u
 {
     KTRACE("%u, %p, %u, %u, %u, %lld", Count, Handles, WaitType, WaitMode, Alertable, Timeout ? Timeout->QuadPart : -1LL);
     kthread_waits();
-    return host::NtWaitForMultipleObjects(Count, Handles, (int)WaitType, Alertable, Timeout);
+    if (pass::on()) {
+        if (!Count || Count > 64 || WaitType > 1) return XSTATUS_INVALID_PARAMETER; // 0x8002123D
+        NTSTATUS s;
+        if (handles::wait(Handles, Count, WaitType == 0, Alertable != 0, Timeout, s)) return s;
+    }
+    return host_wait(Timeout, [&](LARGE_INTEGER *t) { return host::NtWaitForMultipleObjects(Count, Handles, (int)WaitType, Alertable, t); });
 }
 
 int32_t __stdcall KeSetEvent(XKEVENT *Event, int32_t Increment, BOOLEAN Wait)
 {
     KTRACE("%p, %d, %u", Event, Increment, Wait);
+    if (pass::on()) return pass::set_event(Event, Increment);
     EnterCriticalSection(&g_disp);
     int32_t prev = Event->Header.SignalState;
     Event->Header.SignalState = 1;
@@ -446,7 +549,8 @@ void __stdcall RtlEnterCriticalSection(XRTL_CRITICAL_SECTION *cs)
         return;
     }
     kthread_waits();
-    WaitForSingleObject(cs_event(cs), INFINITE);
+    if (pass::on()) pass::wait_object(&cs->Synchronization, false, nullptr); // the console's own way (0x80023410 on)
+    else WaitForSingleObject(cs_event(cs), INFINITE);
     cs->OwningThread = me;
     cs->RecursionCount = 1;
 }
@@ -459,7 +563,9 @@ void __stdcall RtlLeaveCriticalSection(XRTL_CRITICAL_SECTION *cs)
         return;
     }
     cs->OwningThread = nullptr;
-    if (InterlockedDecrement((volatile LONG *)&cs->LockCount) >= 0) SetEvent(cs_event(cs));
+    if (InterlockedDecrement((volatile LONG *)&cs->LockCount) < 0) return;
+    if (pass::on()) pass::set_event(&cs->Synchronization, 1); // KeSetEvent(cs, 1), 0x8002344B
+    else SetEvent(cs_event(cs));
 }
 
 // nxdk programs (the Insignia Setup Assistant) make and release these themselves; waits go through KeWaitFor*
@@ -485,6 +591,13 @@ void __stdcall KeInitializeSemaphore(XKSEMAPHORE *Semaphore, int32_t Count, int3
 int32_t __stdcall KeReleaseSemaphore(XKSEMAPHORE *Semaphore, int32_t Increment, int32_t Adjustment, BOOLEAN Wait)
 {
     KTRACE("%p, %d, %d, %u", Semaphore, Increment, Adjustment, Wait);
+    if (pass::on()) {
+        int32_t before;
+        if (pass::release_semaphore(Semaphore, Increment, Adjustment, before))
+            KNOTE_ONCE("KeReleaseSemaphore(%p, %d) over its limit %d: the console raises an exception", Semaphore, Adjustment,
+                       Semaphore->Limit);
+        return before;
+    }
     EnterCriticalSection(&g_disp);
     int32_t prev = Semaphore->Header.SignalState;
     Semaphore->Header.SignalState = prev + Adjustment;

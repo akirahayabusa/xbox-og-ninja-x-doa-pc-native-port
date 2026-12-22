@@ -5,6 +5,7 @@
 #include "game_features.h"
 #include "games/games.h"
 #include "kernel/kexports.h"
+#include "kernel/pass.h"
 #include "net/nvnet.h"
 #include "d3d/draw.h"
 #include "nv2a_display.h"
@@ -499,12 +500,12 @@ void __stdcall HalReturnToFirmware(uint32_t Routine)
 {
     logf("[k] HalReturnToFirmware(%u): the game asked to leave (0 halt, 1 reboot, 2 quick reboot, 3 fatal error), from %s", Routine,
          xd3d::callers_of((const uint32_t *)_AddressOfReturnAddress()).c_str());
-    if (dashboard_back("it asked to leave")) Sleep(INFINITE); // the port's Xbox Live dashboard: back to the game
+    if (dashboard_back("it asked to leave")) pass::stop_here(); // the port's Xbox Live dashboard: back to the game
     // a program without a build profile (the Insignia Setup Assistant's Quit), or the Xbox Live dashboard opened on its own
     // (the launcher's; from a game it went back above): it ends, as a tool does
     if (running_unknown() || running_program(Program::Dashboard)) {
         request_exit(0, "the program quit");
-        Sleep(INFINITE);
+        pass::stop_here();
     }
     if (LaunchDataPage && (Routine == 1 || Routine == 2)) {
         const char *path = (const char *)LaunchDataPage->Header + 8;
@@ -541,17 +542,17 @@ void __stdcall HalReturnToFirmware(uint32_t Routine)
                           "The game asks for the title update on the hard disk (" + narrow(tu.path) + "), which the port does not run: " +
                           tu.why + ". Delete that update (the $u folder) and start again to update online, or report this build.");
                 request_exit(1, "the game asks for a title update the port does not run");
-                Sleep(INFINITE);
+                pass::stop_here();
             }
         }
         if (!xbe.empty() && GetFileAttributesW(xbe.c_str()) != INVALID_FILE_ATTRIBUTES && relaunch(xbe)) {
             request_exit(0, "XLaunchNewImage");
-            Sleep(INFINITE);
+            pass::stop_here();
         }
     }
     if ((Routine == 1 || Routine == 2) && dashboard_open()) { // the port's Xbox Live dashboard when it can run
         request_exit(0, "XLaunchNewImage to the dashboard");
-        Sleep(INFINITE);
+        pass::stop_here();
     }
     if (Routine == 1 || Routine == 2) {
         // No title to launch: the console goes to the dashboard (Ninja Gaiden Black's Ranking > "new user" asks for
@@ -563,7 +564,7 @@ void __stdcall HalReturnToFirmware(uint32_t Routine)
         // on for ever)
         if (!running_program(Program::Boot) && GetFileAttributesW(main_xbe.c_str()) != INVALID_FILE_ATTRIBUTES && relaunch(main_xbe, false)) {
             request_exit(0, "back from the dashboard");
-            Sleep(INFINITE);
+            pass::stop_here();
         }
     }
     if (LaunchDataPage) {
@@ -573,14 +574,14 @@ void __stdcall HalReturnToFirmware(uint32_t Routine)
     }
     log_stack_trace((const uint32_t *)_AddressOfReturnAddress());
     request_exit(Routine == 3 ? 1 : 0, "HalReturnToFirmware");
-    Sleep(INFINITE);
+    pass::stop_here();
 }
 
 void __stdcall HalInitiateShutdown()
 {
     logf("[k] HalInitiateShutdown()");
     request_exit(0, "HalInitiateShutdown");
-    Sleep(INFINITE);
+    pass::stop_here();
 }
 
 void __fastcall IofCompleteRequest(void *Irp, char PriorityBoost) { KTRACE("%p, %d", Irp, PriorityBoost); }
@@ -589,9 +590,9 @@ void __stdcall KeBugCheck(uint32_t BugCheckCode)
 {
     logf("[k] KeBugCheck(0x%08x)", BugCheckCode);
     log_stack_trace((const uint32_t *)_AddressOfReturnAddress());
-    if (dashboard_back("KeBugCheck")) Sleep(INFINITE);
+    if (dashboard_back("KeBugCheck")) pass::stop_here();
     request_exit(4, "KeBugCheck");
-    Sleep(INFINITE);
+    pass::stop_here();
 }
 
 // --- interrupts: recorded, never delivered (GPU/APU interrupts belong to the libraries being replaced) ---

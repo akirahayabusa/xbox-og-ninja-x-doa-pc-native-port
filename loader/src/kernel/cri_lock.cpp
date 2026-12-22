@@ -54,6 +54,7 @@
 #include "common.h"
 #include "kernel/kexports.h"
 #include "kernel/nt.h"
+#include "kernel/pass.h"
 #include "xthread.h"
 
 #include <atomic>
@@ -61,15 +62,35 @@
 #include <condition_variable>
 #include <initializer_list>
 #include <mutex>
+#include <utility>
 
 namespace {
 
+XKEVENT g_left = {{XOBJ_EVENT_SYNCHRONIZATION}}; // the pass scheduler's way to wait for it
 std::mutex g_m;
 std::condition_variable g_free;
 std::atomic<DWORD> g_owner; // set and cleared under g_m
 int g_depth;                 // only the owner touches it
 int g_priority;              // the owner's, before it entered
 thread_local int t_passed;   // entered without owning it (below)
+
+// The lock is free now, or `me` has waited a second for it. With the pass scheduler only the thread that holds the pass comes
+// here, and only one that waits in the middle of it leaves it taken
+bool take_lock(DWORD me)
+{
+    if (pass::on()) {
+        LARGE_INTEGER second;
+        second.QuadPart = -10000000;
+        while (g_owner)
+            if (pass::wait_object(&g_left, false, &second) == XSTATUS_TIMEOUT) return false;
+        g_owner = me;
+        return true;
+    }
+    std::unique_lock<std::mutex> lk(g_m);
+    if (!g_free.wait_for(lk, std::chrono::seconds(1), [] { return !g_owner; })) return false;
+    g_owner = me;
+    return true;
+}
 
 // As the library's own: first above every other thread, then the lock. The other way round a thread of the lowest priority
 // could have the lock and not yet the priority, lose the CPU to the main thread, and leave the sound servers waiting here
@@ -88,18 +109,14 @@ void __cdecl cri_lock(void *)
     XThread *t = xthread_current();
     const int was = t->base_priority;
     xk::KeSetBasePriorityThread(xthread_kthread(t), 16);
-    {
-        std::unique_lock<std::mutex> lk(g_m);
-        // The original lets a thread in whenever it runs at all. One the holder waits for would hang here, so it passes too
-        if (g_free.wait_for(lk, std::chrono::seconds(1), [] { return !g_owner; })) {
-            g_owner = me;
-            g_depth = 1;
-            g_priority = was;
-            return;
-        }
-        t_passed = 1;
-        KNOTE_ONCE("CRI lock: held for a second by thread %lu, thread %lu goes on without it", g_owner.load(), me);
+    if (take_lock(me)) {
+        g_depth = 1;
+        g_priority = was;
+        return;
     }
+    // The original lets a thread in whenever it runs at all. One the holder waits for would hang here, so it passes too
+    t_passed = 1;
+    KNOTE_ONCE("CRI lock: held for a second by thread %lu, thread %lu goes on without it", g_owner.load(), me);
     xk::KeSetBasePriorityThread(xthread_kthread(t), was);
 }
 
@@ -116,16 +133,19 @@ void __cdecl cri_unlock(void *)
         std::lock_guard<std::mutex> lk(g_m);
         g_owner = 0;
     }
-    g_free.notify_one();
+    if (pass::on()) pass::set_event(&g_left, 0);
+    else g_free.notify_one();
     xk::KeSetBasePriorityThread(xthread_kthread(xthread_current()), priority);
     // --cri-unlock-stall-test: what a thread does right after it left the lock may then come after a sound server's pass.
     // On the console the main thread can lose the CPU there too (a server woken by the vblank), but a read it started is
-    // not done for milliseconds (docs/50)
+    // not done for milliseconds (docs/50). With the pass scheduler the stall gives up the pass (a host Sleep keeps it, and
+    // no other game thread would run meanwhile: the window stayed shut, 2026-12-22, 7 runs of 2048 stalls)
     static const uint32_t started = GetTickCount();
     if (g_cfg.cri_unlock_stall && priority <= 0 && GetTickCount() - started >= (uint32_t)g_cfg.cri_unlock_stall_from * 1000) {
         static std::atomic<uint32_t> last{0}, count{0};
         uint32_t was = last, now = GetTickCount();
         if (now - was >= (uint32_t)g_cfg.cri_unlock_stall && last.compare_exchange_strong(was, now)) {
+            pass::HostWait away(0); // (nothing without the scheduler)
             Sleep(g_cfg.cri_unlock_stall_ms);
             if (const uint32_t n = ++count; n <= 20 || !(n & (n - 1))) logf("[k] note: CRI unlock stall test: stall %u", n);
         }
@@ -136,11 +156,33 @@ const volatile uint32_t *g_idle_flag;   // 1: a thread waits for a pass
 const volatile int32_t *g_idle_priority; // the thread's own
 int(__cdecl *g_idle_pass)();
 
+// --cri-idle-late-test (tests): the main thread's raise comes late once, as it did on the host (above): "idle to 16; resume
+// it" after the idle thread was done. Forced in the idle thread itself: once it has served a request (the flag cleared),
+// its own lowering (DOAX 0x189E1C) and its own suspend (0x189E3D) are skipped once, so it goes on at 16 with the flag 0
+XThread *g_idle_thread;
+bool g_late_done, g_late_skip_suspend;
 int __cdecl idle_pass()
 {
     XThread *t = xthread_current();
     const int own = *g_idle_priority;
-    if (!*g_idle_flag && t->base_priority > own) {
+    g_idle_thread = t;
+    if (g_cfg.pass_trace && pass::on() && *g_idle_flag) { // --pass-trace: did a pass asked for lose the CPU in its middle?
+        // Both ways back count: a wait's (the hand-offs) and a stop's in the game's code (the rules' ready time: thawed,
+        // not handed off)
+        const auto given = [t] {
+            return (int64_t)t->pass_handoffs[0] + t->pass_handoffs[1] + t->pass_handoffs[2] + t->pass.ready_time;
+        };
+        const int64_t before = given();
+        const int more = g_idle_pass();
+        static uint32_t asked, lost;
+        asked++;
+        if (given() != before) lost++;
+        if (given() != before || asked % 100 == 1)
+            logf("[pass] CRI idle thread: %u passes asked for, %u lost the CPU in the middle%s", asked, lost,
+                 given() != before ? " (this one)" : "");
+        return more;
+    }
+    if (g_cfg.cri_idle_lowered && !*g_idle_flag && t->base_priority > own) {
         KNOTE_ONCE("CRI idle thread: raised to %d after it was done, back to %d", t->base_priority, own);
         xk::KeSetBasePriorityThread(xthread_kthread(t), own);
     }
@@ -251,7 +293,7 @@ bool install_cri_lock(const BuildProfile &profile)
 // r; jne", then, in either order, "mov [flag], 0" and "mov ecx, [its priority]; mov edx, [its handle]; push ecx; push edx"
 void install_cri_idle(uint32_t text, uint32_t size)
 {
-    if (!g_cfg.cri_idle_lowered || size < 128) return;
+    if ((!g_cfg.cri_idle_lowered && !g_cfg.cri_idle_late_test) || size < 128) return;
     const uint8_t *const code = (const uint8_t *)(uintptr_t)text, *const end = code + size - 64;
     const uint8_t *found = nullptr;
     int hits = 0;
@@ -279,5 +321,19 @@ void install_cri_idle(uint32_t text, uint32_t size)
         return;
     }
     patch_rel32((uint32_t)(uintptr_t)found, 0xE8, (void *)&idle_pass);
-    logf("kernel: the CRI idle thread (its pass called at 0x%08x) gives back a priority given too late", (uint32_t)(uintptr_t)found);
+    logf(g_cfg.cri_idle_lowered ? "kernel: the CRI idle thread (its pass called at 0x%08x) gives back a priority given too late"
+                                : "kernel: the CRI idle thread's pass (called at 0x%08x) hooked for --cri-idle-late-test only",
+         (uint32_t)(uintptr_t)found);
+}
+
+bool cri_idle_late_test(bool suspend, int priority)
+{
+    if (!g_cfg.cri_idle_late_test) return false;
+    XThread *const me = xthread_current_or_null();
+    if (!me || me != g_idle_thread) return false;
+    if (suspend) return std::exchange(g_late_skip_suspend, false);
+    if (g_late_done || priority != *g_idle_priority || me->base_priority != 16 || *g_idle_flag) return false;
+    g_late_done = g_late_skip_suspend = true;
+    logf("TEST: the CRI idle thread stays at 16 and goes on after it was done, the flag 0 (--cri-idle-late-test)");
+    return true;
 }

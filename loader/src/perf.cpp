@@ -68,6 +68,12 @@ std::atomic<uint32_t> g_draws, g_verts, g_vbytes, g_tex_uploads, g_tex_bytes, g_
 thread_local Scope *t_top;
 
 // ---- recording (render thread) ----
+// --pass-trace: where the render thread's time off the CPU went (frames.csv ready_ms ... present_cpu_ms)
+uint64_t g_own_last, g_present_cyc, g_draw_cyc;
+int64_t g_draw_wall, g_ready_last;
+thread_local int t_draw_depth;
+thread_local int64_t t_draw_q0;
+thread_local uint64_t t_draw_c0;
 struct Frame {
     float t;              // ms since the start, at the end of the frame
     float work;           // ms from the previous Present to this Swap (game code + port + driver)
@@ -75,6 +81,9 @@ struct Frame {
     float present;        // ms from the vblank to the end of Present (gamma/AA passes, Present)
     float cat[kCatCount]; // ms per category (exclusive)
     float others_kcyc;    // CPU of the other game threads during the frame, in 1000s of cycles
+    float own_kcyc;       // ... and the render thread's own: what is left of the frame's time, nobody of the game used
+    float ready, draw_wall, draw_kcyc, present_kcyc; // --pass-trace: ms it could run without the pass (and until it ran
+                          // once given it); ms in the outermost draw calls and their CPU; the Present's CPU
     uint32_t draws, verts, vbytes, tex_uploads, tex_bytes;
     uint32_t compiles;  // D3DCompile runs started (on this thread or a compile thread): shaders made new
     uint32_t cache_hits; // shaders the shader cache had instead (the seed, an earlier run, a compile thread, this run)
@@ -201,60 +210,6 @@ void sampler_main()
 }
 
 // ---- threads ----
-uint32_t thread_affinity(HANDLE h)
-{
-    struct Tbi {
-        LONG exit_status;
-        void *teb;
-        void *pid, *tid;
-        ULONG_PTR affinity;
-        LONG priority, base_priority;
-    } tbi = {};
-    using Query = LONG(NTAPI *)(HANDLE, int, void *, ULONG, ULONG *);
-    static auto query = (Query)GetProcAddress(GetModuleHandleW(L"ntdll.dll"), "NtQueryInformationThread");
-    return query && query(h, 0 /* ThreadBasicInformation */, &tbi, sizeof tbi, nullptr) >= 0 ? (uint32_t)tbi.affinity : 0;
-}
-
-std::string thread_name(DWORD tid, bool *game)
-{
-    *game = false;
-    for (XThread *t : xthread_all())
-        if (t->host_tid == tid) {
-            *game = true;
-            return t->name[0] ? t->name : "game thread";
-        }
-    using GetDesc = HRESULT(WINAPI *)(HANDLE, PWSTR *);
-    static auto get_desc = (GetDesc)GetProcAddress(GetModuleHandleW(L"kernel32.dll"), "GetThreadDescription");
-    std::string name;
-    if (get_desc)
-        if (HANDLE h = OpenThread(THREAD_QUERY_LIMITED_INFORMATION, FALSE, tid)) {
-            PWSTR d = nullptr;
-            if (SUCCEEDED(get_desc(h, &d)) && d) {
-                name = narrow(d);
-                LocalFree(d);
-            }
-            CloseHandle(h);
-        }
-    if (name.empty()) { // name it after the module its start address is in (driver, audio, runtime threads)
-        name = "host thread";
-        using Query = LONG(NTAPI *)(HANDLE, int, void *, ULONG, ULONG *);
-        static auto query = (Query)GetProcAddress(GetModuleHandleW(L"ntdll.dll"), "NtQueryInformationThread");
-        if (HANDLE h = OpenThread(THREAD_QUERY_INFORMATION, FALSE, tid)) {
-            void *start = nullptr;
-            HMODULE m = nullptr;
-            wchar_t path[MAX_PATH];
-            if (query && query(h, 9 /* ThreadQuerySetWin32StartAddress */, &start, sizeof start, nullptr) >= 0 && start &&
-                GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT, (LPCWSTR)start, &m) &&
-                GetModuleFileNameW(m, path, MAX_PATH)) {
-                std::wstring w = path;
-                name += " (" + narrow(w.substr(w.find_last_of(L"\\/") + 1)) + ")";
-            }
-            CloseHandle(h);
-        }
-    }
-    return name;
-}
-
 void snapshot_threads(std::vector<ThreadCpu> &list, bool end)
 {
     HANDLE snap = CreateToolhelp32Snapshot(TH32CS_SNAPTHREAD, 0);
@@ -270,7 +225,7 @@ void snapshot_threads(std::vector<ThreadCpu> &list, bool end)
             t.h = OpenThread(THREAD_QUERY_INFORMATION | THREAD_QUERY_LIMITED_INFORMATION, FALSE, t.tid);
             if (!t.h) t.h = OpenThread(THREAD_QUERY_LIMITED_INFORMATION, FALSE, t.tid);
             if (!t.h) continue;
-            t.name = thread_name(t.tid, &t.game);
+            t.name = game_cpu::thread_name(t.tid, &t.game);
             t.render = t.tid == g_render_tid;
             if (!end) QueryThreadCycleTime(t.h, &t.c0); // threads created while recording start from 0
             list.push_back(t);
@@ -278,7 +233,7 @@ void snapshot_threads(std::vector<ThreadCpu> &list, bool end)
         }
         if (end) {
             QueryThreadCycleTime(it->h, &it->c1);
-            it->affinity = thread_affinity(it->h);
+            it->affinity = game_cpu::thread_affinity(it->h);
         }
     }
     CloseHandle(snap);
@@ -351,7 +306,7 @@ void det_threads_frame(uint32_t frame)
                             continue;
                         known.push_back(tid);
                         bool game;
-                        std::string name = thread_name(tid, &game);
+                        std::string name = game_cpu::thread_name(tid, &game);
                         if (game) continue; // the game's own threads are counted elsewhere (others_delta)
                         HANDLE h = OpenThread(THREAD_QUERY_LIMITED_INFORMATION, FALSE, tid);
                         if (!h) continue;
@@ -550,13 +505,14 @@ void write_report(Recording *r)
     if (FILE *f = _wfopen((dir + L"\\frames.csv").c_str(), L"w")) {
         fprintf(f, "frame,t_ms,vblanks,late,cpu_ms,work_ms,present_ms,pace_ms,draw_ms,convert_ms,texture_ms,compile_ms,rtcopy_ms,"
                    "other_game_threads_ms,draws,vertices,vertex_kb,texture_uploads,texture_kb,compiles,rt_copies,render_w,render_h,"
-                   "shader_cache_hits\n");
+                   "shader_cache_hits,render_thread_ms,ready_ms,draw_wall_ms,draw_cpu_ms,present_cpu_ms\n");
         for (size_t i = 0; i < F.size(); i++) {
             const Frame &x = F[i];
-            fprintf(f, "%zu,%.2f,%u,%d,%.3f,%.3f,%.3f,%.3f,%.3f,%.3f,%.3f,%.3f,%.3f,%.3f,%u,%u,%.1f,%u,%.1f,%u,%u,%u,%u,%u\n", i, x.t, x.vblanks,
+            fprintf(f, "%zu,%.2f,%u,%d,%.3f,%.3f,%.3f,%.3f,%.3f,%.3f,%.3f,%.3f,%.3f,%.3f,%u,%u,%.1f,%u,%.1f,%u,%u,%u,%u,%u,%.3f,%.3f,%.3f,%.3f,%.3f\n", i, x.t, x.vblanks,
                     x.vblanks > x.interval ? 1 : 0, x.work + x.present, x.work, x.present, x.pace, x.cat[kDraw], x.cat[kConvert],
                     x.cat[kTexture], x.cat[kCompile], x.cat[kRtCopy], x.others_kcyc * kcyc_ms, x.draws, x.verts, x.vbytes / 1024.0,
-                    x.tex_uploads, x.tex_bytes / 1024.0, x.compiles, x.rt_copies, x.rw, x.rh, x.cache_hits);
+                    x.tex_uploads, x.tex_bytes / 1024.0, x.compiles, x.rt_copies, x.rw, x.rh, x.cache_hits, x.own_kcyc * kcyc_ms,
+                    x.ready, x.draw_wall, x.draw_kcyc * kcyc_ms, x.present_kcyc * kcyc_ms);
         }
         fclose(f);
     }
@@ -842,6 +798,9 @@ void begin()
     g_phase = kWork;
     g_t0 = g_t_work = qpc();
     g_tsc0 = __rdtsc();
+    g_own_last = g_present_cyc = g_draw_cyc = 0; // a second recording starts afresh
+    g_draw_wall = 0;
+    g_ready_last = 0;
     g_sampler_run = true;
     g_sampler = std::thread(sampler_main);
     g_on = true;
@@ -900,6 +859,10 @@ double det_ms(int64_t ticks) { return (double)ticks * tick_ms(); }
 Scope::Scope(Cat c) : cat(c), on(g_on || g_detail)
 {
     if (!on) return;
+    if (c == kDraw && g_on && g_cfg.pass_trace && t_draw_depth++ == 0 && GetCurrentThreadId() == g_render_tid) {
+        t_draw_q0 = qpc();
+        QueryThreadCycleTime(GetCurrentThread(), &t_draw_c0);
+    }
     int64_t now = qpc();
     parent = t_top;
     if (parent) parent->pause(now);
@@ -910,6 +873,13 @@ Scope::Scope(Cat c) : cat(c), on(g_on || g_detail)
 Scope::~Scope()
 {
     if (!on) return;
+    if (cat == kDraw && g_cfg.pass_trace && t_draw_depth > 0 && --t_draw_depth == 0 && t_draw_q0) {
+        uint64_t c = 0;
+        QueryThreadCycleTime(GetCurrentThread(), &c);
+        g_draw_wall += qpc() - t_draw_q0;
+        g_draw_cyc += c - t_draw_c0;
+        t_draw_q0 = 0;
+    }
     int64_t now = qpc();
     g_cat_ticks[cat] += now - start;
     t_top = parent;
@@ -935,6 +905,7 @@ void pace_end(uint32_t vblanks, uint32_t interval)
     if (!g_on) return;
     g_t_pace = qpc();
     g_phase = kPresent;
+    if (g_cfg.pass_trace) QueryThreadCycleTime(GetCurrentThread(), &g_present_cyc);
 }
 
 // present_early: the Present comes before the vblank wait. Its time is counted as present, the wait after it as pace.
@@ -1022,6 +993,20 @@ void frame_end(uint32_t render_w, uint32_t render_h)
         }
         for (int c = 0; c < kCatCount; c++) f.cat[c] = ms(g_cat_ticks[c].exchange(0));
         f.others_kcyc = others_delta() / 1000.0f;
+        uint64_t own = 0;
+        QueryThreadCycleTime(GetCurrentThread(), &own);
+        f.own_kcyc = g_own_last ? (own - g_own_last) / 1000.0f : 0;
+        f.present_kcyc = g_present_cyc ? (own - g_present_cyc) / 1000.0f : 0;
+        g_own_last = own;
+        g_present_cyc = 0;
+        f.draw_wall = ms(std::exchange(g_draw_wall, 0));
+        f.draw_kcyc = std::exchange(g_draw_cyc, 0) / 1000.0f;
+        f.ready = 0;
+        if (XThread *me = g_cfg.pass_trace ? xthread_current_or_null() : nullptr) {
+            const int64_t r = me->pass.ready_time + me->pass_handoff_time[0] + me->pass_handoff_time[1] + me->pass_handoff_time[2];
+            f.ready = g_ready_last ? (r - g_ready_last) / 10000.0f : 0;
+            g_ready_last = r;
+        }
         f.draws = g_draws.exchange(0);
         f.verts = g_verts.exchange(0);
         f.vbytes = g_vbytes.exchange(0);

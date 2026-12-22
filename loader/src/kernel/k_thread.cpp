@@ -1,6 +1,8 @@
 // Threads. Every Xbox thread is a real Windows thread with an XThread context bound to it.
+#include "kernel/cri_lock.h"
 #include "kernel/kexports.h"
 #include "kernel/nt.h"
+#include "kernel/pass.h"
 #include "build_profile.h"
 #include "image.h"
 #include "xbe.h"
@@ -90,7 +92,7 @@ void host_part(XThread *t, bool begins)
     restore_host_priority(t);
     // Into the game: behind the ready threads of its level, its creator for one, as if it had only been made ready now. One
     // above 0 goes on at once, as on the console (Sleep(0) can let a lower one run); so do the loader's own.
-    if (!begins && in_xbe_image(t->start_routine) && t->base_priority <= 0) Sleep(0);
+    if (!begins && in_xbe_image(t->start_routine) && t->base_priority <= 0 && !pass::on()) Sleep(0);
 }
 
 DWORD WINAPI xbox_thread_main(void *param)
@@ -99,6 +101,7 @@ DWORD WINAPI xbox_thread_main(void *param)
     xthread_bind(t);
     logf("thread '%s' start: routine 0x%08x context 0x%08x system 0x%08x tls %u", t->name, t->start_routine, t->start_context,
          t->system_routine, t->tls_size); // (the log has a lock too: still at the top)
+    if (pass::on()) pass::wait_first(t);
     host_part(t, false);
     if (t->system_routine)
         ((XPKSYSTEM_ROUTINE)(uintptr_t)t->system_routine)((XPKSTART_ROUTINE)(uintptr_t)t->start_routine,
@@ -108,6 +111,10 @@ DWORD WINAPI xbox_thread_main(void *param)
     else
         ((XPKSTART_ROUTINE)(uintptr_t)t->start_routine)((void *)(uintptr_t)t->start_context);
     host_part(t, true);
+    if (pass::on()) { // ended for the others before one of them runs
+        xthread_mark_terminated(t, 0);
+        pass::ended(t);
+    }
     logf("thread '%s' returned", t->name);
     kthread_waits();
     xthread_mark_terminated(t, 0);
@@ -129,7 +136,7 @@ DWORD WINAPI xbox_thread_main(void *param)
 // order here: read in their code, not measured (project/docs/47). --loose-thread-order: nowhere.
 bool strict_thread_order() // (xthread.h)
 {
-    return g_cfg.strict_order && g_game_cpu && g_cfg.profile && g_cfg.profile->cri_lock;
+    return g_cfg.strict_order && g_game_cpu && g_cfg.profile && g_cfg.profile->cri_lock && !pass::on(); // there: by its rules
 }
 
 int host_priority(int32_t xbox_increment) // (xthread.h)
@@ -152,7 +159,7 @@ void enter_interrupt_level() // (xthread.h)
 {
     xthread_current()->base_priority = 15;
     SetThreadPriority(GetCurrentThread(), THREAD_PRIORITY_TIME_CRITICAL);
-    if (!strict_thread_order()) return; // only a game thread at 16 is at this level, as before
+    if (!strict_thread_order() && !pass::on()) return; // only a game thread at 16 is at this level, as before
     DWORD task = 0; // (the registration lasts as long as the thread)
     if (!AvSetMmThreadCharacteristicsW(L"Pro Audio", &task))
         logf("[k] thread '%s': no multimedia scheduling (error %lu); a game thread above 0 can hold it up",
@@ -243,6 +250,14 @@ void kthread_waits()
     kfile_thread_waits();
 }
 
+// A thread made suspended goes on. With the pass scheduler a game thread's own start (Windows' part, xbox_thread_main) is
+// done at once and it stops before the game's first instruction, until the rules let it run; suspended: until it is resumed.
+static void kthread_start(XThread *t, bool suspended)
+{
+    if (pass::on() && in_xbe_image(t->start_routine)) pass::created(t, suspended);
+    else if (!suspended) ResumeThread(t->host_handle);
+}
+
 NTSTATUS kthread_create(HANDLE *out_handle, DWORD *out_tid, uint32_t stack_size, uint32_t tls_size, uint32_t start_routine,
                         uint32_t start_context, uint32_t system_routine, bool suspended, const char *name, bool cdecl_entry)
 {
@@ -278,7 +293,7 @@ NTSTATUS kthread_create(HANDLE *out_handle, DWORD *out_tid, uint32_t stack_size,
     if (out_handle) *out_handle = dup;
     else CloseHandle(dup);
     if (out_tid) *out_tid = tid;
-    if (!suspended) ResumeThread(h);
+    if (!suspended) kthread_start(t, false);
     return XSTATUS_SUCCESS;
 }
 
@@ -301,12 +316,16 @@ NTSTATUS __stdcall PsCreateSystemThreadEx(HANDLE *ThreadHandle, uint32_t ThreadE
     DWORD tid = 0;
     NTSTATUS s = kthread_create(ThreadHandle, &tid, KernelStackSize, TlsDataSize, (uint32_t)(uintptr_t)StartRoutine,
                                 (uint32_t)(uintptr_t)StartContext, (uint32_t)(uintptr_t)SystemRoutine,
-                                CreateSuspended != 0 || !resume_first, nullptr);
+                                CreateSuspended != 0 || !resume_first || pass::on(), nullptr);
     if (ThreadId) *ThreadId = tid;
     logf("[k] PsCreateSystemThreadEx(ext 0x%x, stack 0x%x, tls 0x%x, start %s, ctx %p, suspended %u, system %s) -> 0x%08x tid %lu "
          "handle %p",
          ThreadExtensionSize, KernelStackSize, TlsDataSize, sym_name((uint32_t)(uintptr_t)StartRoutine).c_str(), StartContext,
          CreateSuspended, sym_name((uint32_t)(uintptr_t)SystemRoutine).c_str(), s, tid, ThreadHandle ? *ThreadHandle : nullptr);
+    if (pass::on()) {
+        if (NT_OK(s)) kthread_start(xthread_by_tid(tid), CreateSuspended != 0);
+        return s;
+    }
     if (NT_OK(s) && !CreateSuspended && !resume_first) {
         HANDLE h = OpenThread(THREAD_SUSPEND_RESUME | THREAD_QUERY_LIMITED_INFORMATION, FALSE, tid);
         if (h) {
@@ -329,6 +348,7 @@ void __stdcall PsTerminateSystemThread(NTSTATUS ExitStatus)
     if (t->holds_dispatch_lock) xthread_lower_irql(0);
     kthread_waits();
     xthread_mark_terminated(t, ExitStatus);
+    if (pass::on()) pass::ended(t);
     ExitThread((DWORD)ExitStatus);
 }
 
@@ -356,6 +376,7 @@ uint32_t __stdcall KeSetDisableBoostThread(void *Thread, BOOLEAN Disable)
     }
     const bool old = t->boost_disabled;
     t->boost_disabled = Disable != 0;
+    if (pass::on()) pass::set_boost_off(t, t->boost_disabled);
     if (old != t->boost_disabled)
         logf("[k] thread '%s' (base priority %d): priority boosts %s, from %08x", t->name, t->base_priority,
              t->boost_disabled ? "off" : "on", (uint32_t)(uintptr_t)_ReturnAddress());
@@ -372,6 +393,7 @@ int32_t __stdcall KeSetBasePriorityThread(void *Thread, int32_t Increment)
         return 0;
     }
     int32_t old = t->base_priority;
+    if (g_cfg.cri_idle_late_test && cri_idle_late_test(false, Increment)) return old;
     // which priorities the game asks for (docs/07 #7): each thread and value once
     // (no lock here or below that a thread of a low priority could hold: the sound servers come here in their passes)
     static std::atomic<int> logged{0};
@@ -379,6 +401,25 @@ int32_t __stdcall KeSetBasePriorityThread(void *Thread, int32_t Increment)
     if (!(t->priorities_logged.load(std::memory_order_relaxed) & bit) && !(t->priorities_logged.fetch_or(bit) & bit) && logged++ < 64)
         logf("[k] thread '%s' base priority %d -> %d (host %d), from %08x", t->name, old, Increment, host_priority(Increment),
              (uint32_t)(uintptr_t)_ReturnAddress());
+    if (g_cfg.stall_test && t == xthread_current_or_null() && (old > 0 || Increment > 0)) {
+        // which change after that time is by chance: else it is always the first after a thread's wake
+        static std::atomic<uint32_t> last{0}, count{0};
+        static std::atomic<int> skip{0};
+        uint32_t was = last, now = GetTickCount();
+        if (now - was >= (uint32_t)g_cfg.stall_test && --skip < 0 && last.compare_exchange_strong(was, now)) {
+            LARGE_INTEGER chance;
+            QueryPerformanceCounter(&chance);
+            skip = (int)((uint32_t)chance.QuadPart * 2654435761u >> 28);
+            // As a wait of the host's own there, which the console does not have. Not Sleep(3): up to 15.6 ms at the start
+            static thread_local HANDLE timer = CreateWaitableTimerExW(nullptr, nullptr, 2 /* high resolution */, TIMER_ALL_ACCESS);
+            LARGE_INTEGER left;
+            left.QuadPart = -30000;
+            SetWaitableTimer(timer, &left, 0, nullptr, nullptr, FALSE);
+            WaitForSingleObject(timer, INFINITE);
+            if (const uint32_t n = ++count; n <= 200 || !(n & (n - 1)))
+                logf("[k] note: stall test: stall %u over, thread '%s', priority %d -> %d", n, t->name, old, Increment);
+        }
+    }
     t->base_priority = Increment;
     if (t->host_handle) restore_host_priority(t);
     if (t->held_by) {
@@ -386,6 +427,7 @@ int32_t __stdcall KeSetBasePriorityThread(void *Thread, int32_t Increment)
         std::lock_guard<std::mutex> lk(g_hold_mu);
         if (t->held_by && Increment > t->held_by->base_priority) let_go_locked(t, "given a priority above its creator's");
     }
+    if (pass::on() && !t->pass.foreign) return pass::set_base_priority(t, Increment);
     return old;
 }
 
@@ -393,6 +435,21 @@ NTSTATUS __stdcall KeDelayExecutionThread(uint8_t WaitMode, BOOLEAN Alertable, L
 {
     KTRACE("%u, %u, %lld", WaitMode, Alertable, Interval ? Interval->QuadPart : 0LL);
     kthread_waits();
+    if (g_cfg.pass_trace && Interval && Interval->QuadPart < 0) { // --pass-trace: how much longer than asked a delay took
+        LARGE_INTEGER f, a, z;
+        QueryPerformanceFrequency(&f);
+        QueryPerformanceCounter(&a);
+        const NTSTATUS s = pass::on() ? pass::delay(Alertable != 0, Interval) : host::NtDelayExecution(Alertable, Interval);
+        QueryPerformanceCounter(&z);
+        if (XThread *t = xthread_current_or_null()) {
+            const int64_t over = (z.QuadPart - a.QuadPart) * 10000000 / f.QuadPart + Interval->QuadPart;
+            t->delay_over_time += over;
+            t->delay_asked += -Interval->QuadPart;
+            t->delays++;
+        }
+        return s;
+    }
+    if (pass::on()) return pass::delay(Alertable != 0, Interval);
     return host::NtDelayExecution(Alertable, Interval);
 }
 
@@ -409,9 +466,20 @@ void __stdcall KeStallExecutionProcessor(uint32_t MicroSeconds)
     } while (b.QuadPart - a.QuadPart < ticks);
 }
 
+// The game thread of a handle, where its suspends are counted by the pass scheduler; else null
+static XThread *passed_thread(HANDLE h)
+{
+    XThread *t = pass::on() ? xthread_from_handle(h) : nullptr;
+    return t && !t->pass.foreign ? t : nullptr;
+}
+
 NTSTATUS __stdcall NtResumeThread(HANDLE ThreadHandle, uint32_t *PreviousSuspendCount)
 {
     KTRACE("%p", ThreadHandle);
+    if (XThread *t = passed_thread(ThreadHandle)) {
+        pass::resume(t, PreviousSuspendCount);
+        return XSTATUS_SUCCESS;
+    }
     ULONG prev = 0;
     NTSTATUS s = host::NtResumeThread(ThreadHandle, &prev);
     if (PreviousSuspendCount) *PreviousSuspendCount = prev;
@@ -446,6 +514,11 @@ NTSTATUS __stdcall NtSuspendThread(HANDLE ThreadHandle, uint32_t *PreviousSuspen
     KTRACE("%p", ThreadHandle);
     if (ThreadHandle == (HANDLE)(LONG_PTR)-2 || GetThreadId(ThreadHandle) == GetCurrentThreadId())
         kfile_thread_waits(); // suspending itself, it waits: its reads that are done are told (CRI's idle thread, 0x189E3D)
+    if (g_cfg.cri_idle_late_test && GetThreadId(ThreadHandle) == GetCurrentThreadId() && cri_idle_late_test(true, 0)) {
+        if (PreviousSuspendCount) *PreviousSuspendCount = 0;
+        return XSTATUS_SUCCESS;
+    }
+    if (XThread *t = passed_thread(ThreadHandle)) return pass::suspend(t, PreviousSuspendCount);
     ULONG prev = 0;
     NTSTATUS s = host::NtSuspendThread(ThreadHandle, &prev);
     if (NT_OK(s) && prev == 0 && GetThreadId(ThreadHandle) != GetCurrentThreadId()) {
@@ -471,6 +544,7 @@ NTSTATUS __stdcall NtYieldExecution()
 {
     KTRACE("");
     kthread_waits(); // its threads were behind it in the ready list
+    if (pass::on()) return pass::yield();
     return host::NtYieldExecution();
 }
 

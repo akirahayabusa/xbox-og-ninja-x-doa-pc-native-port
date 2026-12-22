@@ -19,6 +19,7 @@
 #include "port_files.h"
 #include "settings.h"
 #include "kernel/ktable.h"
+#include "kernel/pass.h"
 #include "kernel/xboxkrnl.h"
 #include "net/nvnet.h"
 #include "nv2a_display.h"
@@ -86,6 +87,7 @@ void usage()
            "  --multicore       do not pin the process to one CPU\n"
            "  --honour-boost-off a game turning its threads' priority boosts off does it on the host too (default: not)\n"
            "  --cri-idle-as-game the CRI idle thread keeps a raise that came too late (as before)\n"
+           "  --cri-idle-late-test (tests) that late raise forced once, after the first stop it served\n"
            "  --reads-as-host   (comparison) a file read started without waiting is told done as soon as Windows has it, not\n"
            "                    once its thread has waited or run 5 ms (as before)\n"
            "  --cri-unlock-stall-test N[@S][/D] (tests) a thread at priority 0 or below leaving the CRI lock sleeps D ms (3), at\n"
@@ -124,6 +126,12 @@ void usage()
            "                    CPU until it moves itself to the game's; over --no-creator-first and the default\n"
            "  --no-creator-first (comparison) a new game thread starts at once, not when its creator first waits\n"
            "                    (as on the console)\n"
+           "  --pass-scheduler  (experimental) the game's threads take turns by the console's rules, not Windows' priorities\n"
+           "                    (hayabusa.ini pass_scheduler; --no-pass-scheduler: off)\n"
+           "  --pass-check      (diagnosis) with it: logs a thread that runs without its turn, and host code under one it interrupts\n"
+           "  --pass-trace      (tests) timings to the log: the delays' overshoot; with --pass-scheduler also each try to stop the\n"
+           "                    running thread, the lock's waits, how soon a thread runs once given the pass, the clock's lateness\n"
+           "  --stall-test N    (tests) a game thread above priority 0 sleeps 3 ms in the host in a change of its priority, at most every N ms\n"
            "  --no-file-attr-mask (comparison) file attributes go to Windows as the game gave them (DOAX's soundtracks: refused)\n"
            "  --thread-yield-after-create (tests) the creator gives up its time right after it lets a new thread go\n"
            "  --offline-net-stub (comparison) online play off: XNetStartup and WSAStartup report no network, not\n"
@@ -222,6 +230,8 @@ const CliSetting kCliSettings[] = {
     {L"--timer-vblank", "timer_vblank", "1"},
     {L"--above-normal", "above_normal", "1"}, // the process above ordinary programs while its window is in front
     {L"--normal-priority", "above_normal", "0"},
+    {L"--pass-scheduler", "pass_scheduler", "1"}, // the game's threads by the console's rules (kernel/pass.h)
+    {L"--no-pass-scheduler", "pass_scheduler", "0"},
     {L"--gamma", "gamma", nullptr},
     {L"--gain", "gain", nullptr},
     {L"--scale", "scale", nullptr},
@@ -265,6 +275,7 @@ bool parse_args()
         else if (a == L"--cri-shared-counts") g_cfg.cri_shared_counts = true;
         else if (a == L"--honour-boost-off") g_cfg.honour_boost_off = true;
         else if (a == L"--cri-idle-as-game") g_cfg.cri_idle_lowered = false;
+        else if (a == L"--cri-idle-late-test") g_cfg.cri_idle_late_test = true;
         else if (a == L"--reads-as-host") g_cfg.read_after_wait = false;
         else if (a == L"--cri-unlock-stall-test") {
             std::wstring v;
@@ -374,6 +385,13 @@ bool parse_args()
         else if (a == L"--no-callback-tls") g_cfg.callback_tls = false;
         else if (a == L"--thread-resume-first") g_cfg.thread_resume_first = true;
         else if (a == L"--no-creator-first") g_cfg.creator_first = false;
+        else if (a == L"--pass-check") g_cfg.pass_check = true;
+        else if (a == L"--pass-trace") g_cfg.pass_trace = true;
+        else if (a == L"--stall-test") {
+            std::wstring v;
+            if (!next(v)) return false;
+            g_cfg.stall_test = _wtoi(v.c_str());
+        }
         else if (a == L"--thread-yield-after-create") g_cfg.thread_yield_test = true;
         else if (a == L"--no-file-attr-mask") g_cfg.file_attr_mask = false;
         else if (a == L"--music-convert-at") {
@@ -806,12 +824,13 @@ int run(void *reserve, unsigned reserve_size)
     // What hayabusa.ini (the launcher's pages) and the command line set, as read: the launcher's choices can be checked here
     logf("settings: render %s, scale %.2f, aa %d, seamfill %d, effectsnative %d, shadow %d, vsync %d, perfhud %d, aniso %d, widescreen %d, fullscreen %d, "
          "fullscreen_kind %d, window %dx%d, fullscreen_res %s, gain %.2f, gamma %.2f, shadowsoft %d, msaa %d, low_latency_present %d, exclusive_60hz %d, "
-         "timer_vblank %d, move_flash %d, above_normal %d",
+         "timer_vblank %d, move_flash %d, above_normal %d, pass_scheduler %d",
          g_cfg.render_native ? "native" : g_cfg.render_h ? std::to_string(g_cfg.render_h).c_str() : "scale", g_cfg.scale,
          g_cfg.aa, g_cfg.seam_fill, g_cfg.effects_native, g_cfg.shadow_scale, g_cfg.vsync, g_cfg.perfhud, g_cfg.aniso, g_cfg.widescreen,
          (int)g_cfg.display, (int)g_cfg.next_fullscreen,
          g_cfg.window_w, g_cfg.window_h, g_cfg.fs_window_res ? "window" : "screen", g_cfg.gain, g_cfg.gamma, g_cfg.shadow_pcf, g_cfg.msaa,
-         g_cfg.present_early ? 1 : 0, g_cfg.fullscreen_60hz ? 1 : 0, g_cfg.timer_vblank ? 1 : 0, g_cfg.move_flash ? 1 : 0, g_cfg.above_normal ? 1 : 0);
+         g_cfg.present_early ? 1 : 0, g_cfg.fullscreen_60hz ? 1 : 0, g_cfg.timer_vblank ? 1 : 0, g_cfg.move_flash ? 1 : 0, g_cfg.above_normal ? 1 : 0,
+         g_cfg.pass_scheduler ? 1 : 0);
 
     std::string err;
     if (!g_xbe.load(g_cfg.xbe_path, err)) {
@@ -888,6 +907,7 @@ int run(void *reserve, unsigned reserve_size)
     int patched = patch_fs_accesses(g_xbe);
     if (profile && patched != profile->fs_patch_count)
         logf("warning: expected %d fs patches for this build, made %d", profile->fs_patch_count, patched);
+    if (g_cfg.pass_scheduler) pass::start(); // before the first thunk and the first thread
     if (!kernel_resolve_thunks(g_xbe)) return 1;
     if (!kfile_init()) return 1;
     online_init(); // before the hooks: online play keeps the game's own XNetStartup (d3d/dispatch.cpp)
@@ -929,7 +949,7 @@ int run(void *reserve, unsigned reserve_size)
         logf("could not start the kernel DPC/timer thread");
         return 1;
     }
-    starve_guard_start();
+    if (!pass::on()) starve_guard_start(); // with the pass scheduler the thread that has the CPU is the one that should
 
     xk::set_image_file_name(g_cfg.xbe_path, g_cfg.game_dir);
     if (!g_cfg.launch_data.empty()) xk::load_launch_data(g_cfg.launch_data);
@@ -948,6 +968,7 @@ int run(void *reserve, unsigned reserve_size)
         // process here, with the timeout's code, as nothing more can be logged.
         auto dump_all = [](void *) -> DWORD {
             logf("timeout: the game's threads, as they stand");
+            pass::dump();
             dump_threads();
             return 0;
         };

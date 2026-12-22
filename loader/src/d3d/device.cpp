@@ -30,6 +30,7 @@
 #include "d3d/state.h"
 #include "d3d/vshader.h"
 #include "kernel/kexports.h"
+#include "kernel/pass.h"
 #include "xthread.h"
 
 #include <d3dcompiler.h>
@@ -1420,6 +1421,14 @@ std::atomic<uint32_t> g_vblank_count, g_swap_count;
 std::atomic<int64_t> g_vblank_qpc; // QueryPerformanceCounter at the last vblank (pace_swap: the time left before its target)
 HANDLE g_vblank_wake = CreateEventW(nullptr, FALSE, FALSE, nullptr); // wakes pace_swap at each vblank
 
+// Until the count is `target`. (Sleep(1) polling woke 0-2 ms late.)
+void wait_vblank_count(uint32_t target)
+{
+    if (pass::on())
+        pass::wait_until(&g_vblank_count, [](const void *t) { return g_vblank_count.load() >= *(const uint32_t *)t; }, &target);
+    while (g_vblank_count.load() < target) WaitForSingleObject(g_vblank_wake, 4);
+}
+
 // Each tick of the game's clock is an Xbox vblank: the count, the vblank event, the game's vblank callback. When the
 // ticks come is frame_clock's (d3d/frame_clock.h): a timer that follows the display's vblanks when it can, never waits
 // on the display.
@@ -1434,7 +1443,8 @@ void __stdcall vblank_thread(void *)
         uint32_t vb = ++g_vblank_count;
         g_vblank_qpc.store(at);
         SetEvent(g_vblank_wake);
-        ksync_signal_object(g_dev + DEV_VBLANKEVENT);
+        if (pass::on()) pass::pulse(&g_vblank_count, 1);
+        ksync_signal_object(g_dev + DEV_VBLANKEVENT, 1); // KeSetEvent's increment in the library (5849, DOAX 0x1EC7F1)
         if (auto cb = *(void(__cdecl **)(uint32_t *))(g_dev + DEV_VBLANKCALLBACK)) {
             uint32_t data[3] = {vb, g_swap_count.load(), 0};
             uint8_t old = xthread_raise_irql(2);
@@ -1974,7 +1984,7 @@ HRESULT __stdcall Direct3D_CreateDevice(uint32_t Adapter, uint32_t DeviceType, u
         // libraries, 2026-11-18): tell the player what failed and stop here.
         error_box(host3d::device_failure_text());
         request_exit(3, "no Direct3D device");
-        for (;;) Sleep(INFINITE); // the game thread waits here for the exit
+        pass::stop_here(); // the game thread waits here for the exit
     }
     g_msaa = 0; // MSAA: the count asked, or the next lower one the card has
     for (int n = std::min(g_cfg.msaa, 16); n >= 2 && !g_msaa; n--)
@@ -2250,7 +2260,7 @@ void pace_swap()
             texture_pool_refill(host3d::dev(), q + (int64_t)((target - c) * frame_clock::tick_period() * freq));
         }
         if (g_vblank_count.load() < target) kfile_thread_waits(); // the console's Swap waits in the kernel (kernel/k_file.cpp)
-        while (g_vblank_count.load() < target) WaitForSingleObject(g_vblank_wake, 4); // Sleep(1) polling woke 0-2 ms late
+        wait_vblank_count(target);
     }
     uint32_t now_vb = g_vblank_count.load();
     perf::pace_end(now_vb - last_vb, n ? n : 1);
@@ -2357,7 +2367,7 @@ void wait_next_vblank()
 {
     kfile_thread_waits(); // a wait as any other: its reads that are done are told (kernel/k_file.cpp)
     uint32_t target = g_vblank_count.load() + 1;
-    while (g_vblank_count.load() < target) WaitForSingleObject(g_vblank_wake, 4);
+    wait_vblank_count(target);
 }
 
 // Debug (--memdump "[*]ADDR:SIZE:F1,F2"): save SIZE bytes at ADDR (or at the pointer stored at ADDR) at the
@@ -3054,6 +3064,7 @@ uint32_t __stdcall D3DDevice_Swap(uint32_t Flags)
         frame_clock::before_present(tick, early);
         {
             perf::DetScope ds(perf::kDetPresent);
+            pass::HostWait gpu(0); // the call's end: the device's state is whole, other threads may draw
             presented = host3d::present();
         }
         present_stats::after_present(qpc_now(), tick, early); // what reached the screen (flip chains)
@@ -3577,12 +3588,15 @@ uint32_t *vis_report(uint32_t Index)
 void vis_write(const VisTest &t)
 {
     DWORD pixels = 0;
-    for (int i = 0; t.query && i < 100000; i++) { // the GPU may lag a frame or two behind
-        HRESULT hr = t.query->GetData(&pixels, sizeof pixels, D3DGETDATA_FLUSH);
-        if (hr == S_OK) break;
-        if (hr != S_FALSE) { pixels = 0; break; }
-        Sleep(0);
+    HRESULT hr = t.query ? t.query->GetData(&pixels, sizeof pixels, D3DGETDATA_FLUSH) : S_OK;
+    if (hr == S_FALSE) { // the GPU may lag a frame or two behind
+        pass::HostWait gpu(0);
+        for (int i = 1; hr == S_FALSE && i < 100000; i++) {
+            Sleep(0);
+            hr = t.query->GetData(&pixels, sizeof pixels, D3DGETDATA_FLUSH);
+        }
     }
+    if (hr != S_OK && hr != S_FALSE) pixels = 0;
     if (t.scale > 0) pixels = (DWORD)(pixels / t.scale + 0.5f);
     if (g_cfg.vis_all) pixels = 720 * 480; // cfg:visall:1, diagnosis of culling
     static uint32_t zero_count, total_count;

@@ -5,12 +5,14 @@
 //   \Device\CdRom0                 -> the game folder (read-only)
 //   \Device\Harddisk0\PartitionN   -> <hdd>\PartitionN   (1 = E: with TDATA/UDATA, 2 = C:, 3-5 = X/Y/Z caches)
 // File handles are real Windows handles opened through ntdll, so read/write/APC/event semantics carry over.
+#include "kernel/handles.h"
 #include "kernel/kexports.h"
 #include "audio/soundtrack.h"
 #include "game_features.h"
 #include "games/games.h"
 #include "image.h"
 #include "kernel/nt.h"
+#include "kernel/pass.h"
 #include "net/online.h"
 #include "perf.h"
 #include "xthread.h"
@@ -59,6 +61,7 @@ struct HandleInfo {
     std::string xbox_path;
     const Mount *mount;
     bool raw_volume;
+    bool sync; // opened for synchronous use: its reads and writes wait for the disk
 };
 
 struct LinkObject {
@@ -177,10 +180,10 @@ NTSTATUS resolve(HANDLE root, const XANSI_STRING *name, Resolved &r)
     return XSTATUS_SUCCESS;
 }
 
-void remember(HANDLE h, const Resolved &r)
+void remember(HANDLE h, const Resolved &r, bool sync)
 {
     std::lock_guard<std::recursive_mutex> g(g_mutex);
-    g_handles[h] = HandleInfo{r.xbox_path, r.mount, r.raw_volume};
+    g_handles[h] = HandleInfo{r.xbox_path, r.mount, r.raw_volume, sync};
 }
 
 const HandleInfo *handle_info(HANDLE h, HandleInfo &copy)
@@ -196,6 +199,15 @@ std::string handle_desc(HANDLE h)
 {
     HandleInfo hi;
     return handle_info(h, hi) ? hi.xbox_path : std::string("?");
+}
+
+// A read or write of a file: one opened for synchronous use waits for the disk
+template <class F> NTSTATUS disk_call(HANDLE file, F call)
+{
+    HandleInfo hi;
+    if (!pass::on() || !handle_info(file, hi) || !hi.sync) return call();
+    pass::HostWait disk;
+    return call();
 }
 
 bool is_link_handle(HANDLE h) { return (uint32_t)(uintptr_t)h >= 0x7F000000 && (uint32_t)(uintptr_t)h < 0x7F100000; }
@@ -225,7 +237,7 @@ void complete(XIO_STATUS_BLOCK *iosb, NTSTATUS s, uint32_t info, HANDLE ev)
         iosb->Status = s;
         iosb->Information = info;
     }
-    if (ev) SetEvent(ev);
+    if (ev) ksync_set_event(ev);
 }
 
 // When the host gives no free space (0, or the query failed), whether there is room after all: 1 MB written to a
@@ -367,10 +379,13 @@ NTSTATUS open_common(const char *what, HANDLE *FileHandle, ACCESS_MASK access, X
     host::OBJECT_ATTRIBUTES hoa;
     host::init_oa(hoa, &us);
     HANDLE h = nullptr;
-    s = host::NtCreateFile(&h, a, &hoa, (host::IO_STATUS_BLOCK *)iosb, alloc, attrs, sh, d, o, nullptr, 0);
+    {
+        pass::HostWait disk;
+        s = host::NtCreateFile(&h, a, &hoa, (host::IO_STATUS_BLOCK *)iosb, alloc, attrs, sh, d, o, nullptr, 0);
+    }
     if (NT_OK(s)) {
         *FileHandle = h;
-        remember(h, r);
+        remember(h, r, (o & (OPT_SYNC_ALERT | OPT_SYNC_NONALERT)) != 0);
     }
     const uint32_t fail_run = note_open_result(req, NT_OK(s));
     const bool quiet = !NT_OK(s) && fail_run > 20 && fail_run % 10000 != 0;
@@ -521,8 +536,11 @@ struct LateRead {
     host::IO_STATUS_BLOCK io; // Windows writes here
     HANDLE done;              // ... and sets this
     XIO_STATUS_BLOCK *iosb;
-    HANDLE event;             // a copy of the game's: the game may close its own and get the same number for another
-                              // event before this read is told (Xtreme closes its films' read events, 2026-12-22)
+    // The game's event, held so that the game may close its own handle and get the same number for another event before
+    // this read is told (Xtreme closes its films' read events, 2026-12-22): a copy of Windows' handle, or with the pass
+    // scheduler the program's own object (handles.h), which is set as the scheduler's
+    HANDLE event;
+    std::shared_ptr<handles::Object> object;
     bool finished = false;    // Windows is done (read_worker saw it, or it was done in the call)
     int64_t finished_at = 0;  // ktime_now_100ns, then
     bool noted = false;       // note_long_held
@@ -574,8 +592,26 @@ void note_long_held(const LateRead *r, int64_t now)
          "is told when it does (please report this log)", r->issuer->name, (now - r->began) / 10000.0);
 }
 
-// Under g_late_mu: the status block, then the event, as Windows would have
-void tell_locked(LateRead *r, int64_t now)
+// The events of told reads, set once g_late_mu is left: setting the scheduler's may hand the pass over and wait there
+struct Told {
+    HANDLE event;
+    std::shared_ptr<handles::Object> object;
+};
+using ToldList = std::vector<Told>;
+
+void set_told(ToldList &told)
+{
+    for (Told &t : told)
+        if (t.object) pass::set_event(t.object->body, 1); // a disk's increment, as IoEvent's
+        else if (t.event) {
+            SetEvent(t.event);
+            CloseHandle(t.event);
+        }
+    told.clear();
+}
+
+// Under g_late_mu: the status block, then (in `told`) the event, as Windows would have
+void tell_locked(LateRead *r, int64_t now, ToldList &told)
 {
     auto &st = g_late_stats;
     st.reads++;
@@ -594,24 +630,21 @@ void tell_locked(LateRead *r, int64_t now)
              st.held ? st.held_sum / 10000.0 / st.held : 0.0, st.by_time);
     r->iosb->Information = (uint32_t)r->io.Information;
     r->iosb->Status = r->io.Status;
-    if (r->event) {
-        SetEvent(r->event);
-        CloseHandle(r->event);
-    }
+    told.push_back({r->event, std::move(r->object)});
     g_late_events.push_back(r->done);
     g_late.erase(std::remove(g_late.begin(), g_late.end(), r), g_late.end());
     delete r;
 }
 
 // Under g_late_mu: tells what may be told; `issuer`: only its reads (at its wait). Returns whether a finished read is left.
-bool tell_due_locked(XThread *issuer, int64_t now)
+bool tell_due_locked(XThread *issuer, int64_t now, ToldList &told)
 {
     bool left = false;
     for (size_t i = g_late.size(); i-- > 0;) {
         if (i >= g_late.size()) continue;
         LateRead *r = g_late[i];
         if (!r->finished || (issuer && r->issuer != issuer)) continue;
-        if (may_tell(r)) tell_locked(r, now);
+        if (may_tell(r)) tell_locked(r, now, told);
         else {
             left = true;
             if (!issuer) note_long_held(r, now);
@@ -628,6 +661,7 @@ DWORD WINAPI read_worker(void *)
     game_cpu::leave();
     SetThreadPriority(GetCurrentThread(), THREAD_PRIORITY_HIGHEST);
     HANDLE wait[MAXIMUM_WAIT_OBJECTS];
+    ToldList told;
     for (;;) {
         DWORD n = 0, timeout = INFINITE;
         wait[n++] = g_late_wake;
@@ -640,13 +674,14 @@ DWORD WINAPI read_worker(void *)
                     r->finished_at = now;
                     r->issuer->reads_to_tell = true;
                 }
-            if (tell_due_locked(nullptr, now)) timeout = 1;
+            if (tell_due_locked(nullptr, now, told)) timeout = 1;
             for (LateRead *r : g_late)
                 if (!r->finished) {
                     if (n < MAXIMUM_WAIT_OBJECTS) wait[n++] = r->done;
                     else timeout = 1;
                 }
         }
+        set_told(told);
         WaitForMultipleObjects(n, wait, FALSE, timeout);
     }
 }
@@ -660,11 +695,15 @@ void kfile_thread_waits() // (xboxkrnl.h)
     if (!t) return;
     t->waits++;
     if (!t->reads_to_tell.load()) return;
-    std::lock_guard<std::mutex> lk(xk::g_late_mu);
-    t->reads_to_tell = false;
-    xk::tell_due_locked(t, ktime_now_100ns());
-    for (const xk::LateRead *r : xk::g_late)
-        if (r->issuer == t && r->finished) t->reads_to_tell = true; // (none: all its finished ones were told)
+    xk::ToldList told;
+    {
+        std::lock_guard<std::mutex> lk(xk::g_late_mu);
+        t->reads_to_tell = false;
+        xk::tell_due_locked(t, ktime_now_100ns(), told);
+        for (const xk::LateRead *r : xk::g_late)
+            if (r->issuer == t && r->finished) t->reads_to_tell = true; // (none: all its finished ones were told)
+    }
+    xk::set_told(told);
 }
 
 namespace xk {
@@ -714,20 +753,25 @@ bool read_told_late(HANDLE file, HANDLE event, XIO_STATUS_BLOCK *iosb, void *buf
         else logf("[k] note: file reads are told as Windows has them: no thread for them (error %lu)", GetLastError());
         return h != nullptr;
     }();
+    if (!worker) return false;
+    std::shared_ptr<handles::Object> object = handles::file_event(event); // (cleared, as the call's start)
     HANDLE copy = nullptr;
-    if (!worker || !DuplicateHandle(GetCurrentProcess(), event, GetCurrentProcess(), &copy, 0, FALSE, DUPLICATE_SAME_ACCESS))
-        return false; // (not an event of Windows': the read fails as before)
+    if (!object) {
+        if (!DuplicateHandle(GetCurrentProcess(), event, GetCurrentProcess(), &copy, 0, FALSE, DUPLICATE_SAME_ACCESS))
+            return false; // (not an event of Windows': the read fails as before)
+        ResetEvent(event); // as the console's NtReadFile does at its start (0x80016DCD)
+    }
     uint64_t cycles = 0;
     QueryThreadCycleTime(GetCurrentThread(), &cycles);
     LateRead *r = new LateRead{t, t->waits.load(), ktime_now_100ns(), cycles, {}, nullptr};
     r->iosb = iosb;
     r->event = copy;
+    r->object = std::move(object);
     {
         std::lock_guard<std::mutex> lk(g_late_mu);
         r->done = late_event();
     }
     // Windows reads with the lock left: nothing else knows r until it is in g_late, below
-    ResetEvent(event); // as the console's NtReadFile does at its start (0x80016DCD)
     constexpr NTSTATUS kUnwritten = (NTSTATUS)0xDEADBEEF;
     r->io.Status = kUnwritten;
     const NTSTATUS s = host::NtReadFile(file, r->done, nullptr, nullptr, &r->io, buffer, length, offset, nullptr);
@@ -738,7 +782,8 @@ bool read_told_late(HANDLE file, HANDLE event, XIO_STATUS_BLOCK *iosb, void *buf
             iosb->Status = r->io.Status;
         }
         g_late_events.push_back(r->done);
-        CloseHandle(copy);
+        if (copy) CloseHandle(copy);
+        object = std::move(r->object); // let go after the lock, below
         delete r;
         result = s;
         return true;
@@ -765,10 +810,14 @@ NTSTATUS __stdcall NtReadFile(HANDLE FileHandle, HANDLE Event, void *ApcRoutine,
         memset(Buffer, 0, Length);
         xd3d::texture_note_write(Buffer, Length);
         host::IO_STATUS_BLOCK hio{};
-        NTSTATUS s = host::NtReadFile(FileHandle, nullptr, nullptr, nullptr, &hio, Buffer, Length, ByteOffset, nullptr);
-        if (s == XSTATUS_PENDING) {
-            WaitForSingleObject(FileHandle, INFINITE);
-            s = hio.Status;
+        NTSTATUS s;
+        {
+            pass::HostWait disk;
+            s = host::NtReadFile(FileHandle, nullptr, nullptr, nullptr, &hio, Buffer, Length, ByteOffset, nullptr);
+            if (s == XSTATUS_PENDING) {
+                WaitForSingleObject(FileHandle, INFINITE);
+                s = hio.Status;
+            }
         }
         if (s == (NTSTATUS)0xC0000011 /* END_OF_FILE */) s = XSTATUS_SUCCESS;
         if (hi.mount->partition == 0 && ByteOffset && NT_OK(s)) online_partition0_read(ByteOffset->QuadPart, (uint8_t *)Buffer, Length);
@@ -781,10 +830,18 @@ NTSTATUS __stdcall NtReadFile(HANDLE FileHandle, HANDLE Event, void *ApcRoutine,
     xd3d::texture_note_write(Buffer, Length); // the texture cache re-checks textures in this memory (d3d/texture.cpp)
     xd3d::flash_note_read(Length);
     perf::add_file_read(Length); // [hitch] lines count the frame's reads
+    // An asynchronous read with an event is told late (read_told_late, above); the rest as Windows does it
     NTSTATUS s;
-    if (ApcRoutine || !read_told_late(FileHandle, Event, IoStatusBlock, Buffer, Length, ByteOffset, s))
-        s = host::NtReadFile(FileHandle, Event, ApcRoutine, ApcContext, (host::IO_STATUS_BLOCK *)IoStatusBlock, Buffer, Length,
-                             ByteOffset, nullptr);
+    if (ApcRoutine || !read_told_late(FileHandle, Event, IoStatusBlock, Buffer, Length, ByteOffset, s)) {
+        void *const routine = pass::apc_routine(ApcRoutine, ApcContext);
+        handles::IoEvent done(Event);
+        s = disk_call(FileHandle, [&] {
+            return host::NtReadFile(FileHandle, done.host, routine, ApcContext, (host::IO_STATUS_BLOCK *)IoStatusBlock, Buffer,
+                                    Length, ByteOffset, nullptr);
+        });
+        if ((uint32_t)s >= 0xC0000000) pass::apc_not_queued(routine, ApcContext); // an error at once: Windows queues none
+        done.returned(s);
+    }
     KTRACE("%p '%s', ev %p, apc %p, %p, len 0x%x, off %lld) -> 0x%08x (", FileHandle, handle_desc(FileHandle).c_str(), Event,
            ApcRoutine, Buffer, Length, ByteOffset ? ByteOffset->QuadPart : -1LL, s);
     if (!NT_OK(s) && s != XSTATUS_PENDING && s != (NTSTATUS)0xC0000011 /* END_OF_FILE */) {
@@ -806,8 +863,14 @@ NTSTATUS __stdcall NtWriteFile(HANDLE FileHandle, HANDLE Event, void *ApcRoutine
         complete(IoStatusBlock, XSTATUS_SUCCESS, Length, Event);
         return XSTATUS_SUCCESS;
     }
-    NTSTATUS s = host::NtWriteFile(FileHandle, Event, ApcRoutine, ApcContext, (host::IO_STATUS_BLOCK *)IoStatusBlock, Buffer, Length,
-                                   ByteOffset, nullptr);
+    void *const routine = pass::apc_routine(ApcRoutine, ApcContext);
+    handles::IoEvent done(Event);
+    NTSTATUS s = disk_call(FileHandle, [&] {
+        return host::NtWriteFile(FileHandle, done.host, routine, ApcContext, (host::IO_STATUS_BLOCK *)IoStatusBlock, Buffer, Length,
+                                 ByteOffset, nullptr);
+    });
+    if ((uint32_t)s >= 0xC0000000) pass::apc_not_queued(routine, ApcContext);
+    done.returned(s);
     KTRACE("%p '%s', ev %p, apc %p, %p, len 0x%x, off %lld) -> 0x%08x (", FileHandle, handle_desc(FileHandle).c_str(), Event,
            ApcRoutine, Buffer, Length, ByteOffset ? ByteOffset->QuadPart : -1LL, s);
     if (!NT_OK(s) && s != XSTATUS_PENDING) logf("[k] NtWriteFile('%s') failed 0x%08x", handle_desc(FileHandle).c_str(), s);
@@ -885,7 +948,8 @@ NTSTATUS __stdcall NtSetInformationFile(HANDLE FileHandle, XIO_STATUS_BLOCK *IoS
         memcpy(&buf[12], r.host_nt.data(), r.host_nt.size() * 2);
         s = host::NtSetInformationFile(FileHandle, (host::IO_STATUS_BLOCK *)IoStatusBlock, buf.data(), (ULONG)buf.size(), 10);
         logf("[k] rename '%s' -> '%s': 0x%08x", handle_desc(FileHandle).c_str(), r.xbox_path.c_str(), s);
-        if (NT_OK(s)) remember(FileHandle, r);
+        HandleInfo was;
+        if (NT_OK(s)) remember(FileHandle, r, handle_info(FileHandle, was) && was.sync);
         return s;
     }
     default:
