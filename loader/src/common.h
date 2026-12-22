@@ -65,6 +65,12 @@ struct Config {
     bool cri_shared_counts = false; // --cri-shared-counts: the CRI lock's count wrappers as the game has them (kernel/cri_lock.cpp)
     bool honour_boost_off = false; // --honour-boost-off: a game's KeSetDisableBoostThread is done on the host too (kernel/k_thread.cpp)
     bool cri_idle_late_test = false; // --cri-idle-late-test (tests): that raise forced once (kernel/cri_lock.cpp)
+    int cri_unlock_stall = 0;     // --cri-unlock-stall-test N (tests): leaving the CRI lock, a thread at 0 or below sleeps 3 ms
+                                  // in the host, at most every N ms (kernel/cri_lock.cpp)
+    int cri_unlock_stall_from = 0; // ... from this many seconds after a thread first left it
+    int cri_unlock_stall_ms = 3;   // ... for this long
+    bool read_after_wait = true;  // --reads-as-host (comparison): a read's end is told when Windows has it, not after its
+                                  // thread waited (kernel/k_file.cpp, docs/50)
     bool cri_idle_lowered = true; // --cri-idle-as-game: the CRI idle thread keeps a priority given too late (kernel/cri_lock.cpp)
     bool starve_guard = true; // --no-starve-guard: kernel/starve_guard.cpp
     bool strict_order = true; // --loose-thread-order: a boosted game thread may outrank a higher one, where the game relies on

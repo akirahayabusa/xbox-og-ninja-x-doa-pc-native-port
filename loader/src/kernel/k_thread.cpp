@@ -116,7 +116,7 @@ DWORD WINAPI xbox_thread_main(void *param)
         pass::ended(t);
     }
     logf("thread '%s' returned", t->name);
-    kthread_creator_waits();
+    kthread_waits();
     xthread_mark_terminated(t, 0);
     return 0;
 }
@@ -244,6 +244,12 @@ void kthread_creator_waits()
         if (i < g_held.size() && g_held[i]->held_by == c) let_go_locked(g_held[i], "its creator waited (or ended)");
 }
 
+void kthread_waits()
+{
+    kthread_creator_waits();
+    kfile_thread_waits();
+}
+
 // A thread made suspended goes on. With the pass scheduler a game thread's own start (Windows' part, xbox_thread_main) is
 // done at once and it stops before the game's first instruction, until the rules let it run; suspended: until it is resumed.
 static void kthread_start(XThread *t, bool suspended)
@@ -340,7 +346,7 @@ void __stdcall PsTerminateSystemThread(NTSTATUS ExitStatus)
     host_part(t, true);
     logf("[k] PsTerminateSystemThread(0x%08x) thread '%s'", ExitStatus, t->name);
     if (t->holds_dispatch_lock) xthread_lower_irql(0);
-    kthread_creator_waits();
+    kthread_waits();
     xthread_mark_terminated(t, ExitStatus);
     if (pass::on()) pass::ended(t);
     ExitThread((DWORD)ExitStatus);
@@ -428,7 +434,7 @@ int32_t __stdcall KeSetBasePriorityThread(void *Thread, int32_t Increment)
 NTSTATUS __stdcall KeDelayExecutionThread(uint8_t WaitMode, BOOLEAN Alertable, LARGE_INTEGER *Interval)
 {
     KTRACE("%u, %u, %lld", WaitMode, Alertable, Interval ? Interval->QuadPart : 0LL);
-    kthread_creator_waits();
+    kthread_waits();
     if (g_cfg.pass_trace && Interval && Interval->QuadPart < 0) { // --pass-trace: how much longer than asked a delay took
         LARGE_INTEGER f, a, z;
         QueryPerformanceFrequency(&f);
@@ -506,6 +512,8 @@ static bool safe_to_hold(HANDLE thread)
 NTSTATUS __stdcall NtSuspendThread(HANDLE ThreadHandle, uint32_t *PreviousSuspendCount)
 {
     KTRACE("%p", ThreadHandle);
+    if (ThreadHandle == (HANDLE)(LONG_PTR)-2 || GetThreadId(ThreadHandle) == GetCurrentThreadId())
+        kfile_thread_waits(); // suspending itself, it waits: its reads that are done are told (CRI's idle thread, 0x189E3D)
     if (g_cfg.cri_idle_late_test && GetThreadId(ThreadHandle) == GetCurrentThreadId() && cri_idle_late_test(true, 0)) {
         if (PreviousSuspendCount) *PreviousSuspendCount = 0;
         return XSTATUS_SUCCESS;
@@ -535,7 +543,7 @@ NTSTATUS __stdcall NtSuspendThread(HANDLE ThreadHandle, uint32_t *PreviousSuspen
 NTSTATUS __stdcall NtYieldExecution()
 {
     KTRACE("");
-    kthread_creator_waits(); // its threads were behind it in the ready list
+    kthread_waits(); // its threads were behind it in the ready list
     if (pass::on()) return pass::yield();
     return host::NtYieldExecution();
 }

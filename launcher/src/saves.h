@@ -4,6 +4,7 @@
 // <hdd>\Partition1, xRevive under <its folder>\SaveData\Ninja Gaiden_ Black\HddData: both standard Xbox layout.
 // Nothing here deletes a save: what a restore, import or export replaces is first moved into a dated backup.
 #include <cstdint>
+#include <atomic>
 #include <string>
 #include <vector>
 
@@ -28,6 +29,20 @@ struct Backup {
 // The title the functions below work on; tdata_saves: its files in TDATA are saves too (Dead or Alive: 3 keeps its one
 // save there), else TDATA holds the system save (Ninja Gaiden: system.dat)
 void set_title(const std::wstring &title, bool tdata_saves);
+// That title as set, for a thread of its own to keep (the re-sign's: the window may show another game meanwhile)
+struct Title {
+    std::wstring id;
+    bool tdata_saves = false;
+};
+Title title();
+// While it lives, this thread's functions below work on that title, whatever set_title does on another thread
+class TitleOnThisThread {
+public:
+    explicit TitleOnThisThread(const Title &t);
+    ~TitleOnThisThread();
+    TitleOnThisThread(const TitleOnThisThread &) = delete;
+    TitleOnThisThread &operator=(const TitleOnThisThread &) = delete;
+};
 std::wstring our_root(const std::wstring &hdd);           // <hdd>\Partition1
 std::wstring xrevive_root(const std::wstring &folder);    // <xRevive folder>\SaveData\Ninja Gaiden_ Black\HddData
 bool has_saves(const std::wstring &root);                 // a slot or the system save there (not just icons)
@@ -78,11 +93,16 @@ struct Signing {             // one kind of file; a game's list ends with files 
     bool console;            // bound to the console (two HMACs), else roamable (one)
     const SignedPart *parts;
     int part_count;
+    bool doa_profile = false; // also encrypted with the console's address (doa_profile.h): made again with the port's first
 };
 extern const SignedPart kSignedFirst20; // the signature in the first 20 bytes, over the rest of the file
 // resign signs every file of the list's kinds again; when any is to change, the title's saves are first copied into a
-// backup ("before-resign", *made). *count: files signed again (0: all were right).
+// backup ("before-resign", *made). *count: files signed again (0: all were right). A Dead or Alive Ultimate profile from
+// another console is first made again with the port's address, once the address it was made with is found (up to a
+// minute or two each; progress 0..1000 meanwhile); *not_opened: the profiles none of an Xbox's addresses opens, left as
+// they were. cancel: nothing written (false, *error empty).
 bool resign(const std::wstring &root, const std::wstring &backup_root, const Signing *kinds, int *count,
-            std::wstring *made, std::wstring *error);
+            std::wstring *made, std::wstring *error, std::vector<std::wstring> *not_opened = nullptr,
+            std::atomic<int> *progress = nullptr, const std::atomic<bool> *cancel = nullptr);
 
 } // namespace saves

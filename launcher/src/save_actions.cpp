@@ -1,6 +1,9 @@
 #include "app.h"
 
+#include <atomic>
 #include <filesystem>
+#include <thread>
+#include <vector>
 
 namespace launcher {
 
@@ -54,10 +57,83 @@ void saves_result(bool ok, const std::wstring &msg)
     g.save_status_bad = !ok;
 }
 
+// The re-sign, on a thread of its own: a Dead or Alive Ultimate profile from another console takes up to a minute or two
+// (doa_profile.h). Meanwhile the window goes on; the saves' actions, Play and another game wait (resigning), the status
+// line shows how far it is (kTimerResign). Closing the window stops it: nothing is written then.
+namespace {
+struct ResignJob {
+    std::thread thread;
+    std::atomic<bool> done{false}, cancel{false};
+    std::atomic<int> progress{-1};
+    bool ok = false;
+    int count = 0;
+    std::wstring made, error;
+    std::vector<std::wstring> not_opened;
+};
+ResignJob *g_resign; // while one runs
+} // namespace
+
+bool resigning() { return g_resign != nullptr; }
+
+void resign_start(const std::wstring &root)
+{
+    if (g_resign) return;
+    ResignJob *j = g_resign = new ResignJob;
+    j->thread = std::thread([j, root, backups = backup_root(), kinds = save_signing(), title = saves::title()] {
+        saves::TitleOnThisThread own(title); // another game's folder may be chosen meanwhile (check_game)
+        j->ok = saves::resign(root, backups, kinds, &j->count, &j->made, &j->error, &j->not_opened, &j->progress, &j->cancel);
+        j->done = true;
+    });
+    saves_result(true, S(Str::ResignWorking));
+    if (g.hwnd) SetTimer(g.hwnd, kTimerResign, 250, nullptr); // (tests: --saves resign steps it without a window)
+}
+
+void resign_tick()
+{
+    ResignJob *j = g_resign;
+    if (!j) return (void)(g.hwnd && KillTimer(g.hwnd, kTimerResign));
+    if (!j->done) {
+        const int p = j->progress.load();
+        wchar_t r[512];
+        if (p >= 0) swprintf(r, 512, S(Str::ResignSearching), p / 10);
+        else wcscpy_s(r, S(Str::ResignWorking));
+        if (g.save_status != r && (saves_result(true, r), g.hwnd)) InvalidateRect(g.hwnd, nullptr, FALSE);
+        return;
+    }
+    if (g.hwnd) KillTimer(g.hwnd, kTimerResign);
+    j->thread.join();
+    g_resign = nullptr;
+    std::wstring r;
+    wchar_t b[1024];
+    if (j->ok && j->count) swprintf(b, 1024, S(Str::ResignDone), j->count, j->made.c_str()), r = b;
+    else if (j->ok && j->not_opened.empty()) r = S(Str::ResignNone);
+    else if (!j->ok) swprintf(b, 1024, S(Str::SavesFailed), j->error.c_str()), r = b;
+    if (j->ok && !j->not_opened.empty()) {
+        std::wstring list;
+        for (const std::wstring &f : j->not_opened) list += (list.empty() ? L"" : L"; ") + f;
+        swprintf(b, 1024, S(Str::ResignNotOpened), (int)j->not_opened.size(), list.c_str());
+        r += (r.empty() ? L"" : L" ") + std::wstring(b);
+    }
+    saves_result(j->ok && j->not_opened.empty(), r);
+    delete j;
+    refresh_saves();
+    if (g.hwnd) InvalidateRect(g.hwnd, nullptr, FALSE);
+}
+
+void resign_stop() // the window closes: nothing more is written, the thread is waited for
+{
+    if (!g_resign) return;
+    g_resign->cancel = true;
+    g_resign->thread.join();
+    delete g_resign;
+    g_resign = nullptr;
+}
+
 // 0 back up now; kAskRestore / kAskImport / kAskImportFolder / kAskExport once confirmed. What gets replaced is moved into a backup first.
 void saves_action(int what)
 {
     if (game_running()) return saves_result(false, S(Str::GameRunning));
+    if (resigning()) return saves_result(false, S(Str::ResignBusy));
     std::wstring ours = saves::our_root(save_hdd()), xr = saves::xrevive_root(ini_get(L"xrevive")), made, err;
     bool ok = false;
     Str done = Str::BackupDone;
@@ -84,15 +160,7 @@ void saves_action(int what)
         return;
     }
     if (what == kAskResign) {
-        int n = 0;
-        if (!save_signing()) return;
-        ok = saves::resign(ours, backup_root(), save_signing(), &n, &made, &err);
-        wchar_t r[1024];
-        if (ok && n) swprintf(r, 1024, S(Str::ResignDone), n, made.c_str());
-        else if (ok) wcscpy_s(r, S(Str::ResignNone));
-        else swprintf(r, 1024, S(Str::SavesFailed), err.c_str());
-        saves_result(ok, r);
-        refresh_saves();
+        if (save_signing()) resign_start(ours);
         return;
     }
     wchar_t b[1024];

@@ -136,6 +136,18 @@ void __cdecl cri_unlock(void *)
     if (pass::on()) pass::set_event(&g_left, 0);
     else g_free.notify_one();
     xk::KeSetBasePriorityThread(xthread_kthread(xthread_current()), priority);
+    // --cri-unlock-stall-test: what a thread does right after it left the lock may then come after a sound server's pass.
+    // On the console the main thread can lose the CPU there too (a server woken by the vblank), but a read it started is
+    // not done for milliseconds (docs/50)
+    static const uint32_t started = GetTickCount();
+    if (g_cfg.cri_unlock_stall && priority <= 0 && GetTickCount() - started >= (uint32_t)g_cfg.cri_unlock_stall_from * 1000) {
+        static std::atomic<uint32_t> last{0}, count{0};
+        uint32_t was = last, now = GetTickCount();
+        if (now - was >= (uint32_t)g_cfg.cri_unlock_stall && last.compare_exchange_strong(was, now)) {
+            Sleep(g_cfg.cri_unlock_stall_ms);
+            if (const uint32_t n = ++count; n <= 20 || !(n & (n - 1))) logf("[k] note: CRI unlock stall test: stall %u", n);
+        }
+    }
 }
 
 const volatile uint32_t *g_idle_flag;   // 1: a thread waits for a pass

@@ -182,6 +182,7 @@ LRESULT CALLBACK wndproc(HWND h, UINT msg, WPARAM wp, LPARAM lp)
         }
         if (wp == kTimerInstall && !installing()) install_finished();
         if (wp == kTimerMusic && !musiclib::busy()) music_ended();
+        if (wp == kTimerResign) resign_tick();
         if (wp == kTimerScroll) { // a third of the way each tick: quick at first, then settling
             float d = g.scroll_target - g.page_scroll, e = g.help_target - g.help_scroll;
             g.page_scroll = std::fabs(d) < 0.5f ? g.scroll_target : g.page_scroll + d * 0.33f;
@@ -222,6 +223,7 @@ LRESULT CALLBACK wndproc(HWND h, UINT msg, WPARAM wp, LPARAM lp)
             g.prog.cancel = true;
             if (g.worker.joinable()) g.worker.join();
         }
+        resign_stop(); // a re-sign still looking: stopped before it writes anything
         DestroyWindow(h);
         return 0;
     case WM_ERASEBKGND:
@@ -370,11 +372,16 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int show)
             if (!wcscmp(argv[i + 1], L"import") && i + 2 < argc) g.import_root = saves::find_root(argv[i + 2]), saves_action(kAskImportFolder);
             else if (!wcscmp(argv[i + 1], L"restore")) g.restore_index = 0, saves_action(kAskRestore);
             else if (!wcscmp(argv[i + 1], L"backup")) saves_action(0);
+            std::wstring seen; // resign: its job as the page runs it (the window's timer stepped here), a progress line seen
+            if (!wcscmp(argv[i + 1], L"resign"))
+                for (saves_action(kAskResign); resigning(); Sleep(100))
+                    if (resign_tick(), g.save_status.find(L'%') != std::wstring::npos) seen = g.save_status;
             refresh_saves();
             FILE *f = _wfopen((g.dir + L"\\saves_test.txt").c_str(), L"w, ccs=UTF-8");
             if (f) {
                 fwprintf(f, L"%ls: %d saves, %d backups; %ls\n", game().key, (int)g.slots.size(), (int)g.backups.size(), g.save_status.c_str());
                 for (const saves::Slot &sl : g.slots) fwprintf(f, L"  %ls (%ls)\n", sl.name.c_str(), sl.folder.c_str());
+                if (!seen.empty()) fwprintf(f, L"  while: %ls\n", seen.c_str());
                 fclose(f);
             }
             return g.save_status_bad ? 1 : 0;

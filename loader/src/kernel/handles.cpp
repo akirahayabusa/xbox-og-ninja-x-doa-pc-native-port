@@ -151,13 +151,18 @@ bool wait(const HANDLE *list, uint32_t count, bool all, bool alertable, const LA
     return true;
 }
 
+std::shared_ptr<Object> file_event(HANDLE event)
+{
+    if (!pass::on() || !event) return nullptr;
+    std::shared_ptr<Object> object = find(event);
+    if (object) object->header()->SignalState = 0;
+    return object;
+}
+
 IoEvent::IoEvent(HANDLE event) : host(event)
 {
-    if (!pass::on() || !event) return;
-    object_ = find(event);
-    if (!object_) return;
-    object_->header()->SignalState = 0; // the kernel's file calls begin with it (0x80016DCD, 0x80017670)
-    host = CreateEventW(nullptr, TRUE, FALSE, nullptr);
+    object_ = file_event(event);
+    if (object_) host = CreateEventW(nullptr, TRUE, FALSE, nullptr);
 }
 
 void IoEvent::returned(NTSTATUS status)

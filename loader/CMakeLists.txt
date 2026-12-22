@@ -2,13 +2,13 @@ cmake_minimum_required(VERSION 3.24)
 if(POLICY CMP0184)
   cmake_policy(SET CMP0184 NEW) # MSVC_RUNTIME_CHECKS property
 endif()
-project(black_loader VERSION 1.2.5 LANGUAGES C CXX) # XBOX OG NINJA x DOA from 1.0.0 (the user, 2026-12-12; Ninja Gaiden alone ended at 3.0.0): the release number (About box, first log line); a 4th part for a fix release
+project(black_loader VERSION 1.2.6 LANGUAGES C CXX) # XBOX OG NINJA x DOA from 1.0.0 (the user, 2026-12-12; Ninja Gaiden alone ended at 3.0.0): the release number (About box, first log line); a 4th part for a fix release
 if(PROJECT_VERSION_TWEAK STREQUAL "")
   set(NGB_VERSION_TWEAK 0)
 else()
   set(NGB_VERSION_TWEAK ${PROJECT_VERSION_TWEAK})
 endif()
-set(NGB_VERSION_STRING "1.2.5") # test packages carry -tN (1.1.5-t..1.1.8-t, 2.2.0-t1, -t2); releases none
+set(NGB_VERSION_STRING "1.2.6") # test packages carry -tN (1.1.5-t..1.1.8-t, 2.2.0-t1, -t2); releases none
 
 if(NOT CMAKE_SIZEOF_VOID_P EQUAL 4)
   message(FATAL_ERROR "The loader must be 32-bit: configure with -A Win32 (or use the 'win32' preset).")
@@ -227,7 +227,7 @@ add_executable(launcher WIN32 ../launcher/src/main.cpp ../launcher/src/ui.cpp ..
   ../launcher/src/page_display.cpp ../launcher/src/page_graphics.cpp ../launcher/src/page_controls.cpp
   ../launcher/src/page_saves.cpp ../launcher/src/page_online.cpp ../launcher/src/page_about.cpp
   ../launcher/src/strings.cpp ../launcher/src/install.cpp ../launcher/src/migrate.cpp
-  ../launcher/src/saves.cpp ../launcher/src/keys.cpp ../shared/keynames.cpp ../shared/sha256.cpp ../shared/xbe_identity.cpp ../shared/hayabusa_ini.cpp
+  ../launcher/src/saves.cpp ../launcher/src/doa_profile.cpp ../launcher/src/keys.cpp ../shared/keynames.cpp ../shared/sha256.cpp ../shared/xbe_identity.cpp ../shared/hayabusa_ini.cpp
   ../launcher/src/music.cpp ../shared/music_cache.cpp ../shared/st_db.cpp # the music row: the game program's own cache and code
   ../launcher/src/launcher.rc)
 target_include_directories(launcher PRIVATE ../shared) # known_xbes.inc, padlayout.h, keynames: what the loader reads too
@@ -249,7 +249,7 @@ target_compile_options(shared_tests PRIVATE /W3 /utf-8 /EHsc)
 add_custom_command(TARGET shared_tests POST_BUILD COMMAND shared_tests COMMENT "shared tests")
 add_dependencies(launcher shared_tests)
 # The launcher's readers of files a player brings (saves, disc images), given damaged ones (tests/player_files_test.cpp)
-add_executable(player_files_test ../tests/player_files_test.cpp ../launcher/src/saves.cpp ../launcher/src/install.cpp
+add_executable(player_files_test ../tests/player_files_test.cpp ../launcher/src/saves.cpp ../launcher/src/doa_profile.cpp ../launcher/src/install.cpp
   ../launcher/src/strings.cpp ../shared/sha256.cpp ../shared/xbe_identity.cpp)
 target_link_libraries(player_files_test PRIVATE bcrypt shell32)
 target_include_directories(player_files_test PRIVATE ../shared)
@@ -298,6 +298,13 @@ target_compile_definitions(games_match_test PRIVATE WIN32_LEAN_AND_MEAN NOMINMAX
 target_compile_options(games_match_test PRIVATE /W3 /utf-8 /EHsc)
 add_custom_command(TARGET games_match_test POST_BUILD COMMAND games_match_test COMMENT "games match test")
 add_dependencies(launcher games_match_test)
+# Every launcher text as each game shows it, for comparing before and after a change to the text (tests/strings_dump.cpp;
+# docs/48 P36). Built with the launcher, not run by the build, not packed.
+add_executable(strings_dump ../tests/strings_dump.cpp ../launcher/src/strings.cpp ../launcher/src/games.cpp)
+target_include_directories(strings_dump PRIVATE ../shared ../launcher/src)
+target_compile_definitions(strings_dump PRIVATE WIN32_LEAN_AND_MEAN NOMINMAX _CRT_SECURE_NO_WARNINGS UNICODE _UNICODE)
+target_compile_options(strings_dump PRIVATE /W3 /utf-8 /EHsc)
+add_dependencies(launcher strings_dump)
 # What the games can reach of the hooked libraries against this build's HLE tables (tests/reach_test.cpp; docs/41 §9):
 # the tables and the games' registration as the loader has them, the lists generated from the programs (tests/reach/)
 # The modules' installs, which reach_test does not link the games' code for: empty, one for each game.cmake's

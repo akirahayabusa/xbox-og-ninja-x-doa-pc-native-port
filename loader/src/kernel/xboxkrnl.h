@@ -192,6 +192,11 @@ NTSTATUS kthread_create(HANDLE *out_handle, DWORD *out_tid, uint32_t stack_size,
 // The current thread is about to wait (or end): the threads it created that wait for that are let go (k_thread.cpp
 // creator_first). Called at every wait of the kernel's; cheap when it created none.
 void kthread_creator_waits();
+// The same, and the reads it started that are done are told (k_file.cpp read_after_wait): at every wait of the kernel's
+// that may block (not at the file calls, which call kthread_creator_waits)
+void kthread_waits();
+// Files (k_file.cpp): the current thread waits; its reads that are done are told
+void kfile_thread_waits();
 
 // Image sections (image.cpp)
 NTSTATUS image_load_section(struct XbeSectionHeader *section);

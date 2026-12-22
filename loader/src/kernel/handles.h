@@ -32,6 +32,10 @@ void closed(HANDLE handle);
 // True: the wait is over, `status` its result. False: a single handle that is none of these, which the caller waits for
 bool wait(const HANDLE *list, uint32_t count, bool all, bool alertable, const LARGE_INTEGER *timeout, NTSTATUS &status);
 
+// The program's event given to a file call, cleared as the console's file calls begin (0x80016DCD, 0x80017670); null: not
+// one of these (the scheduler is off, or it is Windows')
+std::shared_ptr<Object> file_event(HANDLE event);
+
 // The event of a file call that Windows may complete later: `host` is what the call is given for it
 class IoEvent {
 public:

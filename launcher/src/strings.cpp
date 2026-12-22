@@ -1,24 +1,13 @@
 #include "strings.h"
 
 #include "games.h"
+#include "strings_parts.h"
 
 #include <iterator>
 
 Lang g_lang = Lang::Zh;
 
 namespace {
-
-// What to do when a game's own update fails, the same for every game: an Xbox game downloads its update to z:\$t, and
-// which of the cache partitions 3 to 5 is its Z: depends on what ran before (docs/48 P27). Used in strings*.inc.
-#define UPDATE_FAILED_ZH \
-    L"游戏里的更新失败（下载中断、装不上、每次开游戏都又要更新）时：先关掉游戏，删掉名为 $t 的文件夹（游戏下载更新用的临时文件夹），再开游戏重新更新。" \
-    L"它在存档文件夹的 Partition3、Partition4 或 Partition5 里，哪个里有就删哪个：忍者龙剑传两作直接在存档文件夹下，死或生 1、2 终极版在 cache_dou 下，天诛 参在 cache_tenchu3 下。" \
-    L"存档不在这里，删它不影响存档。"
-#define UPDATE_FAILED_EN \
-    L"If an update fails in the game (the download stops, it does not install, or the game asks for it again every time): close " \
-    L"the game, delete the folder named $t (where the game downloads the update to), and start the game again to update. It is in " \
-    L"Partition3, Partition4 or Partition5, whichever has one: straight in the save folder for the two Ninja Gaidens, in its " \
-    L"cache_dou for Dead or Alive 1 and 2 Ultimate, in its cache_tenchu3 for Tenchu 3. No saves are kept there."
 
 struct Pair {
     const wchar_t *zh, *en;
@@ -30,10 +19,16 @@ const Pair kText[(int)Str::Count] = {
 #undef X
 };
 
-// A series' own wording of texts strings.inc words otherwise
+// A series' own wording of texts strings.inc words for every series. A paragraph two of them share is written once, as a
+// part (strings_parts.h); what follows a game's features is joined by S_game.
 struct Own {
     Str name;
     Pair text;
+};
+const Own kNgText[] = {
+#define X(name, zh, en) {Str::name, {zh, en}},
+#include "strings_ng.inc"
+#undef X
 };
 const Own kDoaText[] = {
 #define X(name, zh, en) {Str::name, {zh, en}},
@@ -55,10 +50,10 @@ struct SeriesTable {
         for (size_t i = 0; i < n; i++) text[(int)own[i].name] = &own[i].text;
     }
 };
-// In games.h's Series order: Ninja Gaiden (strings.inc), Dead or Alive, Tenchu
-const SeriesTable kSeriesText[] = {SeriesTable(), SeriesTable(kDoaText, std::size(kDoaText)),
+// In games.h's Series order: Ninja Gaiden, Dead or Alive, Tenchu
+const SeriesTable kSeriesText[] = {SeriesTable(kNgText, std::size(kNgText)), SeriesTable(kDoaText, std::size(kDoaText)),
                                    SeriesTable(kTenchuText, std::size(kTenchuText))};
-// A new series names its texts here: without its entry its pages would show Ninja Gaiden's
+// A new series names its texts here: without its entry its pages would show Ninja Gaiden's (strings.inc's and strings_ng.inc's)
 static_assert(std::size(kSeriesText) == launcher::kSeriesCount, "kSeriesText: one entry for each Series (games.h)");
 
 } // namespace
@@ -70,6 +65,28 @@ const wchar_t *S(Str s)
     const int t = g_text_series >= 0 && g_text_series < (int)std::size(kSeriesText) ? g_text_series : 0;
     const Pair &p = *kSeriesText[t].text[(int)s];
     return g_lang == Lang::Zh ? p.zh : p.en;
+}
+
+std::wstring S_game(Str s, const launcher::GameInfo &game)
+{
+    if (s == Str::HelpKeyboard && game.two_boards)
+        return std::wstring(S(Str::KeyboardTwo)) + L"\n\n" + S(Str::KeyboardDefaults) + L"\n\n" + S(Str::KeyboardTail);
+    if (s == Str::HelpPad && game.pad_ports) return std::wstring(S(Str::PadPlayers)) + L"\n\n" + S(s);
+    if (s == Str::ResetControls && game.two_boards) return S(Str::ResetControlsTwo);
+    // the defaults named are the settings the game's page shows (an aspect choice, the screen flashes setting)
+    if (s == Str::ResetDisplay) return S_with(s, game.aspect_count > 1 ? S(Str::ResetAspect) : L"");
+    if (s == Str::ResetGraphics) return S_with(s, game.move_flash ? S(Str::ResetFlash) : L"");
+    if (s == Str::HelpResolution) // the game's own picture on the Xbox, which the scale is relative to
+        return S_with(s, std::to_wstring(game.buffer_w) + L"\u00D7" + std::to_wstring(game.buffer_h));
+    std::wstring t = S(s);
+    // a game's update: told once, where updates are (the Online page of a game that goes online, the update cards)
+    if (s == Str::HelpOnline && game.online) t += std::wstring(L"\n\n") + S(Str::UpdateFirst) + L"\n\n" + S(Str::UpdateFailed);
+    if (s == Str::HelpTu || s == Str::HelpDlc) t += std::wstring(L"\n\n") + S(Str::UpdateFailed);
+    if (s == Str::ResetOnline) { // what else the game's Online page has goes back too (prefs.cpp reset_page)
+        if (game.upnp) t += S(Str::ResetOnlineUpnp);
+        if (game.voice) t += S(Str::ResetOnlineVoice);
+    }
+    return t;
 }
 
 std::wstring S_with(Str s, const std::wstring &what)

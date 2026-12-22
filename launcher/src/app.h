@@ -286,6 +286,7 @@ constexpr UINT_PTR kTimerSetup = 2; // the Insignia Setup Assistant running: loo
 constexpr UINT_PTR kTimerScroll = 3; // the page sliding to where the wheel sent it
 constexpr UINT_PTR kTimerPads = 4;   // a pad's tab open: the controllers read again
 constexpr UINT_PTR kTimerMusic = 5;  // the music row's work going on (musiclib): drawn again, what follows it when it ends
+constexpr UINT_PTR kTimerResign = 6; // the saves being re-signed (save_actions.cpp resign_start): its progress, its end
 constexpr int kPadPlayers = 4;       // the console's controller ports (= loader input/padkeys.h)
 // What the mouse can act on, made as the window is drawn: each control's area and what a click there does, registered by
 // the control itself (button, segmented, drop_list, help_mark, the panels), so none can be drawn without its action (docs/33
@@ -494,6 +495,10 @@ void open_folder(const std::wstring &dir); // one of the port's, made first when
 void refresh_saves();
 void saves_result(bool ok, const std::wstring &msg);
 void saves_action(int what);
+bool resigning();                     // the saves being re-signed (save_actions.cpp): their actions, Play and another game wait
+void resign_start(const std::wstring &root);
+void resign_tick();                   // kTimerResign: its progress on the status line, its result at the end
+void resign_stop();                   // the window closes: stopped, nothing written
 
 // ui.cpp
 D2D1_COLOR_F rgb(uint32_t v, float a = 1.0f);

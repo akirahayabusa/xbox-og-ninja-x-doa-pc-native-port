@@ -67,6 +67,10 @@ struct XThread {
     bool pass_frozen = false; // it lost the pass in the middle of the game's code: suspended there until it has it again
     bool pass_host_work = false; // in a pass::HostWork (under the scheduler's lock): it may lose the pass and work on
     uint32_t pass_floor = 0;  // its stack where the game's code began (--pass-check)
+    // Its waits so far, and whether a read it started is done and waits for one of them to be told (kernel/k_file.cpp
+    // read_after_wait)
+    std::atomic<uint32_t> waits{0};
+    std::atomic<bool> reads_to_tell{false};
     uint32_t start_routine = 0, start_context = 0, system_routine = 0;
     char name[32] = {};
 };

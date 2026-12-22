@@ -1,6 +1,7 @@
 // The launcher's readers of files a player brings (launcher/src/saves.cpp, install.cpp), given damaged ones: a save import
 // that cannot finish leaves the saves as they were, and a disc image writes nothing outside the folder it is meant for.
 // In a folder of its own under the build's folder. Run by every build (loader CMakeLists.txt; a failure fails it).
+#include "../launcher/src/doa_profile.h"
 #include "../launcher/src/install.h"
 #include "../launcher/src/saves.h"
 
@@ -234,6 +235,73 @@ static void image_tests(const fs::path &w)
     check("400 damaged images: nothing written outside", !outside());
 }
 
+// Dead or Alive Ultimate's profiles (doa_profile.h): one made on another console opens only with its address, is found
+// among an Xbox's, made again with the port's, and signed by the re-sign; one no Xbox address opens is left as it was
+static void doa_profile_tests(const fs::path &w)
+{
+    std::vector<uint8_t> plain(74032);
+    std::mt19937 rnd(3);
+    for (uint8_t &c : plain) c = (uint8_t)rnd();
+    const char end[] = "Lightning Offering Guy";
+    plain[0] = 3; // three bytes of padding after the end
+    static const uint8_t pad[3] = {0x8D, 0xF4, 0x8E};
+    memcpy(plain.data() + plain.size() - 3, pad, 3);
+    memcpy(plain.data() + plain.size() - 3 - sizeof end, end, sizeof end);
+    std::vector<uint8_t> file(24);
+    file[20] = 0x12, file[21] = 0x34, file[22] = 0x56, file[23] = 0x78;
+    const uint8_t theirs[6] = {0x00, 0x50, 0xF2, 0x00, 0x00, 0x2A}; // early in the search's first part: quick
+    doa_profile::encrypt(file, plain, theirs);
+    check("profile: opens with its console's address", doa_profile::opens(file, theirs));
+    check("profile: not with the port's", !doa_profile::opens(file, doa_profile::kPortAddress));
+    uint8_t found[6] = {};
+    check("profile: its address found", doa_profile::find_address(file, found, nullptr, nullptr) && !memcmp(found, theirs, 6));
+    std::vector<uint8_t> again = file;
+    check("profile: made again", doa_profile::encrypt_again(again, theirs, doa_profile::kPortAddress) &&
+                                     doa_profile::opens(again, doa_profile::kPortAddress) && again.size() == file.size());
+    // through the re-sign, on a hard disk's folders
+    const fs::path ours = w / L"Partition1", slot = ours / L"UDATA/54430006/0F515488395E";
+    fs::create_directories(slot);
+    fs::create_directories(ours / L"TDATA/54430006");
+    put(slot / L"ups.dat", std::string(file.begin(), file.end()));
+    put(slot / L"SaveMeta.xbx", meta(u"PLAYER1"));
+    saves::set_title(L"54430006", true);
+    static const saves::Signing kinds[] = {{L"ups.dat", 0, true, &saves::kSignedFirst20, 1, true}, {}};
+    int n = 0;
+    std::wstring made, error;
+    std::vector<std::wstring> not_opened;
+    check("profile: re-signed", saves::resign(ours.wstring(), (w / L"back").wstring(), kinds, &n, &made, &error, &not_opened) &&
+                                    n == 1 && not_opened.empty());
+    std::string now = get(slot / L"ups.dat");
+    std::vector<uint8_t> b(now.begin(), now.end());
+    check("profile: the port's now", doa_profile::opens(b, doa_profile::kPortAddress));
+    n = 0;
+    check("profile: a second re-sign has nothing to do", saves::resign(ours.wstring(), (w / L"back").wstring(), kinds, &n, &made, &error) && n == 0);
+    std::string junk(74057, '\x5A'); // not a profile's shape: no address opens it (a whole search would take a minute)
+    put(slot / L"ups.dat", junk);
+    not_opened.clear();
+    check("profile: one no Xbox opens is left as it was",
+          saves::resign(ours.wstring(), (w / L"back").wstring(), kinds, &n, &made, &error, &not_opened) && not_opened.size() == 1 &&
+              get(slot / L"ups.dat") == junk);
+    saves::set_title(L"5443000d", false);
+}
+
+// A name with a space (Tenchu 3's "saved game.dat", launcher games.cpp kSignTenchu3): matched through *, signed first
+static void spaced_name_tests(const fs::path &w)
+{
+    const fs::path ours = w / L"Partition1", slot = ours / L"UDATA/41560026/0123456789AB";
+    fs::create_directories(slot);
+    put(slot / L"saved game.dat", std::string(0x448, '\x11'));
+    put(slot / L"SaveMeta.xbx", meta(u"Player&Option"));
+    saves::set_title(L"41560026", false);
+    static const saves::Signing kinds[] = {{L"saved*game.dat", 0x448, false, &saves::kSignedFirst20, 1}, {}};
+    int n = 0;
+    std::wstring made, error;
+    check("a spaced name: re-signed", saves::resign(ours.wstring(), (w / L"back").wstring(), kinds, &n, &made, &error) && n == 1);
+    const std::string b = get(slot / L"saved game.dat");
+    check("a spaced name: only its signature changed", b.size() == 0x448 && b.substr(20) == std::string(0x448 - 20, '\x11'));
+    saves::set_title(L"5443000d", false);
+}
+
 int main()
 {
     wchar_t exe[MAX_PATH];
@@ -243,6 +311,8 @@ int main()
     fs::remove_all(w, ec);
     saves_tests(w / L"saves");
     image_tests(w / L"image");
+    doa_profile_tests(w / L"doa");
+    spaced_name_tests(w / L"spaced");
     fs::remove_all(w, ec);
     printf("player files: %s\n", g_failed ? "FAILED" : "all passed");
     return g_failed ? 1 : 0;

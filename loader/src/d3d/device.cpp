@@ -12,6 +12,7 @@
 #include "settings.h"
 
 #include "d3d/dispatch.h"
+#include "kernel/xboxkrnl.h"
 #include "d3d/draw.h"
 #include "d3d/host.h"
 #include "d3d/shader_cache.h"
@@ -2258,6 +2259,7 @@ void pace_swap()
             }();
             texture_pool_refill(host3d::dev(), q + (int64_t)((target - c) * frame_clock::tick_period() * freq));
         }
+        if (g_vblank_count.load() < target) kfile_thread_waits(); // the console's Swap waits in the kernel (kernel/k_file.cpp)
         wait_vblank_count(target);
     }
     uint32_t now_vb = g_vblank_count.load();
@@ -2363,6 +2365,7 @@ void gpu_frame_marks(uint32_t frame, int what)
 // thousands of iterations a second on that (docs/04).
 void wait_next_vblank()
 {
+    kfile_thread_waits(); // a wait as any other: its reads that are done are told (kernel/k_file.cpp)
     uint32_t target = g_vblank_count.load() + 1;
     wait_vblank_count(target);
 }

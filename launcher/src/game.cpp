@@ -122,6 +122,11 @@ static void moves_finished()
 
 void launch_game()
 {
+    if (resigning()) { // the game would read saves being written
+        saves_result(false, S(Str::ResignBusy));
+        MessageBeep(MB_ICONWARNING);
+        return;
+    }
     if (installing() || !exists(game_exe()) || !exists(g.game) || g.game_other) {
         MessageBeep(MB_ICONWARNING);
         return;
@@ -556,6 +561,10 @@ void set_game_folder(const std::wstring &dir)
 void switch_module(int m, bool remember)
 {
     if (m == g.module) return;
+    if (resigning()) { // it works on this game's saves (saves::set_title)
+        MessageBeep(MB_ICONWARNING);
+        return;
+    }
     if (installing()) { // the install's folder and game are the shown game's (install_finished): its progress says why
         g.install_note = S(g.moving_games ? Str::MovingNoSwitch : Str::InstallingNoSwitch);
         show_page(kInstall);
