@@ -179,8 +179,8 @@ bool interrupt_level_above() // (xthread.h)
     };
     DWORD above = 0;
     if (HANDLE h = CreateThread(nullptr, 0, look, nullptr, 0, nullptr)) { // on one of its own: this one keeps its level
-        WaitForSingleObject(h, INFINITE);
-        GetExitCodeThread(h, &above);
+        if (WaitForSingleObject(h, 2000) == WAIT_OBJECT_0) GetExitCodeThread(h, &above);
+        else logf("[k] the multimedia scheduler did not answer in 2 s: taken as absent");
         CloseHandle(h);
     }
     return above != 0;

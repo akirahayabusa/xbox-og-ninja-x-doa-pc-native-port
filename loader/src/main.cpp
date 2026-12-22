@@ -4,6 +4,7 @@
 #include "common.h"
 #include "fiber.h"
 #include "kernel/cri_lock.h"
+#include "kernel/handles.h"
 #include "kernel/starve_guard.h"
 
 #include <algorithm>
@@ -912,7 +913,7 @@ int run(void *reserve, unsigned reserve_size)
     int patched = patch_fs_accesses(g_xbe);
     if (profile && patched != profile->fs_patch_count)
         logf("warning: expected %d fs patches for this build, made %d", profile->fs_patch_count, patched);
-    if (g_cfg.pass_scheduler) pass::start(); // before the first thunk and the first thread
+    if (g_cfg.pass_scheduler && handles::start() && !pass::start()) handles::stop(); // before the first thunk and the first thread
     if (!kernel_resolve_thunks(g_xbe)) return 1;
     if (!kfile_init()) return 1;
     online_init(); // before the hooks: online play keeps the game's own XNetStartup (d3d/dispatch.cpp)

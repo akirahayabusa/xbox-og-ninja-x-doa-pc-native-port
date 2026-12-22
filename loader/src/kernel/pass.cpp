@@ -59,6 +59,20 @@ struct LockWaits {
     int64_t time, longest;
 } g_lock_waits;
 
+XThread *thread_of(const PassThread *t) { return (XThread *)t->owner; }
+
+// --pass-check: on the game's CPU g_lock is only for the thread that runs there at the top and for the interrupts above it.
+// Any other that is held up in it there stops the scheduler with it: the clock and the preempt thread need the lock too
+void check_lock_place()
+{
+    static std::atomic<int> told;
+    const XThread *me = xthread_current_or_null();
+    if (!g_rules.current || (me && !me->pass.foreign) || GetThreadPriority(GetCurrentThread()) == THREAD_PRIORITY_TIME_CRITICAL) return;
+    if ((game_cpu::thread_affinity(GetCurrentThread()) & (uint32_t)g_game_cpu) && told++ < 20)
+        logf("[pass] CHECK: thread %lu ('%s') takes the scheduler's lock and may be on the game's CPU", GetCurrentThreadId(),
+             me ? me->name : "none of the game's");
+}
+
 void lock() // finish() leaves it
 {
     if (g_cfg.pass_trace && !TryEnterCriticalSection(&g_lock)) {
@@ -71,6 +85,7 @@ void lock() // finish() leaves it
     } else if (!g_cfg.pass_trace) {
         EnterCriticalSection(&g_lock);
     }
+    if (g_cfg.pass_check && moves()) check_lock_place();
     const int64_t now = now_100ns(), units = (now - g_charged) * kUnits / kUnitTime;
     if (!g_rules.current) {
         g_charged = now;
@@ -80,7 +95,6 @@ void lock() // finish() leaves it
     }
 }
 
-XThread *thread_of(const PassThread *t) { return (XThread *)t->owner; }
 bool holds(const XThread *t) { return t && g_rules.current == &t->pass; }
 
 HANDLE go_event(XThread *t)
@@ -497,6 +511,7 @@ void set_timer(HANDLE timer, int64_t left)
 // Ends the waits whose time is over, and the running thread's time: beside the game's CPU, so that no game thread keeps it off
 DWORD WINAPI clock_thread(void *)
 {
+    if (!g_on) return 0; // (start failed)
     t_clock = true;
     game_cpu::leave();
     SetThreadPriority(GetCurrentThread(), THREAD_PRIORITY_TIME_CRITICAL);
@@ -613,6 +628,7 @@ void preempt_at(const char *at)
 
 DWORD WINAPI preempt_thread(void *)
 {
+    if (!g_on) return 0; // (start failed)
     game_cpu::leave();
     SetThreadPriority(GetCurrentThread(), THREAD_PRIORITY_TIME_CRITICAL);
     HANDLE timer = make_timer();
@@ -804,6 +820,8 @@ bool start()
     HANDLE p = CreateThread(nullptr, 0, preempt_thread, nullptr, CREATE_SUSPENDED, nullptr);
     if (!g_clock_wake || !g_preempt_wake || !h || !p) {
         logf("[pass] no threads for its clock (error %lu): the game's threads run as without it", GetLastError());
+        for (HANDLE x : {h, p})
+            if (x) ResumeThread(x), CloseHandle(x);
         return false;
     }
     if (g_cfg.pass_trace) g_rules.clock = now_100ns;

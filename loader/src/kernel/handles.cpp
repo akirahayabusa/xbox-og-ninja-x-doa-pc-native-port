@@ -1,10 +1,12 @@
 #include "kernel/handles.h"
 
+#include "game_cpu.h"
 #include "kernel/pass.h"
 #include "xthread.h"
 
 #include <mutex>
 #include <unordered_map>
+#include <utility>
 #include <vector>
 
 namespace handles {
@@ -14,6 +16,20 @@ std::mutex g_lock; // the table; never held over a call of the scheduler's
 auto &g_objects = *new std::unordered_map<HANDLE, std::shared_ptr<Object>>; // not taken down at the end
 
 bool is_event(uint8_t type) { return type == XOBJ_EVENT_NOTIFICATION || type == XOBJ_EVENT_SYNCHRONIZATION; }
+
+// Windows' waits whose end the scheduler is told of: on one thread of the port's own pool, beside the game's CPU and at the
+// clock's level (pass.cpp). The program's common pool has threads on every CPU, at the normal level: one held up on the
+// game's CPU by the thread with the pass would tell late, or hold the scheduler's lock meanwhile
+void beside() // first in each callback: the pool may put another thread in its thread's place
+{
+    thread_local bool done;
+    if (std::exchange(done, true)) return;
+    game_cpu::leave();
+    SetThreadPriority(GetCurrentThread(), THREAD_PRIORITY_TIME_CRITICAL);
+}
+
+PTP_POOL g_pool; // (start)
+TP_CALLBACK_ENVIRON g_waits;
 
 // A thread's handle in a wait with the program's own objects: an event of the port's that Windows sets when the thread has
 // ended. That stays so, whoever waits for it: nothing is lost with the stand-in. Not for a file, whose handle is unset again
@@ -29,8 +45,12 @@ struct StandIn {
         if (r == WAIT_FAILED) return false;
         object.header()->SignalState = r == WAIT_OBJECT_0;
         if (r == WAIT_OBJECT_0) return true;
-        wait = CreateThreadpoolWait([](PTP_CALLBACK_INSTANCE, void *o, PTP_WAIT, TP_WAIT_RESULT) { pass::set_event(o, 1); },
-                                    object.body, nullptr);
+        wait = CreateThreadpoolWait(
+            [](PTP_CALLBACK_INSTANCE, void *o, PTP_WAIT, TP_WAIT_RESULT) {
+                beside();
+                pass::set_event(o, 1);
+            },
+            object.body, &g_waits);
         if (wait) SetThreadpoolWait(wait, handle, nullptr);
         return wait != nullptr;
     }
@@ -44,6 +64,29 @@ struct StandIn {
 };
 
 } // namespace
+
+bool start()
+{
+    g_pool = CreateThreadpool(nullptr);
+    InitializeThreadpoolEnvironment(&g_waits);
+    if (g_pool) {
+        SetThreadpoolThreadMaximum(g_pool, 1);
+        SetThreadpoolCallbackPool(&g_waits, g_pool);
+    }
+    // (its thread is made now, while nothing keeps it off the CPU it starts on, and stays)
+    if (g_pool && SetThreadpoolThreadMinimum(g_pool, 1) &&
+        TrySubmitThreadpoolCallback([](PTP_CALLBACK_INSTANCE, void *) { beside(); }, nullptr, &g_waits))
+        return true;
+    logf("[pass] no thread for Windows' waits (error %lu): the game's threads run as without the scheduler", GetLastError());
+    stop();
+    return false;
+}
+
+void stop()
+{
+    if (g_pool) CloseThreadpool(g_pool);
+    g_pool = nullptr;
+}
 
 Object::~Object()
 {
@@ -180,13 +223,14 @@ void IoEvent::returned(NTSTATUS status)
     host = nullptr; // Windows sets it when the call is complete
     PTP_WAIT wait = CreateThreadpoolWait(
         [](PTP_CALLBACK_INSTANCE, void *context, PTP_WAIT self, TP_WAIT_RESULT) {
+            beside();
             auto *l = (Later *)context;
             pass::set_event(l->object->body, 1);
             CloseHandle(l->host);
             delete l;
             CloseThreadpoolWait(self);
         },
-        later, nullptr);
+        later, &g_waits);
     if (!wait) fatal("no thread pool wait for a file's event (error %lu)", GetLastError());
     SetThreadpoolWait(wait, later->host, nullptr);
 }

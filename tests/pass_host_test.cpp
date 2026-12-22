@@ -453,7 +453,7 @@ DWORD WINAPI thread_main(void *p)
 int main(int argc, char **argv)
 {
     g_cfg.pass_game_levels = argc > 1 && !strcmp(argv[1], "--pass-game-levels");
-    if (!pass::start()) return puts("pass host test: the scheduler did not start"), 1;
+    if (!handles::start() || !pass::start()) return puts("pass host test: the scheduler did not start"), 1;
     HANDLE h[2];
     for (int i = 0; i < 2; i++) {
         auto *t = new XThread();

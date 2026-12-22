@@ -21,6 +21,9 @@ struct Object {
     XDISPATCHER_HEADER *header() { return (XDISPATCHER_HEADER *)body; }
 };
 
+bool start(); // before the scheduler's start: the thread for Windows' waits; false: there is none (logged)
+void stop();  // the scheduler did not start after all
+
 // 0, STATUS_OBJECT_NAME_EXISTS (with a handle of that one) or an error. limit: a semaphore's; owned: a mutant's
 NTSTATUS create(HANDLE *handle, uint8_t type, int32_t state, int32_t limit, bool owned, const std::string &name);
 std::shared_ptr<Object> find(HANDLE handle); // null: not one of these
