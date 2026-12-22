@@ -143,8 +143,9 @@ void make_handles()
     check(get(h_event, XOBJ_MUTANT, o) == (NTSTATUS)0xC0000024, "not a mutant");
     check(get((HANDLE)0x12344, XOBJ_MUTANT, o) == XSTATUS_INVALID_HANDLE, "no handle at all");
     h_done = CreateThread(nullptr, 0, [](void *) -> DWORD { return 0; }, nullptr, CREATE_SUSPENDED, nullptr);
-    h_pipe = CreateNamedPipeW(L"\\\\.\\pipe\\pass_host_test", PIPE_ACCESS_INBOUND | FILE_FLAG_OVERLAPPED, 0, 1, 64, 64, 0, nullptr);
-    h_write = CreateFileW(L"\\\\.\\pipe\\pass_host_test", GENERIC_WRITE, 0, nullptr, OPEN_EXISTING, 0, nullptr);
+    const std::wstring pipe = L"\\\\.\\pipe\\pass_host_test_" + std::to_wstring(GetCurrentProcessId()); // (two of these tests may run at once)
+    h_pipe = CreateNamedPipeW(pipe.c_str(), PIPE_ACCESS_INBOUND | FILE_FLAG_OVERLAPPED, 0, 1, 64, 64, 0, nullptr);
+    h_write = CreateFileW(pipe.c_str(), GENERIC_WRITE, 0, nullptr, OPEN_EXISTING, 0, nullptr);
     check(h_pipe != INVALID_HANDLE_VALUE && h_write != INVALID_HANDLE_VALUE, "a pipe");
 }
 
