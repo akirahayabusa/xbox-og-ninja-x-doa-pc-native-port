@@ -67,6 +67,7 @@ struct XThread {
     bool pass_owed = false;   // it waits for pass_go: each time it gets the pass then, the event is set once, and taken once
     bool pass_frozen = false; // it lost the pass in the middle of the game's code: suspended there until it has it again
     bool pass_host_work = false; // in a pass::HostWork (under the scheduler's lock): it may lose the pass and work on
+    uint8_t pass_aside = 0;   // beside the game's CPU for the host's work: how many of those it is in (kernel/pass.cpp aside)
     uint32_t pass_floor = 0;  // its stack where the game's code began (--pass-check)
     // Its waits so far, and whether a read it started is done and waits for one of them to be told (kernel/k_file.cpp
     // read_after_wait)

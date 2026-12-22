@@ -17,11 +17,16 @@ void leave()
     step_aside();
 }
 
-void step_aside()
+DWORD_PTR host_mask()
 {
     DWORD_PTR proc = 0, sys = 0;
     GetProcessAffinityMask(GetCurrentProcess(), &proc, &sys);
-    if (g_game_cpu && (proc & ~g_game_cpu)) SetThreadAffinityMask(GetCurrentThread(), proc & ~g_game_cpu);
+    return g_game_cpu ? proc & ~g_game_cpu : 0;
+}
+
+void step_aside()
+{
+    if (DWORD_PTR m = host_mask()) SetThreadAffinityMask(GetCurrentThread(), m);
 }
 
 void come_back()

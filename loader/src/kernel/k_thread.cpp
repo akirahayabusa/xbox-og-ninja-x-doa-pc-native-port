@@ -299,7 +299,10 @@ NTSTATUS kthread_create(HANDLE *out_handle, DWORD *out_tid, uint32_t stack_size,
     host_part(t, true); // until xbox_thread_main
     // On the game's CPU from its first instruction (xthread_bind sets the same mask once it runs): never beside its
     // creator on another core, as on the single-CPU console (--thread-resume-first: as before, set by the thread itself)
+    // Under the scheduler Windows' part of its start is beside the game's CPU: the game's first instruction comes after
+    // pass::wait_first, which brings it there (kernel/pass.cpp aside)
     DWORD_PTR m = g_game_cpu ? g_game_cpu : g_game_threads_mask;
+    if (in_xbe_image(start_routine) && pass::starts_aside(t)) m = game_cpu::host_mask();
     if (m && !g_cfg.thread_resume_first) SetThreadAffinityMask(h, m);
     xthread_register(t);
     HANDLE dup = nullptr;

@@ -92,7 +92,8 @@ void xthread_bind(XThread *t)
     TlsSetValue(g_slot[XSLOT_DPC_ACTIVE], nullptr);
     t_current = t;
     xthread_register(t);
-    game_cpu::bind_game_thread();
+    if (t->pass_aside) game_cpu::step_aside(); // (until pass::wait_first, kernel/k_thread.cpp kthread_create)
+    else game_cpu::bind_game_thread();
     if (g_cfg.watch_count) {
         // Hardware breakpoints (DR0-3, 4-byte; write-only, or read/write with an "r" suffix) for --watch.
         CONTEXT c = {};

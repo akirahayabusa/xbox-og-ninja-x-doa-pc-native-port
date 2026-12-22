@@ -1,6 +1,7 @@
 // The pass scheduler's host side (kernel/pass.cpp) with real threads and no game: a file's completion routine that comes
-// while its thread waits (docs/49 §12.6), the objects a program has handles of (kernel/handles.h, §12.7), and a wait of an
-// interrupt's stand-in while a game thread raises the IRQL (irql.cpp, §12.13). Run by every build.
+// while its thread waits (docs/49 §12.6), also in a host wait beside the game's CPU (§12.14), the objects a program has
+// handles of (kernel/handles.h, §12.7), and a wait of an interrupt's stand-in while a game thread raises the IRQL (irql.cpp,
+// §12.13). Run by every build.
 //
 // Both threads are on one CPU, and the one that has the pass is Windows' higher one there: what is a rare moment in a game
 // (Windows has ended the wait for the routine, but its thread has no CPU yet, and the pass comes to it) is sure here.
@@ -35,8 +36,10 @@ XThread *xthread_from_handle(HANDLE h)
 std::vector<XThread *> xthread_all() { return g_threads; }
 bool in_xbe_image(uint32_t) { return false; }
 void game_cpu::leave() { SetThreadAffinityMask(GetCurrentThread(), 2); }
-void game_cpu::step_aside() {}
-void game_cpu::come_back() {}
+static thread_local bool t_aside; // where the thread is: beside the game's CPU, or on it (these say so, and move nothing)
+void game_cpu::step_aside() { t_aside = true; }
+void game_cpu::come_back() { t_aside = false; }
+DWORD_PTR game_cpu::host_mask() { return 2; }
 uint32_t game_cpu::thread_affinity(HANDLE) { return 0; } // (--pass-trace only: the host threads that may use the game's CPU)
 std::string game_cpu::thread_name(DWORD, bool *game)
 {
@@ -88,6 +91,9 @@ void spin(int ms)
 }
 
 void __stdcall routine(void *, void *, uint32_t) { g_routines++; }
+volatile LONG g_in_host_wait;
+bool g_routine_on_cpu;
+void __stdcall routine_on_cpu(void *, void *, uint32_t) { g_routine_on_cpu = !t_aside; }
 void __stdcall routine_that_waits(void *, void *, uint32_t)
 {
     g_routines++;
@@ -209,6 +215,17 @@ void waiter()
     s = pass::wait_object(&g_third, true, nullptr);
     check(g_routines == 2, "the second routine has run");
     check(s == XSTATUS_USER_APC, "the wait still tells of the routine after it waited itself");
+    // 3. A routine that comes in a host wait beside the game's CPU: it runs on it, and the rest of the wait is beside it
+    check(!t_aside, "on the game's CPU with the pass");
+    {
+        pass::HostWait disk;
+        check(t_aside, "beside it in a host wait");
+        InterlockedExchange(&g_in_host_wait, 1);
+        check(SleepEx(5000, TRUE) == WAIT_IO_COMPLETION, "the routine came in the host wait");
+        check(g_routine_on_cpu, "the routine ran on the game's CPU");
+        check(t_aside, "beside it again after the routine, in its wait");
+    }
+    check(!t_aside, "back on the game's CPU after the host wait");
     waiter_handles();
 }
 
@@ -224,10 +241,15 @@ void holder()
     queue(&routine_that_waits);
     left.QuadPart = -1000000;
     pass::delay(false, &left);
+    left.QuadPart = -10000;
+    while (!g_in_host_wait) pass::delay(false, &left);
+    queue(&routine_on_cpu);
+    left.QuadPart = -1000000;
+    pass::delay(false, &left);
     holder_handles();
 }
 
-// 3. Nobody waits with the IRQL lock (irql.cpp): an interrupt's stand-in (a thread of the port's, as the mixer running a
+// 4. Nobody waits with the IRQL lock (irql.cpp): an interrupt's stand-in (a thread of the port's, as the mixer running a
 // stream's callback) raised the IRQL, twice, and waits for an event (as Tenchu's callback for a critical section its game
 // thread owns); a game thread with the pass must raise the IRQL before it sets that event (as the owner can there).
 XKEVENT g_irq_event = event();

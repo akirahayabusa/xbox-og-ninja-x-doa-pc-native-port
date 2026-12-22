@@ -25,6 +25,7 @@ inline bool on() { return g_on; }
 bool start(); // --pass-scheduler; false: not possible here (logged)
 
 // A game thread's life. created: it may run once the rules let it; wait_first: it waits for that, on itself
+bool starts_aside(XThread *t); // a new thread of the game's: its start is beside the game's CPU (kthread_create)
 void created(XThread *t, bool suspended);
 void wait_first(XThread *t);
 void ended(XThread *t); // no more game code on it

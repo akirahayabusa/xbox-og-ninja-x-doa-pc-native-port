@@ -627,7 +627,10 @@ void __stdcall apc_entry(void *context, void *iosb, uint32_t reserved)
     const Apc a = *(Apc *)context;
     delete (Apc *)context;
     XThread *me = xthread_current();
+    uint8_t aside_n = 0; // in a host wait beside the game's CPU (HostWait): the routine is the game's code
     if (!me->pass.foreign) {
+        aside_n = std::exchange(me->pass_aside, (uint8_t)0);
+        if (aside_n) game_cpu::come_back();
         // In a wait of finish() the event is owed even where the rules gave it the pass already: Windows can end the wait
         // for this routine long before the thread has the CPU. Left set, it would end a later wait without the pass
         lock();
@@ -636,10 +639,15 @@ void __stdcall apc_entry(void *context, void *iosb, uint32_t reserved)
         if (me->pass.state == PassThread::kWaiting) g_rules.wake(&me->pass, XSTATUS_USER_APC, 0);
         finish(me, wait);
         check(); // a switch that came due while it had the pass and not yet the CPU
+        check_game_cpu(me, "in a completion routine");
     }
     const int32_t status = me->pass.status; // the wait's, which the routine's own waits write too
     a.routine(a.context, iosb, reserved);
     me->pass.status = status;
+    if (aside_n) { // back to its host wait
+        game_cpu::step_aside();
+        me->pass_aside = aside_n;
+    }
 }
 
 // The end of a library call's thunk (d3d/thunk.cpp): every register the caller may still use is kept
@@ -666,6 +674,25 @@ __declspec(naked) void check_saved()
 }
 void *const g_check_saved = (void *)&check_saved;
 
+// Under the scheduler a thread of the game's is on the game's CPU only while it has the pass or waits for it, so that the one
+// with the pass, at the top there, never keeps the host's work from going on (docs/49 §12.14): for that work (HostWait,
+// HostWork, Windows' part of its start and of its end) it steps aside. It does so first, while it still has the pass and
+// before it gives it up, never after: below the next one it would need the game's CPU for the call that gets it off. It
+// comes back before it waits for the pass, so it is given the pass there. pass_aside counts the nested ones: only the
+// outermost moves. --pass-game-levels: as before.
+DWORD_PTR g_aside_mask; // the CPUs beside the game's, where they move (0: they stay; start)
+bool moves() { return g_on && g_aside_mask; }
+
+void aside(XThread *me)
+{
+    if (moves() && !me->pass_aside++) game_cpu::step_aside();
+}
+
+void back(XThread *me)
+{
+    if (me->pass_aside && !--me->pass_aside) game_cpu::come_back();
+}
+
 } // namespace
 
 bool start()
@@ -684,6 +711,7 @@ bool start()
         return false;
     }
     if (g_cfg.pass_trace) g_rules.clock = now_100ns;
+    if (!g_cfg.pass_game_levels) g_aside_mask = game_cpu::host_mask();
     g_charged = now_100ns();
     g_on = true;
     xd3d::thunk_exit_check(&g_switch_due, &g_check_saved);
@@ -694,6 +722,13 @@ bool start()
     if (g_cfg.pass_check) CloseHandle(CreateThread(nullptr, 0, check_thread, nullptr, 0, nullptr));
     if (g_cfg.pass_trace) CloseHandle(CreateThread(nullptr, 0, host_threads_thread, nullptr, 0, nullptr));
     logf("[pass] the game's threads run by the console's rules, one at a time (--pass-scheduler)");
+    return true;
+}
+
+bool starts_aside(XThread *t)
+{
+    if (!moves()) return false;
+    t->pass_aside = 1; // (wait_first brings it back)
     return true;
 }
 
@@ -711,13 +746,15 @@ void wait_first(XThread *t)
 {
     if (t->pass.foreign) return;
     t->pass_floor = (uint32_t)(uintptr_t)_AddressOfReturnAddress();
+    back(t);
     lock();
     // it may have been given the pass before it came here: the event says so
     finish(t, true);
 }
 
-void ended(XThread *t)
+void ended(XThread *t) // (on t itself)
 {
+    aside(t); // for Windows' part of its end, for good
     lock();
     if (holds(t)) g_rules.end();
     finish(nullptr, false);
@@ -737,6 +774,7 @@ HostWork::HostWork() : me_(nullptr)
     XThread *me = xthread_current_or_null();
     if (!holds(me) || me->irql >= 2 || me->pass_host_work) return;
     me_ = me;
+    aside(me);
     lock();
     me->pass_host_work = true;
     g_rules.dispatch();
@@ -746,6 +784,7 @@ HostWork::HostWork() : me_(nullptr)
 HostWork::~HostWork()
 {
     if (!me_) return;
+    back(me_);
     lock();
     me_->pass_host_work = false;
     if (holds(me_)) finish_call(me_);
@@ -758,6 +797,7 @@ HostWait::HostWait(int inc) : increment(inc), me_(nullptr)
     XThread *me = xthread_current_or_null();
     if (!holds(me) || me->irql >= 2) return;
     me_ = me;
+    aside(me);
     lock();
     g_rules.wait_host();
     finish(nullptr, false);
@@ -766,6 +806,7 @@ HostWait::HostWait(int inc) : increment(inc), me_(nullptr)
 HostWait::~HostWait()
 {
     if (!me_) return;
+    back(me_);
     lock();
     const bool wait = !holds(me_); // a completion routine may have brought the pass back (apc_entry)
     if (wait) g_rules.wake(&me_->pass, 0, increment);
@@ -976,7 +1017,7 @@ void apc_not_queued(void *routine, void *context)
 void check_game_cpu(const XThread *t, const char *when)
 {
     static std::atomic<int> told;
-    if (!g_cfg.pass_check || !g_on || !g_game_cpu || !t || t->pass.foreign || !t->host_handle) return;
+    if (!g_cfg.pass_check || !g_on || !g_game_cpu || !t || t->pass.foreign || t->pass_aside || !t->host_handle) return;
     const uint32_t m = game_cpu::thread_affinity(t->host_handle);
     if (m && m != g_game_cpu && told++ < 20)
         logf("[pass] check: '%s' %s off the game's CPU (affinity 0x%x, the game's 0x%x)", t->name, when, m,
