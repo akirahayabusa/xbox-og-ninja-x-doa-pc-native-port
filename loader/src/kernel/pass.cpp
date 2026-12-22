@@ -828,7 +828,10 @@ bool start()
     if (!g_cfg.pass_game_levels) g_aside_mask = game_cpu::host_mask();
     // Under the interrupts' level, which is over TIME_CRITICAL only with the multimedia scheduler (enter_interrupt_level).
     // Without it (Wine) they are at TIME_CRITICAL, 15, and HIGHEST is below: 10, or 12 "ahead of other programs"
-    if (g_aside_mask) g_top_level = interrupt_level_above() ? THREAD_PRIORITY_TIME_CRITICAL : THREAD_PRIORITY_HIGHEST;
+    if (g_aside_mask) {
+        game_cpu::keep_others_off();
+        g_top_level = interrupt_level_above() ? THREAD_PRIORITY_TIME_CRITICAL : THREAD_PRIORITY_HIGHEST;
+    }
     g_charged = now_100ns();
     g_on = true;
     xd3d::thunk_exit_check(&g_switch_due, &g_check_saved);

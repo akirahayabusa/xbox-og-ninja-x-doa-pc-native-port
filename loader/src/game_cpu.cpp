@@ -4,6 +4,7 @@
 #include "xthread.h"
 
 #include <string>
+#include <vector>
 
 namespace game_cpu {
 void bind_game_thread()
@@ -22,6 +23,32 @@ DWORD_PTR host_mask()
     DWORD_PTR proc = 0, sys = 0;
     GetProcessAffinityMask(GetCurrentProcess(), &proc, &sys);
     return g_game_cpu ? proc & ~g_game_cpu : 0;
+}
+
+void keep_others_off()
+{
+    // (looked up: not in Windows 7 and 8. Threads with an affinity of their own, the game's, keep to that:
+    // https://learn.microsoft.com/en-us/windows/win32/procthread/cpu-sets)
+    using GetSets = BOOL(WINAPI *)(PSYSTEM_CPU_SET_INFORMATION, ULONG, PULONG, HANDLE, ULONG);
+    using SetDefault = BOOL(WINAPI *)(HANDLE, const ULONG *, ULONG);
+    const HMODULE k = GetModuleHandleW(L"kernel32.dll");
+    const auto get = (GetSets)GetProcAddress(k, "GetSystemCpuSetInformation");
+    const auto set = (SetDefault)GetProcAddress(k, "SetProcessDefaultCpuSets");
+    const DWORD_PTR mask = host_mask();
+    std::vector<ULONG> ids;
+    ULONG size = 0;
+    if (get && set) get(nullptr, 0, &size, GetCurrentProcess(), 0);
+    std::vector<uint8_t> all(size);
+    if (size && get((PSYSTEM_CPU_SET_INFORMATION)all.data(), size, &size, GetCurrentProcess(), 0))
+        for (ULONG at = 0; at < size;) {
+            const auto *s = (const SYSTEM_CPU_SET_INFORMATION *)(all.data() + at);
+            const ULONG cpu = s->CpuSet.LogicalProcessorIndex; // (a mask of this 32-bit program has the first 32)
+            if (s->Type == CpuSetInformation && !s->CpuSet.Group && (cpu >= 8 * sizeof mask || (mask >> cpu & 1)))
+                ids.push_back(s->CpuSet.Id);
+            at += s->Size;
+        }
+    const bool done = !ids.empty() && set(GetCurrentProcess(), ids.data(), (ULONG)ids.size());
+    logf("cpu: the program's other threads %s", done ? "keep off the game's CPU (CPU sets)" : "may use the game's CPU too (no CPU sets here)");
 }
 
 void step_aside(DWORD_PTR mask) { SetThreadAffinityMask(GetCurrentThread(), mask); }

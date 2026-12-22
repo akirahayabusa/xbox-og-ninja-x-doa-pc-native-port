@@ -51,6 +51,7 @@ void game_cpu::come_back()
     SetThreadAffinityMask(GetCurrentThread(), 1);
 }
 DWORD_PTR game_cpu::host_mask() { return 2; }
+void game_cpu::keep_others_off() {}
 uint32_t game_cpu::thread_affinity(HANDLE) { return 0; } // (--pass-trace only: the host threads that may use the game's CPU)
 int game_cpu::thread_priority(HANDLE) { return 0; } // (--pass-trace only: the interrupts' threads)
 std::string game_cpu::thread_name(DWORD, bool *game)
