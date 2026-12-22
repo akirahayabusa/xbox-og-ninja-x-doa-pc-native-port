@@ -59,7 +59,9 @@ void xthread_lower_irql(uint8_t new_irql)
     }
 }
 
-DeviceInterrupt::DeviceInterrupt(uint8_t irql) : moved_(pass::on() && !g_cfg.pass_game_levels)
+// Only on a thread device_interrupt_thread made so: the communicator's callbacks also run on the game thread that flushes
+// its stream (voice.cpp obj_flush), which only raises and lowers the IRQL here, on the game's CPU as before
+DeviceInterrupt::DeviceInterrupt(uint8_t irql) : moved_(xthread_current()->device_interrupts)
 {
     if (moved_) game_cpu::come_back(); // first: the routine runs on the game's CPU, as the console's does between its threads
     old_ = xthread_raise_irql(irql);
@@ -69,6 +71,7 @@ DeviceInterrupt::~DeviceInterrupt()
 {
     xthread_lower_irql(old_);
     if (moved_) game_cpu::step_aside();
+    else pass::check_game_cpu(xthread_current(), "after a device's routine");
 }
 
 // On the console nothing waits at DISPATCH_LEVEL or above: a game thread that did would stop it (a bugcheck), and an

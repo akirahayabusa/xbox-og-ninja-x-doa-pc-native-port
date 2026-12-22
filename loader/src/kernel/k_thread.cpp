@@ -175,6 +175,7 @@ void enter_interrupt_level() // (xthread.h)
 void device_interrupt_thread() // (xthread.h)
 {
     if (!pass::on() || g_cfg.pass_game_levels) return;
+    xthread_current()->device_interrupts = true;
     game_cpu::step_aside();
     enter_interrupt_level();
 }

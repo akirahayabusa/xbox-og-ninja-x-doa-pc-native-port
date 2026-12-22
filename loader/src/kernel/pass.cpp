@@ -286,6 +286,7 @@ void finish(XThread *me, bool wait, bool alertable = false)
                 thread_of(granted)->pass_given = now_100ns();
                 thread_of(granted)->pass_given_by = me && !me->pass.foreign ? 1 : t_clock ? 2 : 0;
             }
+            check_game_cpu(thread_of(granted), "given the pass");
             SetEvent(thread_of(granted)->pass_go);
         }
         granted = next;
@@ -968,6 +969,18 @@ void *apc_routine(void *routine, void *&context)
 void apc_not_queued(void *routine, void *context)
 {
     if (routine == (void *)&apc_entry) delete (Apc *)context;
+}
+
+// --pass-check: the thread that has the pass is the only one of the game's on the game's CPU, so it must be there (a thread
+// of the game's steps aside only for the host's work, and comes back before it waits for the pass)
+void check_game_cpu(const XThread *t, const char *when)
+{
+    static std::atomic<int> told;
+    if (!g_cfg.pass_check || !g_on || !g_game_cpu || !t || t->pass.foreign || !t->host_handle) return;
+    const uint32_t m = game_cpu::thread_affinity(t->host_handle);
+    if (m && m != g_game_cpu && told++ < 20)
+        logf("[pass] check: '%s' %s off the game's CPU (affinity 0x%x, the game's 0x%x)", t->name, when, m,
+             (unsigned)g_game_cpu);
 }
 
 void stop_here()
