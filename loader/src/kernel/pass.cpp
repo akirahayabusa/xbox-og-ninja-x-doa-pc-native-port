@@ -500,12 +500,6 @@ bool due_time(const LARGE_INTEGER *timeout, int64_t &due)
     return true;
 }
 
-HANDLE make_timer()
-{
-    HANDLE t = CreateWaitableTimerExW(nullptr, nullptr, 0x2 /* CREATE_WAITABLE_TIMER_HIGH_RESOLUTION */, TIMER_ALL_ACCESS);
-    return t ? t : CreateWaitableTimerW(nullptr, FALSE, nullptr);
-}
-
 void set_timer(HANDLE timer, int64_t left)
 {
     LARGE_INTEGER at;
@@ -520,7 +514,7 @@ DWORD WINAPI clock_thread(void *)
     t_clock = true;
     game_cpu::leave();
     SetThreadPriority(GetCurrentThread(), THREAD_PRIORITY_TIME_CRITICAL);
-    HANDLE timer = make_timer();
+    HANDLE timer = precise_timer();
     const HANDLE both[2] = {g_clock_wake, timer};
     for (;;) {
         lock();
@@ -636,7 +630,7 @@ DWORD WINAPI preempt_thread(void *)
     if (!g_on) return 0; // (start failed)
     game_cpu::leave();
     SetThreadPriority(GetCurrentThread(), THREAD_PRIORITY_TIME_CRITICAL);
-    HANDLE timer = make_timer();
+    HANDLE timer = precise_timer();
     const HANDLE both[2] = {g_preempt_wake, timer};
     int64_t told_since = 0;
     for (;;) {
@@ -725,7 +719,7 @@ DWORD WINAPI preempt_thread(void *)
 DWORD WINAPI check_thread(void *)
 {
     game_cpu::leave();
-    HANDLE timer = make_timer();
+    HANDLE timer = precise_timer();
     uint32_t looks = 0, wrong = 0;
     for (;;) {
         set_timer(timer, 10000);
