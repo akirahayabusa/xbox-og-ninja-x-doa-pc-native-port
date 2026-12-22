@@ -185,6 +185,20 @@ static void yields()
     check("the one that yielded", w.runs(), 0);
     check("alone: no yield", w.r.yield(), 0);
 
+    // a higher one that yielded to a lower one is back at the lower one's quantum end, not later (KiQuantumEnd
+    // 0x8001C40C takes the highest ready one); docs/49 12.12, ng04 boot
+    const int up[] = {1, 0};
+    World y(2, up);
+    check("a 9 yields to an 8", y.r.yield(), 1);
+    check("the 8 runs", y.runs(), 1);
+    check("the 9 keeps its priority", y.t[0].priority, 9);
+    check("nobody stands by meanwhile", y.r.dispatch(), 0);
+    y.r.quantum_used(PassRules::kQuantum - 1);
+    check("the 8's time is not over yet", y.r.dispatch(), 0);
+    y.r.quantum_used(1);
+    check("its time is over: a switch", y.r.dispatch(), 1);
+    check("the 9 again", y.runs(), 0);
+
     World d(3, inc);
     check("a delay of nothing goes behind its equals", d.r.delay_zero(), 1);
     check("the equal", d.runs(), 1);
