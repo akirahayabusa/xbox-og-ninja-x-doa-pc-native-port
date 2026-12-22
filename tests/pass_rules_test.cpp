@@ -42,6 +42,8 @@ struct World {
     }
 };
 
+static bool waits(const PassThread &t) { return t.state == PassThread::kWaiting; }
+
 static void priorities()
 {
     PassRules r;
@@ -321,6 +323,284 @@ static void times()
     check("a pulse wakes", w.t[1].state != PassThread::kWaiting, 1);
 }
 
+// Where a thread goes in its list: to the front after it lost the CPU, else to the end. The flag for that (+0x76) is gone
+// once used (0x8001BF63), at a delay of nothing (0x80019AFD) and at its time's end (0x8001C480)
+static void places()
+{
+    const int inc[] = {0, 0, 0, 1};
+    World w(4, inc); // 3 took the CPU from 0
+    check("each change of thread is counted", w.r.runs, 2);
+    w.r.wait_host();
+    check("the one that lost the CPU first", w.runs(), 0);
+    w.r.wait_host();
+    w.r.wake(&w.t[0], 0, 0);
+    w.r.wait_host();
+    check("after a wait of its own it is behind the others", w.runs(), 2);
+
+    World d(4, inc); // one that stood by and is displaced: in front of its equals
+    d.r.set_base(&d.t[1], 1);
+    d.r.set_base(&d.t[2], 1);
+    for (int i = 0; i < 3; i++) d.r.wait_host();
+    d.r.wake(&d.t[1], 0, 0);
+    d.r.wake(&d.t[2], 0, 0);
+    d.r.wake(&d.t[3], 0, 1);
+    d.r.dispatch();
+    check("the highest of three woken in one call", d.runs(), 3);
+    d.r.wait_host();
+    check("then the one that stood by before", d.runs(), 1);
+
+    for (int how = 0; how < 2; how++) { // its time ends, or it delays for nothing, while a higher one stands by
+        World q(4, inc);
+        q.r.wait_host();
+        q.r.wake(&q.t[3], 0, 0);
+        how ? (void)q.r.delay_zero() : q.r.quantum_used(60);
+        q.r.dispatch();
+        check("the higher one", q.runs(), 3);
+        q.r.wait_host();
+        check(how ? "after a delay of nothing: to the end" : "after its time was over: to the end", q.runs(), 1);
+    }
+
+    World f(4, inc); // a wait begun while another stood by leaves the flag (KiSwapThread does not touch it)
+    f.r.wait_host();
+    f.r.wake(&f.t[3], 0, 0);
+    f.r.wait_host();
+    f.r.wait_host();
+    f.r.wake(&f.t[3], 0, 0);
+    f.r.wake(&f.t[0], 0, 0);
+    f.r.dispatch();
+    f.r.wait_host();
+    check("the one that lost the CPU last", f.runs(), 1);
+    f.r.wait_host();
+    check("then the one that had lost it before its wait", f.runs(), 0);
+}
+
+// KiSetPriorityThread 0x8001C013, KeSetBasePriorityThread 0x800192B7
+static void changed_priorities()
+{
+    const int up[] = {2, 0, 0}, same[] = {0, 0, 0};
+    World a(3, up);
+    a.r.yield(); // 1 runs, 0 is ready above it
+    a.r.set_base(&a.t[0], 1);
+    check("a ready one lowered goes into its list, though above the current one", a.r.dispatch(), 0);
+    a.r.set_base(&a.t[1], 1);
+    check("the current one raised looks for no other", a.r.dispatch(), 0);
+
+    World b(3, up);
+    b.r.yield();
+    b.r.set_base(&b.t[2], 1); // stands by
+    b.r.set_base(&b.t[2], 2);
+    b.r.dispatch();
+    check("one that stands by and is raised stays", b.runs(), 2);
+
+    World c(3, same);
+    c.r.set_base(&c.t[1], 2); // stands by
+    c.r.set_base(&c.t[2], 1);
+    c.r.set_base(&c.t[1], 1);
+    c.r.dispatch();
+    check("one that stands by, lowered to a ready one's priority, loses to it", c.runs(), 2);
+
+    World d(3, same);
+    d.r.set_base(&d.t[1], 1); // stands by
+    d.r.set_base(&d.t[0], -1);
+    d.r.dispatch();
+    check("the current one lowered: who stands by stays", d.runs(), 1);
+
+    World e(1, same);
+    e.r.wait_host();
+    e.r.wake(&e.t[0], 0, 2);
+    e.t[0].quantum = 10;
+    e.r.set_base(&e.t[0], 15);
+    check("a boost and a base: 15 at most", e.t[0].priority, 15);
+    check("a changed priority begins a new time", e.t[0].quantum, 60);
+    e.r.set_base(&e.t[0], 0);
+    e.r.wait_host();
+    e.r.wake(&e.t[0], 0, 2);
+    e.r.set_base(&e.t[0], -16);
+    check("-16 leaves nothing of a boost", e.t[0].priority, 1);
+}
+
+// What a wait, a yield and a delay do to the time and the boost: KiUnwaitThread 0x8001C135, KiAdjustQuantumThread
+// 0x8001999D, NtYieldExecution 0x8001B0E3, KeDelayExecutionThread 0x80019ABE
+static void quanta()
+{
+    const int same[] = {0, 0, 0};
+    PassRules r;
+    PassThread p;
+    p.quantum = 1;
+    r.create(&p, false);
+    check("a new thread has its full time", p.quantum, 60);
+    p.quantum = 10;
+    r.wait_host();
+    r.wake(&p, 0, 0);
+    check("a wake never goes below the base", p.priority, 8);
+    r.wait_host();
+    r.wake(&p, 0, 2);
+    p.quantum = 10;
+    r.wait_done();
+    check("a wait that did not wait takes a step of the boost at its time's end", p.priority, 9);
+    check("and begins a new time", p.quantum, 60);
+    r.set_base(&p, 6);
+    r.wait_host();
+    p.quantum = 30;
+    r.wake(&p, 0, 0);
+    check("from a base of 14 a wake fills the time", p.quantum, 60);
+    p.quantum = 30;
+    r.wait_done();
+    check("and a wait costs nothing", p.quantum, 30);
+    r.set_base(&p, 0);
+    r.wait_host();
+    p.priority = 16;
+    p.quantum = 5;
+    r.wake(&p, 0, 1);
+    check("from 16 up there is no boost and no step", p.priority, 16);
+
+    World s(3, same);
+    s.r.set_base(&s.t[1], 1); // stands by
+    s.t[0].quantum = 10;
+    s.r.wait_done();
+    s.r.dispatch();
+    check("its time ends at a wait: who stands by stays", s.runs(), 1);
+
+    for (int how = 0; how < 2; how++) {
+        World w(2, same);
+        w.r.wait_host();
+        w.r.wake(&w.t[0], 0, 2);
+        w.r.dispatch();
+        w.t[0].quantum = 10;
+        check("the other one", how ? w.r.delay_zero() : w.r.yield(), 1);
+        check(how ? "a delay of nothing ends the boost" : "a yield takes one step of it", w.t[0].priority, how ? 8 : 9);
+        check("a new time", w.t[0].quantum, 60);
+    }
+}
+
+// Suspended between being chosen and running
+static void suspended_standby()
+{
+    const int same[] = {0, 0, 0, 0};
+    World w(4, same);
+    w.r.set_base(&w.t[1], 1); // stands by
+    w.r.suspend(&w.t[1]);
+    check("it does not take over, nor does an equal", w.r.dispatch(), 0);
+    check("it is suspended", w.t[1].state, PassThread::kSuspended);
+    w.r.wait_host();
+    w.r.wake(&w.t[0], 0, 0);
+    w.r.wait_host();
+    check("the current one had not lost the CPU: to the end", w.runs(), 3);
+
+    World v(3, same);
+    v.r.set_base(&v.t[1], 1);
+    v.r.suspend(&v.t[1]);
+    v.r.wait_host();
+    check("nor when the current one waits", v.runs(), 2);
+    check("it is suspended then too", v.t[1].state, PassThread::kSuspended);
+    v.r.suspend(&v.t[1]);
+    const int quantum = v.t[1].quantum;
+    v.r.resume(&v.t[1]);
+    check("the first of two resumes does nothing", v.t[1].quantum, quantum);
+}
+
+// What the waits of a program's objects leave behind them, and the increments of what ends them
+static void wait_ends()
+{
+    const int same[] = {0, 0, 0};
+    World w(2, same);
+    PassThread *const zero = &w.t[0], *const one = &w.t[1];
+    Object timer = {9}, manual = {8}, a = {1}, b = {1}, n = {0}, s = {5, {}, 1, {}, 9};
+    void *const ab[] = {&a, &b};
+    w.r.wait_object(zero, &timer, 0);
+    w.r.timer_expired(&timer);
+    check("a timer that lets one through is used up", timer.state, 0);
+    check("its increment is 0", zero->priority, 8);
+    w.r.wait_object(one, &manual, 0);
+    w.r.timer_expired(&manual);
+    check("the other kind stays", manual.state, 1);
+    check("0 runs", w.runs(), 0);
+    w.r.wait_objects(zero, ab, 2, false, 0);
+    w.r.set_event(&b, 1);
+    check("a wait for one of two: the place of the one set", zero->status, 1);
+    w.r.dispatch();
+    check("0 again", w.runs(), 0);
+    w.r.wait_time(zero, 0);
+    w.r.set_event(&a, 1);
+    check("a later wait does not end by an object of the one before", waits(*zero), 1);
+    check("which stays set", a.state, 1);
+    w.r.wake(zero, 0, 0);
+    b.state = 1;
+    zero->quantum = 60;
+    w.r.wait_host(); // 1 is away
+    check("0 has the CPU", w.runs(), 0);
+    check("all of two at once", w.r.satisfied(zero, ab, 2, true), 1);
+    check("both are used up", a.state + b.state, 0);
+    check("such a wait costs 10 units too", zero->quantum, 50);
+    w.r.wait_object(zero, &n, 0);
+    w.r.set_event(&n, 2);
+    check("the signal's increment", zero->priority, 10);
+    int32_t before;
+    check("a semaphore is not taken from by a release", w.r.release_semaphore(&s, 1, -1, before), PassRules::kLimitExceeded);
+    check("it is as it was", s.state, 1);
+    w.r.set_base(zero, 1);
+    w.r.set_base(zero, -16);
+    w.r.set_base(zero, 0);
+    w.r.wait_time(zero, 5);
+    w.r.expire(5);
+    check("a time's end gives no boost", zero->priority, 8);
+
+    PassThread host;
+    w.r.wait_object(&host, &a, 0);
+    check("a wait of the port's thread does not touch the current one", w.runs(), 0);
+    const int k1 = 0, k2 = 0;
+    w.r.wake(one, 0, 0);
+    w.r.wait_key(zero, &k1);
+    w.r.wait_key(one, &k2);
+    w.r.pulse(&k2, 0);
+    check("a pulse reaches its own key only", waits(*zero), 1);
+    check("wherever that waits", waits(*one), 0);
+}
+
+static void mutants_left()
+{
+    const int same[] = {0, 0, 0};
+    World w(3, same);
+    PassThread *const zero = &w.t[0], *const one = &w.t[1], *const two = &w.t[2];
+    Object m = {2, {}, 1}, k = {2, {}, 1}, gone = {2, {}, 1};
+    int32_t before;
+    w.r.wait_object(zero, &m, 0);
+    w.r.wait_host();
+    w.r.wait_object(one, &m, 0);
+    w.r.wake(zero, 0, 0);
+    w.r.release_mutant(zero, &m, before);
+    check("a mutant's increment is 1", one->priority, 9);
+    check("who released it has none", (long)zero->mutants.size(), 0);
+    w.r.dispatch();
+    w.r.release_mutant(one, &m, before);
+    check("released with nobody waiting: no owner", m.owner == nullptr, 1);
+    w.r.wait_object(one, &m, 0);
+    w.r.wait_object(one, &k, 0);
+    w.r.wait_host();
+    w.r.wait_object(w.r.current, &k, 0);
+    check("two waits for the second one", waits(*two), 1);
+    w.r.wake(one, 0, 0);
+    while (w.r.current != one) w.r.wait_host();
+    w.r.end();
+    check("ended", one->state, PassThread::kEnded);
+    check("the end's increment is 1 too", two->priority, 9);
+    check("each of its mutants is left", m.state + m.abandoned, 2);
+    check("without an owner", m.owner == nullptr, 1);
+    check("released by one who does not have it: it says that it was left", w.r.release_mutant(two, &m, before), PassRules::kAbandoned);
+    check("the wait was told", two->status, PassRules::kAbandoned);
+    w.r.wait_host();
+    w.r.wake(two, 0, 0);
+    check("the next wait is not", two->status, 0);
+    while (w.r.current != two) w.r.wait_host();
+    w.r.wait_object(two, &m, 0);
+    check("the other one tells the same", two->status, PassRules::kAbandoned);
+    w.r.wait_object(two, &gone, 0);
+    check("once", two->status, 0);
+    const size_t had = two->mutants.size();
+    w.r.mutant_gone(&gone);
+    check("one whose memory is freed is nobody's", (long)(had - two->mutants.size()), 1);
+}
+
 // Random calls, with what must always hold after each: one current thread if any can run, none ready above it once the
 // kernel call is over (a yield to a lower one apart), and each thread in one place only
 static void random_calls()
@@ -363,8 +643,6 @@ static void random_calls()
     }
     check("random calls", 1, 1);
 }
-
-static bool waits(const PassThread &t) { return t.state == PassThread::kWaiting; }
 
 // KeWaitForMultipleObjects 0x80019BD8, KiWaitTest 0x8001C223, KePulseEvent 0x8001A6B6
 static void several_objects()
@@ -424,6 +702,7 @@ static void mutants()
     check("its owner", m.owner == one, 1);
     check("taken again by its owner", w.r.wait_object(one, &m, 0), 1);
     check("counted down", m.state, -1);
+    check("it has it once", (long)one->mutants.size(), 1);
     check("released by another", w.r.release_mutant(zero, &m, before), PassRules::kMutantNotOwned);
     w.r.wait_host(); // 1 is away, 0 runs
     check("taken: a wait", w.r.wait_object(zero, &m, 0), 0);
@@ -462,6 +741,12 @@ int main()
     several_objects();
     mutants();
     times();
+    places();
+    changed_priorities();
+    quanta();
+    suspended_standby();
+    wait_ends();
+    mutants_left();
     random_calls();
     printf("pass rules: %d checks, %d wrong\n", g_checks, g_failed);
     return g_failed ? 1 : 0;
