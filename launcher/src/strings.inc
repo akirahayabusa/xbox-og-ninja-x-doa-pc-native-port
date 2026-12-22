@@ -279,8 +279,8 @@ X(HelpAboveNormal, PZH_OffAsBefore L"\n\n"
     L"it may have no effect (the log records the priority Windows gave).")
 X(PassScheduler, L"主机线程顺序（实验性）",
   L"Console thread order (experimental)") // Start: hayabusa.ini pass_scheduler, off by default (loader kernel/pass.h, project/docs/49)
-X(PassSchedulerNote, L"游戏的线程按 Xbox 内核的规则轮流运行",
-  L"The game\u2019s threads take turns by the Xbox kernel\u2019s rules")
+X(PassSchedulerNote, L"游戏的线程按 Xbox 内核的规则轮流运行。建议关；游戏卡死过可以打开试试，不保证有用。下次启动生效。",
+  L"The game\u2019s threads take turns by the Xbox kernel\u2019s rules. Best off; if a game froze, try it, without a promise. Next start.")
 X(PassSchedulerAuto, PZH_PassAuto, PEN_PassAuto) // its note while CPU cores is Automatic (the switch stays: a player may preset it)
 X(HelpPassScheduler, PZH_OffAsBefore L"\n\n"
     L"主机只有一个处理器，游戏的各条线程由 Xbox 内核排先后：优先级高的先跑，同级的轮流用时间片。移植版也把游戏线程放在一个核上，"
