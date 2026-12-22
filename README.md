@@ -366,6 +366,8 @@ cmake --build build --config RelWithDebInfo
 | `--no-creator-first` | 新建的游戏线程立刻开始跑，不等创建者第一次等待（1.1.0 的做法；默认按原机：创建者先跑到等待为止），对照用 |
 | `--no-file-attr-mask`（运行中 `cfg:fileattrmask:0/1`） | 打开文件时把游戏给的属性原样交给 Windows（默认去掉 Windows 不认、原机内核不检查的位：DOAX 打开主机音轨库 ST.DB 用 0xC，原样会被拒），对照用 |
 | `--close-at-once` | 关窗口立刻结束游戏，存档写到一半也不等（1.2.6 的做法；默认等存档文件 0.5 秒没有改动，最多 3 秒，再关一次则立刻结束），对照用 |
+| `--pass-game-levels` / `--pass-dispatch-held` | 配合 `--pass-scheduler`：线程保留不开它时的优先级与 CPU / IRQL 2 上等待的线程继续拿着 IRQL 锁，都是改之前的做法，对照用 |
+| `--pass-check` / `--pass-trace` | 配合 `--pass-scheduler`：记录没轮到却在运行的线程、拿着轮次时的宿主代码 / 切换、等待、换 CPU 的次数与耗时，诊断用 |
 | `--music-convert-at S` | 自选音乐文件夹里缓存没有的歌，等游戏出第一帧 S 秒后才查编码器、读取、转换（默认 10；0 = 立刻，旧做法：200 首未转换时 DOAX 集显第一帧 0.76 → 0.86 s），对照用 |
 | `--thread-resume-first` | 新建的游戏线程在写日志之前就恢复（1.1.0 之前的做法），优先于上一项和默认做法，对照用 |
 | `--thread-yield-after-create` | 测试用：创建者放行新线程后立刻让出时间片，把天诛3 开机那个崩溃的窗口放大到必现 |
