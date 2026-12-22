@@ -136,6 +136,7 @@ void usage()
            "  --pass-trace      (tests) timings to the log: the delays' overshoot; with --pass-scheduler also each try to stop the\n"
            "                    running thread, the lock's waits, how soon a thread runs once given the pass, the clock's lateness\n"
            "  --stall-test N    (tests) a game thread above priority 0 sleeps 3 ms in the host in a change of its priority, at most every N ms\n"
+           "  --close-at-once   (comparison) closing the window ends the game at once, in the middle of a save too\n"
            "  --no-file-attr-mask (comparison) file attributes go to Windows as the game gave them (DOAX's soundtracks: refused)\n"
            "  --thread-yield-after-create (tests) the creator gives up its time right after it lets a new thread go\n"
            "  --offline-net-stub (comparison) online play off: XNetStartup and WSAStartup report no network, not\n"
@@ -399,6 +400,7 @@ bool parse_args()
             g_cfg.stall_test = _wtoi(v.c_str());
         }
         else if (a == L"--thread-yield-after-create") g_cfg.thread_yield_test = true;
+        else if (a == L"--close-at-once") g_cfg.close_at_once = true;
         else if (a == L"--no-file-attr-mask") g_cfg.file_attr_mask = false;
         else if (a == L"--music-convert-at") {
             std::wstring v;

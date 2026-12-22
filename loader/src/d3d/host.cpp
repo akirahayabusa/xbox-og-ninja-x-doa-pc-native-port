@@ -10,6 +10,7 @@
 #include "d3d/shader_cache.h"
 #include "d3d/vshader.h"
 #include "input/mouse.h"
+#include "kernel/xboxkrnl.h"
 
 #include "build_profile.h"
 #include "settings.h"
@@ -244,6 +245,29 @@ void perf_report(HWND hwnd)
         ShellExecuteW(hwnd, L"open", perf::last_report_dir(), nullptr, nullptr, SW_SHOWNORMAL);
 }
 
+// Closing the window ends the process at once, and a save is several files and writes: cut between two of them it is
+// damaged. So while the saves' files are being changed the game goes on until they have been left alone for kSaveQuietMs,
+// kCloseWaitMs at most. Closing it a second time ends it at once. Within a save the changes seen were 11 ms apart at most, and
+// no game changes these files all the time (the seven games' first 130 s; players' logs, 2026-12-23).
+constexpr UINT_PTR kCloseTimer = 0x434C;
+constexpr uint64_t kSaveQuietMs = 500, kCloseWaitMs = 3000;
+uint64_t g_close_asked; // the window thread's: GetTickCount64, 0 for not asked
+
+bool saving()
+{
+    const uint64_t last = kfile_save_changed();
+    return last && GetTickCount64() - last < kSaveQuietMs;
+}
+
+void close_now(HWND h)
+{
+    KillTimer(h, kCloseTimer);
+    display_refresh::leave();
+    g_closed = true;
+    settings_save();
+    request_exit(0, "window closed");
+}
+
 LRESULT CALLBACK wndproc(HWND h, UINT msg, WPARAM wp, LPARAM lp)
 {
     LRESULT mouse_result;
@@ -257,11 +281,22 @@ LRESULT CALLBACK wndproc(HWND h, UINT msg, WPARAM wp, LPARAM lp)
         if (wp == PBT_APMRESUMEAUTOMATIC) tsc_host_sleep(true);
         break;
     case WM_CLOSE:
-        display_refresh::leave();
-        g_closed = true;
-        settings_save();
-        request_exit(0, "window closed");
+        if (!g_close_asked && !g_cfg.close_at_once && saving() && SetTimer(h, kCloseTimer, 50, nullptr)) {
+            g_close_asked = GetTickCount64();
+            return 0;
+        }
+        close_now(h);
         return 0;
+    case WM_TIMER: {
+        if (wp != kCloseTimer) break;
+        const uint64_t waited = GetTickCount64() - g_close_asked;
+        const bool still = saving();
+        if (still && waited < kCloseWaitMs) return 0;
+        logf("window: closed %llu ms after it was asked for: a save was being written%s", (unsigned long long)waited,
+             still ? " and still is" : "");
+        close_now(h);
+        return 0;
+    }
     case WM_APP_FULLSCREEN: // PC SETTINGS > VIDEO > FULLSCREEN (fe/pc_settings.cpp): on = where Alt+Enter would go
         if ((wp != 0) != is_fullscreen()) {
             switch_display(wp ? g_cfg.next_fullscreen : DisplayMode::Window, "PC SETTINGS fullscreen");

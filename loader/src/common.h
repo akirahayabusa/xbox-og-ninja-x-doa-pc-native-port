@@ -210,6 +210,7 @@ struct Config {
                                      // IRQL lock, as before (irql.cpp DispatchAside)
     int stall_test = 0;          // --stall-test N (tests): a thread above 0 sleeps 3 ms in the host in a change of its priority, at most every N ms
     bool pass_scheduler = false; // hayabusa.ini pass_scheduler / --pass-scheduler: which game thread runs is the console's rules' choice (kernel/pass.h)
+    bool close_at_once = false; // --close-at-once (comparison): closing the window ends the game even in the middle of a save (d3d/host.cpp)
     bool file_attr_mask = true; // --no-file-attr-mask (comparison): a file's attributes go to Windows as the game gave them
                                 // (kernel/k_file.cpp NtCreateFile; Windows refuses bits the console's kernel ignores)
     bool thread_yield_test = false; // --thread-yield-after-create (tests): the creator gives up the rest of its time right

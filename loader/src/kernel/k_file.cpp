@@ -20,6 +20,7 @@
 namespace xd3d { void texture_note_write(const void *p, uint32_t len); void flash_note_read(uint32_t bytes); } // d3d/texture.cpp, d3d/device.cpp
 
 #include <algorithm>
+#include <atomic>
 #include <intrin.h>
 #include <cctype>
 #include <map>
@@ -188,12 +189,21 @@ void remember(HANDLE h, const Resolved &r, bool sync, bool changed)
     g_handles[h] = HandleInfo{r.xbox_path, r.mount, r.raw_volume, sync, changed};
 }
 
-// Does the file's close write its directory entry now, or delete it
-void note_changed(HANDLE h, bool at_close)
+std::atomic<uint64_t> g_save_changed{0}; // kfile_save_changed
+
+void note_save(const Mount *mount)
+{
+    if (mount->partition == 1) g_save_changed.store(GetTickCount64(), std::memory_order_relaxed);
+}
+
+// A file was changed; `at_close`: does its close write its directory entry now, or delete it (none: as it was)
+void note_changed(HANDLE h, std::optional<bool> at_close)
 {
     std::lock_guard<std::recursive_mutex> g(g_mutex);
     auto it = g_handles.find(h);
-    if (it != g_handles.end()) it->second.changed = at_close;
+    if (it == g_handles.end()) return;
+    note_save(it->second.mount);
+    if (at_close) it->second.changed = *at_close;
 }
 
 const HandleInfo *handle_info(HANDLE h, HandleInfo &copy)
@@ -412,6 +422,7 @@ NTSTATUS open_common(const char *what, HANDLE *FileHandle, ACCESS_MASK access, X
     if (NT_OK(s)) {
         *FileHandle = h;
         remember(h, r, (o & (OPT_SYNC_ALERT | OPT_SYNC_NONALERT)) != 0, (o & OPT_DELETE_ON_CLOSE) != 0);
+        if (iosb && iosb->Information != 1 /* FILE_OPENED */) note_save(r.mount); // made, replaced or emptied
     }
     const uint32_t fail_run = note_open_result(req, NT_OK(s));
     const bool quiet = !NT_OK(s) && fail_run > 20 && fail_run % 10000 != 0;
@@ -956,8 +967,9 @@ NTSTATUS __stdcall NtSetInformationFile(HANDLE FileHandle, XIO_STATUS_BLOCK *IoS
             s = host::NtSetInformationFile(FileHandle, (host::IO_STATUS_BLOCK *)IoStatusBlock, FileInformation, Length,
                                            FileInformationClass);
         }
-        if (NT_OK(s) && FileInformationClass != 14 && FileInformationClass != 19) // 4 and 20 write the entry; 19, the room, does not
-            note_changed(FileHandle, FileInformationClass == 13 && *(const uint8_t *)FileInformation);
+        if (NT_OK(s) && FileInformationClass != 14) // 4 and 20 write the entry; 19, the room, does not
+            note_changed(FileHandle, FileInformationClass == 19 ? std::optional<bool>()
+                                                                : FileInformationClass == 13 && *(const uint8_t *)FileInformation);
         if (!NT_OK(s)) {
             // FileAllocationInformation (19) is a hint; Wine/Android file systems can reject it with
             // STATUS_INVALID_PARAMETER (0xc0000003). Ignoring it lets the following writes and the save complete;
@@ -990,7 +1002,10 @@ NTSTATUS __stdcall NtSetInformationFile(HANDLE FileHandle, XIO_STATUS_BLOCK *IoS
         }
         logf("[k] rename '%s' -> '%s': 0x%08x", handle_desc(FileHandle).c_str(), r.xbox_path.c_str(), s);
         HandleInfo was;
-        if (NT_OK(s)) remember(FileHandle, r, handle_info(FileHandle, was) && was.sync, false);
+        if (NT_OK(s)) {
+            remember(FileHandle, r, handle_info(FileHandle, was) && was.sync, false);
+            note_save(r.mount);
+        }
         return s;
     }
     default:
@@ -1320,5 +1335,7 @@ NTSTATUS __stdcall NtQuerySymbolicLinkObject(HANDLE LinkHandle, XANSI_STRING *Li
 }
 
 } // namespace xk
+
+uint64_t kfile_save_changed() { return g_save_changed.load(std::memory_order_relaxed); } // (xboxkrnl.h)
 
 std::wstring host_full_path(const std::wstring &p) { return full_path(p); }
