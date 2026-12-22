@@ -86,8 +86,8 @@ void usage()
            "  --multicore       do not pin the process to one CPU\n"
            "  --honour-boost-off a game turning its threads' priority boosts off does it on the host too (default: not)\n"
            "  --cri-idle-as-game the CRI idle thread keeps a raise that came too late (as before)\n"
-           "  --cri-unlock-stall-test N[@S] (tests) a thread at priority 0 or below leaving the CRI lock sleeps 3 ms, at most every\n"
-           "                    N ms (from S s after a thread first left it)\n"
+           "  --cri-unlock-stall-test N[@S][/D] (tests) a thread at priority 0 or below leaving the CRI lock sleeps D ms (3), at\n"
+           "                    most every N ms (from S s after a thread first left it)\n"
            "  --no-starve-guard  a game thread at the highest priority may keep the game's CPU for good (as before)\n"
            "  --loose-thread-order Dead or Alive 3 and Xtreme: Windows' boosts may lift a thread over one the game set above\n"
            "                    it (as before; default: the console's order)\n"
@@ -268,6 +268,7 @@ bool parse_args()
             if (!next(v)) return false;
             g_cfg.cri_unlock_stall = _wtoi(v.c_str());
             if (size_t at = v.find(L'@'); at != std::wstring::npos) g_cfg.cri_unlock_stall_from = _wtoi(v.c_str() + at + 1);
+            if (size_t ms = v.find(L'/'); ms != std::wstring::npos) g_cfg.cri_unlock_stall_ms = _wtoi(v.c_str() + ms + 1);
         }
         else if (a == L"--no-starve-guard") g_cfg.starve_guard = false;
         else if (a == L"--loose-thread-order") g_cfg.strict_order = false;

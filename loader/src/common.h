@@ -67,6 +67,7 @@ struct Config {
     int cri_unlock_stall = 0;     // --cri-unlock-stall-test N (tests): leaving the CRI lock, a thread at 0 or below sleeps 3 ms
                                   // in the host, at most every N ms (kernel/cri_lock.cpp)
     int cri_unlock_stall_from = 0; // ... from this many seconds after a thread first left it
+    int cri_unlock_stall_ms = 3;   // ... for this long
     bool cri_idle_lowered = true; // --cri-idle-as-game: the CRI idle thread keeps a priority given too late (kernel/cri_lock.cpp)
     bool starve_guard = true; // --no-starve-guard: kernel/starve_guard.cpp
     bool strict_order = true; // --loose-thread-order: a boosted game thread may outrank a higher one, where the game relies on

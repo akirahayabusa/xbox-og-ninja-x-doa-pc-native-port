@@ -126,7 +126,7 @@ void __cdecl cri_unlock(void *)
         static std::atomic<uint32_t> last{0}, count{0};
         uint32_t was = last, now = GetTickCount();
         if (now - was >= (uint32_t)g_cfg.cri_unlock_stall && last.compare_exchange_strong(was, now)) {
-            Sleep(3);
+            Sleep(g_cfg.cri_unlock_stall_ms);
             if (const uint32_t n = ++count; n <= 20 || !(n & (n - 1))) logf("[k] note: CRI unlock stall test: stall %u", n);
         }
     }
