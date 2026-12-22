@@ -4,6 +4,7 @@
 // never entered twice and one Leave gives it up.
 #include "xthread.h"
 #include "common.h"
+#include "game_cpu.h"
 #include "kernel/pass.h"
 
 #include <atomic>
@@ -56,6 +57,18 @@ void xthread_lower_irql(uint8_t new_irql)
         leave(t);
         pass::check(); // the console's KfLowerIrql runs the thread that became ready meanwhile
     }
+}
+
+DeviceInterrupt::DeviceInterrupt(uint8_t irql) : moved_(pass::on() && !g_cfg.pass_game_levels)
+{
+    if (moved_) game_cpu::come_back(); // first: the routine runs on the game's CPU, as the console's does between its threads
+    old_ = xthread_raise_irql(irql);
+}
+
+DeviceInterrupt::~DeviceInterrupt()
+{
+    xthread_lower_irql(old_);
+    if (moved_) game_cpu::step_aside();
 }
 
 // On the console nothing waits at DISPATCH_LEVEL or above: a game thread that did would stop it (a bugcheck), and an

@@ -4,6 +4,7 @@
 #include "kernel/nt.h"
 #include "kernel/pass.h"
 #include "build_profile.h"
+#include "game_cpu.h"
 #include "image.h"
 #include "xbe.h"
 #include "xthread.h"
@@ -164,6 +165,18 @@ void enter_interrupt_level() // (xthread.h)
     if (!AvSetMmThreadCharacteristicsW(L"Pro Audio", &task))
         logf("[k] thread '%s': no multimedia scheduling (error %lu); a game thread above 0 can hold it up",
              xthread_current()->name, GetLastError());
+}
+
+// The port's threads that stand in for a device's interrupt (the network controller, USB, the display registers, the
+// communicator): as before they run on the game's CPU at a level of their own. Under the scheduler the one with the pass is
+// above every game thread there and spins as long as its code does, so these would wait for it: they are off the game's
+// CPU for their own work, which waits in each turn of its loop (a timer, a socket's event, a sleep), and come onto it,
+// above the game's threads, for each call of the game's routine (DeviceInterrupt). --pass-game-levels: as before.
+void device_interrupt_thread() // (xthread.h)
+{
+    if (!pass::on() || g_cfg.pass_game_levels) return;
+    game_cpu::step_aside();
+    enter_interrupt_level();
 }
 
 // The level a thread should have now: the top while it starts or ends (host_part) and while a thread at the top waits for a

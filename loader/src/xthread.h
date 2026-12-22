@@ -92,7 +92,8 @@ std::vector<XThread *> xthread_all();
 bool strict_thread_order(); // the game relies on the console's thread order and has it here (kernel/k_thread.cpp)
 int host_priority(int32_t xbox_increment); // the host's level for an Xbox base priority increment (kernel/k_thread.cpp)
 void restore_host_priority(XThread *t);    // the host's level it should have now
-void enter_interrupt_level();              // the calling thread does a console interrupt's work: above every game thread
+void enter_interrupt_level();
+void device_interrupt_thread(); // a thread of the port's that calls a device's interrupt routines (DeviceInterrupt)              // the calling thread does a console interrupt's work: above every game thread
 // A lock of the port's own (the console has none there) held by a game thread of a low priority: waiting for it must not
 // let the threads between the two run. The waiter calls lend_priority(holder) before it sleeps and give_back_priority of the
 // same holder once it has the lock; every holder calls give_back_priority for itself after it left the lock.
@@ -107,6 +108,19 @@ inline void *xthread_kthread(XThread *t) { return t->ethread; }
 // mutual exclusion that code written for the single-CPU Xbox gets from raising IRQL.
 uint8_t xthread_raise_irql(uint8_t new_irql);
 void xthread_lower_irql(uint8_t new_irql);
+// A device's interrupt routine (or its DPC's callback) called by a thread of the port's, at that IRQL: under the pass
+// scheduler on the game's CPU for the call only (irql.cpp)
+class DeviceInterrupt {
+public:
+    explicit DeviceInterrupt(uint8_t irql);
+    ~DeviceInterrupt();
+
+private:
+    uint8_t old_;
+    bool moved_;
+    DeviceInterrupt(const DeviceInterrupt &) = delete;
+    DeviceInterrupt &operator=(const DeviceInterrupt &) = delete;
+};
 // Around a wait that blocks: under the pass scheduler a thread at DISPATCH_LEVEL or above does not wait holding that lock
 class DispatchAside {
 public:

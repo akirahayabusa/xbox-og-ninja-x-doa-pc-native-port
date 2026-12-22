@@ -377,6 +377,7 @@ LONG CALLBACK trap(EXCEPTION_POINTERS *ep)
 // The frame thread: 1 ms frames (caught up after a late wake-up, at most 8 at once), the interrupt when asserted
 void __stdcall usb_thread(void *)
 {
+    device_interrupt_thread();
     HANDLE timer = CreateWaitableTimerExW(nullptr, nullptr, CREATE_WAITABLE_TIMER_HIGH_RESOLUTION, TIMER_ALL_ACCESS);
     LARGE_INTEGER due;
     due.QuadPart = -10000;
@@ -401,9 +402,8 @@ void __stdcall usb_thread(void *)
         // status or masking MIE). Only on a rising edge, an interrupt asserted again by a transfer the routine itself
         // queued was lost and enumeration stopped at random (r934, r935).
         if (fire) {
-            uint8_t old = xthread_raise_irql((uint8_t)g_irq->Irql);
+            DeviceInterrupt in((uint8_t)g_irq->Irql);
             ((BOOLEAN(__stdcall *)(void *, void *))g_irq->ServiceRoutine)(g_irq, g_irq->ServiceContext);
-            xthread_lower_irql(old);
         }
     }
 }

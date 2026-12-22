@@ -261,6 +261,7 @@ LONG CALLBACK mmio_trap(EXCEPTION_POINTERS *ep)
 // The network thread: frames from the guest to the virtual network, frames back into the RX ring, and the interrupt
 void __stdcall net_thread(void *)
 {
+    device_interrupt_thread();
     vnet_start();
     uint64_t last_report = kclock_ms();
     for (;;) {
@@ -279,9 +280,8 @@ void __stdcall net_thread(void *)
             fire = g_interrupt && irq_asserted();
         }
         if (fire) { // the service routine masks the controller (IRQ_MASK = 0) and queues the driver's DPC
-            uint8_t old = xthread_raise_irql((uint8_t)g_interrupt->Irql);
+            DeviceInterrupt in((uint8_t)g_interrupt->Irql);
             ((BOOLEAN(__stdcall *)(void *, void *))g_interrupt->ServiceRoutine)(g_interrupt, g_interrupt->ServiceContext);
-            xthread_lower_irql(old);
             g_isr_calls++;
         }
         vnet_wait(g_wake, pending ? 2 : 50);

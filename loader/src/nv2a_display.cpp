@@ -139,6 +139,7 @@ void present()
 
 void __stdcall vblank_thread(void *)
 {
+    device_interrupt_thread();
     HANDLE timer = CreateWaitableTimerExW(nullptr, nullptr, CREATE_WAITABLE_TIMER_HIGH_RESOLUTION, TIMER_ALL_ACCESS);
     LARGE_INTEGER due;
     due.QuadPart = -166667; // 16.7 ms
@@ -157,9 +158,8 @@ void __stdcall vblank_thread(void *)
             fire = g_irq && (g_intr & g_intr_en & 1) && g_pmc_en;
         }
         if (fire) {
-            uint8_t old = xthread_raise_irql((uint8_t)g_irq->Irql);
+            DeviceInterrupt in((uint8_t)g_irq->Irql);
             ((BOOLEAN(__stdcall *)(void *, void *))g_irq->ServiceRoutine)(g_irq, g_irq->ServiceContext);
-            xthread_lower_irql(old);
         }
     }
 }

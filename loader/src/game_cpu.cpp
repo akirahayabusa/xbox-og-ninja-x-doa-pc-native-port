@@ -14,9 +14,19 @@ void bind_game_thread()
 void leave()
 {
     if (XThread *t = xthread_current_or_null()) t->off_game_cpu = true;
+    step_aside();
+}
+
+void step_aside()
+{
     DWORD_PTR proc = 0, sys = 0;
     GetProcessAffinityMask(GetCurrentProcess(), &proc, &sys);
     if (g_game_cpu && (proc & ~g_game_cpu)) SetThreadAffinityMask(GetCurrentThread(), proc & ~g_game_cpu);
+}
+
+void come_back()
+{
+    if (g_game_cpu) SetThreadAffinityMask(GetCurrentThread(), g_game_cpu);
 }
 
 uint32_t thread_affinity(HANDLE h)

@@ -99,9 +99,8 @@ void deliver(std::vector<Completion> &done)
 {
     for (const Completion &c : done) {
         if (c.o->callback) {
-            uint8_t old = xthread_raise_irql(2); // the Xbox calls these from its USB DPC
+            DeviceInterrupt in(2); // the Xbox calls these from its USB DPC
             c.o->callback(c.o->context, c.p.hCompletionEventOrContext, c.status);
-            xthread_lower_irql(old);
         } else if (c.p.hCompletionEventOrContext) {
             ksync_set_event((HANDLE)c.p.hCompletionEventOrContext);
         }
@@ -359,6 +358,7 @@ void move_audio(std::vector<Completion> &done)
 
 void __stdcall worker(void *)
 {
+    device_interrupt_thread();
     CoInitializeEx(nullptr, COINIT_MULTITHREADED);
     if (IMMDevice *d = capture_endpoint()) {
         g_have_mic = true;
