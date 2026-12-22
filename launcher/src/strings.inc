@@ -139,7 +139,7 @@ X(GotIt, L"知道了",
 X(AskOverwriteTitle, L"覆盖已安装的游戏？",
   L"Replace the installed game?") // the confirmations
 X(AskOverwrite, L"这个文件夹里已经装有核对无误的游戏。重新安装会用镜像里的文件覆盖它们（存档不受影响）。\n\n要继续吗？",
-  L"This folder already holds a game that checks out. Installing again replaces its files with the image's (saved "
+  L"This folder already holds a game that checks out. Installing again replaces its files with the image\u2019s (saved "
     L"games are not touched).\n\nContinue?")
 X(AskNonEmptyTitle, L"文件夹不是空的",
   L"The folder is not empty")
@@ -206,13 +206,13 @@ X(SizeAuto, L"自动",
 X(Rendering, L"渲染",
   L"Rendering")
 X(ResWindowNote, L"按窗口或屏幕的实际像素",
-  L"The window's or screen's own pixels")
+  L"The window\u2019s or screen\u2019s own pixels")
 X(ResOriginal, L"（原版）",
   L" (original)")
 X(ResDefault, L"（默认）",
   L" (default)")
 X(ResFooter, L"倍数越高越清晰，也越吃显卡。数字是游戏内部画面的像素（主机画面横向拉伸显示，16:9 内部再加宽 4/3），不是屏幕比例。宽度最多 8192。",
-  L"Higher is sharper and heavier on the GPU. Sizes are the internal picture, shown stretched sideways (16:9: 4/3 wider), not the screen's shape. Max width 8192.")
+  L"Higher is sharper and heavier on the GPU. Sizes are the internal picture, shown stretched sideways (16:9: 4/3 wider), not the screen\u2019s shape. Max width 8192.")
 X(ModeWindowNote, L"带边框的窗口，可拖动、改大小",
   L"A framed window you can move and resize")
 X(ModeFullscreenNote, L"独占屏幕，按桌面分辨率显示",
@@ -228,9 +228,9 @@ X(SizeAutoNote, L"按屏幕大小自动选择",
 X(TooLarge, L"超出屏幕",
   L"Larger than the screen")
 X(WindowOnly, L"窗口大小只用于窗口模式；全屏与无边框按屏幕大小显示。",
-  L"The window size is for window mode; fullscreen and borderless use the screen's size.")
+  L"The window size is for window mode; fullscreen and borderless use the screen\u2019s size.")
 X(GainNote, L"在游戏自己的亮度设定之上再调整；1.00 为不调整。",
-  L"Applied on top of the game's own brightness setting; 1.00 changes nothing.")
+  L"Applied on top of the game\u2019s own brightness setting; 1.00 changes nothing.")
 X(ShadowQuality, L"阴影质量",
   L"Shadow quality")
 X(ShadowLow, L"低",
@@ -246,7 +246,7 @@ X(ShadowXbox, L"Xbox 原版",
 X(ShadowDefault, L"默认",
   L"Default")
 X(ShadowNote, L"阴影贴图的分辨率：越高影子边缘越平滑，也越吃显卡。",
-  L"The shadow map's resolution: higher gives smoother shadow edges and costs more GPU time.")
+  L"The shadow map\u2019s resolution: higher gives smoother shadow edges and costs more GPU time.")
 X(VSync, L"垂直同步",
   L"Vertical sync")
 X(VSyncNote, L"仅独占全屏有效，防止画面撕裂",
@@ -266,10 +266,10 @@ X(HelpAboveNormal, L"默认关闭。关闭时和以前的版本完全一样。\n
     L"用同一台电脑录屏或直播时，如果录出来的画面掉帧，就关掉。\n\n"
     L"建议：平时保持关闭。只有后台开着别的程序时游戏才一顿一顿的，可以打开试试；没有改善就关掉。Wine / Steam Deck 下可能不起作用（日志里记有实际的优先级）。",
   L"Off by default; off, it is exactly as earlier versions.\n\n"
-    L"On the console only the game uses the processor; a PC also runs a browser, downloads, chat, antivirus and more. Every frame the game's main thread "
+    L"On the console only the game uses the processor; a PC also runs a browser, downloads, chat, antivirus and more. Every frame the game\u2019s main thread "
     L"waits for the graphics card and the refresh, and when it wakes while another program runs on the same core, it waits behind that program. On, while "
-    L"the game's window is in front Windows puts the game ahead of ordinary programs (the process priority \u201cabove normal\u201d); the game's own threads keep "
-    L"their order among themselves and still come after the desktop's compositor and Windows' sound service. Switching to another window (or Alt+Tab out "
+    L"the game\u2019s window is in front Windows puts the game ahead of ordinary programs (the process priority \u201cabove normal\u201d); the game\u2019s own threads keep "
+    L"their order among themselves and still come after the desktop\u2019s compositor and Windows' sound service. Switching to another window (or Alt+Tab out "
     L"of fullscreen) puts it back to normal at once, so the program you use is not slowed down.\n\n"
     L"Gain: none that we could measure. In Ninja Gaiden Black and Xtreme Beach Volleyball on integrated graphics (Iris Xe), with the PC idle and with "
     L"other programs keeping every core busy, the time per frame was about the same on and off, and no fewer frames came late.\n\n"
@@ -280,18 +280,18 @@ X(HelpAboveNormal, L"默认关闭。关闭时和以前的版本完全一样。\n
 X(PerfHud, L"性能参数",
   L"Performance overlay")
 X(PerfHudNote, L"游戏画面右上角显示帧率、显卡、CPU、内存与磁盘",
-  L"Frame rate, GPU, CPU, memory and disk in the game's top-right corner")
+  L"Frame rate, GPU, CPU, memory and disk in the game\u2019s top-right corner")
 X(ResetPage, L"恢复默认",
   L"Restore defaults")
 X(ResetTitle, L"恢复默认设定",
   L"Restore the defaults")
 X(ResetDisplay, L"把「显示」页恢复为默认：窗口模式、%ls自动窗口大小、全屏分辨率跟随屏幕、亮度与伽马 1.00；主机设置（全部游戏共用，七作都变）：系统语言英文、立体声、数字输出关。\n\n" PZH_ResetSave,
-  L"Back to the Display page's defaults: window mode, %lsautomatic window size, fullscreen at the screen\u2019s size, brightness and gamma 1.00; and the console settings (all games share them): English, stereo, digital output off.\n\n" PEN_ResetSave)
+  L"Back to the Display page\u2019s defaults: window mode, %lsautomatic window size, fullscreen at the screen\u2019s size, brightness and gamma 1.00; and the console settings (all games share them): English, stereo, digital output off.\n\n" PEN_ResetSave)
 // filled into ResetDisplay / ResetGraphics by S_game: a game with more than one picture shape / with the screen flashes setting
 X(ResetAspect, L"16:9、", L"16:9, ")
 X(ResetFlash, L"屏幕白光开、", L"screen flashes on, ")
 X(ResetGraphics, L"把「图形」页恢复为默认：渲染 3×、阴影「中」、影子柔化开、抗锯齿 FXAA、纹理过滤关、垂直同步关、全屏时用 60 Hz 开、低延迟呈现关、填补接缝关、特效原尺寸关、%ls性能参数关、编译预算关、优先于其他程序关、显卡高性能。\n\n" PZH_ResetSave,
-  L"Back to the Graphics page's defaults: 3\u00D7 rendering, medium shadows, soft shadows on, FXAA anti-aliasing, texture filtering off, vertical sync off, 60 Hz in fullscreen on, low-latency present off, seam fill off, effects at Xbox size off, %lsperformance overlay off, compile budget off, ahead of other programs off, the high-performance graphics card.\n\n" PEN_ResetSave)
+  L"Back to the Graphics page\u2019s defaults: 3\u00D7 rendering, medium shadows, soft shadows on, FXAA anti-aliasing, texture filtering off, vertical sync off, 60 Hz in fullscreen on, low-latency present off, seam fill off, effects at Xbox size off, %lsperformance overlay off, compile budget off, ahead of other programs off, the high-performance graphics card.\n\n" PEN_ResetSave)
 X(ResetYes, L"恢复",
   L"Restore")
 X(Save, L"保存",
@@ -446,11 +446,11 @@ X(CpuSingle, L"单核（默认）",
 X(CpuAuto, L"自动分配（实验性）",
   L"Automatic (experimental)")
 X(CpuNote, PZH_CpuOne L"自动分配让游戏线程分到多个性能核上，但游戏的主要计算集中在一个线程，不会更快，实测还略慢一点（第一章约 0.5 毫秒），也可能出现原版没有的问题；遇到异常请改回单核。下次启动游戏时生效。",
-  PEN_CpuOne L"Automatic spreads the game's threads over the performance cores, but most of its work is on one thread: no faster (about 0.5 ms a frame slower in chapter 1), and it may bring problems the console never had; if so, switch back. Applies from the next start.")
+  PEN_CpuOne L"Automatic spreads the game\u2019s threads over the performance cores, but most of its work is on one thread: no faster (about 0.5 ms a frame slower in chapter 1), and it may bring problems the console never had; if so, switch back. Applies from the next start.")
 X(FixedClock, L"固定游戏时钟",
   L"Fixed game clock")
 X(FixedClockNote, L"固定为主机的 59.94 Hz，不对准屏幕。建议关；开着时 60 Hz 屏约每 17 秒多显示一帧。下次启动生效。",
-  L"The console's fixed 59.94 Hz, not lined up with the screen. Best off; on, a 60 Hz screen repeats a frame every ~17 s. Next start.")
+  L"The console\u2019s fixed 59.94 Hz, not lined up with the screen. Best off; on, a 60 Hz screen repeats a frame every ~17 s. Next start.")
 X(ClearCacheButton, L"清理着色器缓存",
   L"Clear shader cache")
 X(ClearCacheNote, L"删除着色器缓存。" PZH_CacheAgain,
@@ -499,7 +499,7 @@ X(ResetControls, L"把「控制」页恢复为默认：键盘用默认键位（W
   L"Back to the Controls page\u2019s defaults: the default keys (WASD to move, arrows for the camera, J/K to attack, L to jump\u2026) and no remapped controller buttons.\n\n" PEN_ResetSave)
 // S_game's ResetControls for a game with two players' keys and a player for each controller
 X(ResetControlsTwo, L"把「控制」页恢复为默认：两位玩家的键盘用默认键位，手柄按钮不重映射，每个手柄一位玩家。\n\n" PZH_ResetSave,
-  L"Back to the Controls page's defaults: both players' default keys, no remapped controller buttons, a player for each controller.\n\n" PEN_ResetSave)
+  L"Back to the Controls page\u2019s defaults: both players' default keys, no remapped controller buttons, a player for each controller.\n\n" PEN_ResetSave)
 X(HelpKeyboard, L"游戏本身只认手柄。这里的每个按键会直接按下手柄上对应的输入：按钮、扳机、十字键，或把摇杆推到底。每个输入可以设两个键。"
     PZH_KeysFront L"\n\n" PZH_KeysCost,
   L"The game itself only reads its controller. Each key here simply presses that controller input: a button, a trigger, a D-pad "
@@ -508,7 +508,7 @@ X(HelpKeyboard, L"游戏本身只认手柄。这里的每个按键会直接按�
 // series' own (Tenchu's in strings_tenchu.inc)
 X(KeyboardTwo,
   L"两位玩家可以同时用一个键盘，各有自己的键位，始终都有效。每个按键会直接按下手柄上对应的输入，每个输入可以设两个键；同一个键只能给一位玩家的一个输入。",
-  L"Two players can share one keyboard, each with keys of their own, both always active. A key presses the controller's input directly, two keys an input at most; one key belongs to one input of one player.")
+  L"Two players can share one keyboard, each with keys of their own, both always active. A key presses the controller\u2019s input directly, two keys an input at most; one key belongs to one input of one player.")
 X(KeyboardDefaults,
   L"默认：玩家 1 用 WASD 移动，J K L I 是 X Y A B，U O 是扳机，回车是 Start；玩家 2 用方向键移动，小键盘 1 2 3 5 是 X Y A B，4 6 是扳机，+ 是 Start。" PZH_KeyboardNoPad,
   L"Defaults: player 1 moves with WASD, J K L I are X Y A B, U O the triggers, Enter is Start; player 2 moves with the arrows, number pad 1 2 3 5 are X Y A B, 4 6 the triggers, + is Start. " PEN_KeyboardNoPad)
@@ -929,11 +929,11 @@ X(ConsoleCard, L"主机设置",
 X(SysLang, L"系统语言",
   L"System language")
 X(SysLangNote, L"游戏按主机的系统语言选默认语言；游戏没有的语言会用英语",
-  L"Games pick their language from the console's; one a game lacks falls back to English")
+  L"Games pick their language from the console\u2019s; one a game lacks falls back to English")
 X(HelpConsole,
   PZH_ConsoleLanguage L"\n\n汉化版（飓风版、基本版）是在英文文字上改成中文的，请保持「English」，换成别的语言可能显示回原来的外文。\n\n"
   PZH_ConsoleSound L"黑之章开 5.1 时原版会把背景音乐和过场声音压到几乎听不见，移植版已修正。\n\n" PZH_ConsoleApplies,
-  PEN_ConsoleLanguage L"\n\nThe Chinese editions (Hurricane, basic) are translated over the English text: keep \"English\"; another language may bring the original text back.\n\n"
+  PEN_ConsoleLanguage L"\n\nThe Chinese editions (Hurricane, basic) are translated over the English text: keep \u201CEnglish\u201D; another language may bring the original text back.\n\n"
   PEN_ConsoleSound L" Black\u2019s original turns its music and movie sound almost silent on 5.1; the port fixes that.\n\n" PEN_ConsoleApplies)
 X(AudioRow, L"声音",
   L"Sound") // the console's audio (hayabusa.ini audio_mode, audio_ac3, audio_dts)
@@ -971,7 +971,7 @@ X(MusicAllReady, L"%d 首就绪：开始游戏就能在电台选",
 X(MusicSomeWait, L"%d 首就绪，%d 首要先转换（约 %s，占 %s）",
   L"%d ready, %d to convert first (about %s, %s)")
 X(MusicLeftOutNote, L" · %d 首用不了，原因见歌曲列表",
-  L" · %d can't be used: see the song list")
+  L" · %d can\u2019t be used: see the song list")
 X(MusicConverting, L"正在转换 %d / %d：%s",
   L"Converting %d of %d: %s")
 X(MusicTimeLeft, L"约剩 %s",
@@ -997,13 +997,13 @@ X(MusicListShow, L"歌曲列表 ▾",
 X(MusicListHide, L"收起列表 ▴",
   L"Hide list ▴")
 X(MusicListNote, L"电台在游戏自带的歌后面列出下面的歌，顺序同下：先文件夹里的歌，再主机音乐。编号是它们在电台里的次序，灰色的不会出现在电台里。",
-  L"The radio lists these after the game's own songs, in the order below: the folder's songs first, then the console's. The number is their order on the radio; greyed songs won't be there at the next start.")
+  L"The radio lists these after the game\u2019s own songs, in the order below: the folder\u2019s songs first, then the console\u2019s. The number is their order on the radio; greyed songs won\u2019t be there at the next start.")
 X(MusicTagFolder, L"文件夹 · %d 首",
   L"Folder · songs: %d")
 X(MusicTagSaves, L"主机音轨 · 存档里的",
   L"Console soundtrack · in the saves")
 X(MusicTagCopy, L"主机音轨 · 文件夹里的 ST.DB",
-  L"Console soundtrack · the folder's ST.DB")
+  L"Console soundtrack · the folder\u2019s ST.DB")
 X(MusicAlbumWaits, L"整张转换完才会出现",
   L"Shows once all of it is converted")
 X(MusicStReady, L"就绪",
@@ -1011,13 +1011,13 @@ X(MusicStReady, L"就绪",
 X(MusicStToConvert, L"待转换",
   L"To convert")
 X(MusicStUnreadable, L"读不出：格式不支持或文件损坏",
-  L"Can't read: unsupported or damaged")
+  L"Can\u2019t read: unsupported or damaged")
 X(MusicStFailed, L"转换失败：点「转换」再试",
   L"Conversion failed: Convert tries again")
 X(MusicStNoEncoder, L"Windows 不能转换这个格式",
-  L"Windows can't convert this format")
+  L"Windows can\u2019t convert this format")
 X(MusicStPast, L"超出游戏歌单上限，电台不列",
-  L"Past the game's list limit: not on the radio")
+  L"Past the game\u2019s list limit: not on the radio")
 X(MusicSeconds, L"%u 秒",
   L"%u s")
 X(MusicMinutes, L"%u 分钟",
@@ -1029,9 +1029,9 @@ X(AskMusic, L"「%s」里有 %d 首歌，其中 %d 首要先转换成游戏能�
     L"· 占用约 %s，放在程序目录的 cache\\music（这个磁盘还剩 %s）\n"
     L"· 你的音乐文件不会被改动\n\n"
     L"转换完再开始游戏，电台里就有这些歌。选「稍后」也行：开始游戏时会在后台转换，但这些歌要到再下一次开始游戏才会出现。",
-  L"\"%s\" holds %d songs; %d of them must first be converted to WMA, the format the game plays (the console's).\n\n"
+  L"\u201C%s\u201D holds %d songs; %d of them must first be converted to WMA, the format the game plays (the console\u2019s).\n\n"
     L"· About %s, in the background: you can keep using the launcher\n"
-    L"· About %s of disk, in the program's cache\\music folder (%s free on this drive)\n"
+    L"· About %s of disk, in the program\u2019s cache\\music folder (%s free on this drive)\n"
     L"· Your music files are not changed\n\n"
     L"Start the game once it is done and the radio has them all. Later works too: the game converts them in the "
     L"background when it starts, but they show only from the start after that.")
@@ -1048,7 +1048,7 @@ X(MusicKeepConverting, L"继续转换",
 X(MusicCloseStop, L"关闭并停止",
   L"Close and stop")
 X(AskMusicStart, L"还有 %d 首没转好（约剩 %s）。现在开始游戏，这些歌这一局不在电台里：游戏会在后台接着转，下一次开始游戏时出现。",
-  L"Songs not converted yet: %d (about %s left). Start now and they won't be on the radio this time: the game keeps converting them in the background and they show from the next start.")
+  L"Songs not converted yet: %d (about %s left). Start now and they won\u2019t be on the radio this time: the game keeps converting them in the background and they show from the next start.")
 X(MusicWait, L"等转换完",
   L"Wait for it")
 X(MusicStartAnyway, L"仍然开始",
@@ -1073,13 +1073,13 @@ X(HelpMusic, L"让游戏里能选自定义音乐的地方（目前是死或生 �
     L"建议：放常听的几十首即可；普通 WMA 文件直接使用，不转换、不占额外空间。\n\n"
     L"Windows N / KN 版没装「媒体功能包」、或部分 Wine / Proton 环境没有 WMA 编码器时，只能用 WMA 和从主机拷出的音乐，"
     L"其他格式会跳过（这一行和歌曲列表会写明）。不选（默认）时和原来完全一样。\n\n下次开始游戏时生效。",
-  L"Lets the places in a game where you pick your own music (for now Dead or Alive Xtreme's radio) play the music on "
+  L"Lets the places in a game where you pick your own music (for now Dead or Alive Xtreme\u2019s radio) play the music on "
     L"this PC. Every game shares this setting.\n\nChoose a folder: MP3, M4A/AAC, FLAC, WAV and WMA files in it all work; "
-    L"each folder becomes an album in the game (a \"soundtrack\" on the console), the songs named by their files' titles, "
+    L"each folder becomes an album in the game (a \u201Csoundtrack\u201D on the console), the songs named by their files' titles, "
     L"else by their file names. You can also choose a MUSIC folder copied from a console (with ST.DB and folders such as "
-    L"0000): it is used as it is, no tool needed, and your PC's songs can go in folders inside it. The console music "
+    L"0000): it is used as it is, no tool needed, and your PC\u2019s songs can go in folders inside it. The console music "
     L"already in the saves stays there too.\n\n"
-    L"Converting: the game plays only the console's WMA, so other formats are converted once first (by Windows' own Media "
+    L"Converting: the game plays only the console\u2019s WMA, so other formats are converted once first (by Windows' own Media "
     L"Foundation, about 2-5 s a song). Once you choose a folder the launcher says how many songs need it, about how long "
     L"and how much space it takes, and starts only when you agree. It runs in the background and this row shows how far "
     L"it is (which song, its name, about how long is left); Stop it at any time: what is done is kept, and Resume carries "
@@ -1088,13 +1088,13 @@ X(HelpMusic, L"让游戏里能选自定义音乐的地方（目前是死或生 �
     L"Not converting here works too: once the game starts it converts them in the background (off the CPU core the game "
     L"uses: the frame rate is not touched and the game starts as fast as before). But the game reads its list once, when "
     L"it starts, so those songs show only from the next start. Songs added or removed also show from the next start.\n\n"
-    L"The Song list shows every album and song in the radio's order: the number is the song's place on the radio, then "
-    L"its length and state. The radio (RADIO STATION on the island map) lists all your songs after the game's own: the "
-    L"folder's songs first (by folder and file name), then the console's. The game's list holds up to 100 albums (the "
+    L"The Song list shows every album and song in the radio\u2019s order: the number is the song\u2019s place on the radio, then "
+    L"its length and state. The radio (RADIO STATION on the island map) lists all your songs after the game\u2019s own: the "
+    L"folder\u2019s songs first (by folder and file name), then the console\u2019s. The game\u2019s list holds up to 100 albums (the "
     L"console soundtracks in the saves first, then one per folder, a folder of more than 504 songs as several); the rest "
     L"are greyed in the list and marked as not on the radio. A song that cannot be read or converted is listed with the reason; the others work "
     L"as usual. An album with songs still to convert shows once all of it is converted.\n\n"
-    L"Space: the converted songs are kept in cache\\music in the program's folder, about 1.4 MB a minute of music (some "
+    L"Space: the converted songs are kept in cache\\music in the program\u2019s folder, about 1.4 MB a minute of music (some "
     L"500 MB for 100 songs). A song taken out of the folder has its copy deleted the next time the game starts; Clear "
     L"turns this off and deletes all the copies. Your music files are never touched.\n\nSuggested: a few dozen songs you "
     L"like; plain WMA files are used as they are, with no converting and no extra space.\n\nOn Windows N / KN without "
@@ -1250,13 +1250,13 @@ X(HelpPresentEarly, L"实验性，默认关闭。\n\n"
     L"不起作用：独占全屏关掉垂直同步（节拍把撕裂线放在画面边缘，提前送出会让它回到画面中间）；"
     L"笔记本 Optimus 下用独显渲染、画面由集显输出时的窗口和无边框（拿不到呈现统计，漏帧无从得知）；Wine。",
   L"Experimental, off by default.\n\n"
-    L"The game runs on the console's beat, 60 frames a second: each frame reads the pad at its start, is worked out and drawn, then waits for the next beat. "
+    L"The game runs on the console\u2019s beat, 60 frames a second: each frame reads the pad at its start, is worked out and drawn, then waits for the next beat. "
     L"A finished frame usually waits for that beat too before it goes out. On, a finished frame that makes the refresh before its beat goes out at once and "
-    L"shows a refresh sooner; the game's own timing and speed are exactly as before.\n\n"
-    L"From the graphics card's present statistics the program knows at which refresh each frame reached the screen: it learns how early a frame must be "
+    L"shows a refresh sooner; the game\u2019s own timing and speed are exactly as before.\n\n"
+    L"From the graphics card\u2019s present statistics the program knows at which refresh each frame reached the screen: it learns how early a frame must be "
     L"ready (the slower the card, the earlier); a frame that would miss waits for the beat as usual, and the more often frames fall back the longer they "
     L"must make it before going early again; when early frames reach the screen no sooner, it stops for a while and tries again later.\n\n"
-    L"Each display mode's boundary (the pad read to the picture on the screen; iGPU = Iris Xe on a 60 Hz screen, RTX = RTX 3060 with G-SYNC):\n"
+    L"Each display mode\u2019s boundary (the pad read to the picture on the screen; iGPU = Iris Xe on a 60 Hz screen, RTX = RTX 3060 with G-SYNC):\n"
     L"\u2022 Window: frames sent early about 46 -> 31 ms at little cost (about 2 pictures a minute); how many go early depends on the scene (iGPU, "
     L"150 s: 91% in the first minute, 37% in the second). Worth turning on.\n"
     L"\u2022 Window with the screen kept at 144 / 165 Hz: iGPU about 23 -> 10-14 ms; RTX with G-SYNC about 22 -> 9 ms, but the frames come less "
@@ -1269,10 +1269,10 @@ X(HelpPresentEarly, L"实验性，默认关闭。\n\n"
     L"the desktop compositor); on, frames that make it take about 14 ms, but each return from waiting to early drops a picture, about 5 a minute: "
     L"sensitive eyes may see a brief hitch now and then. Keep it off for smoothness; on only for the last bit of lag.\n"
     L"\u2022 G-SYNC / FreeSync on: exclusive about 17 -> 4-8 ms, borderless about 28 -> 4-8 ms, the frames as even (RTX: over 99.5% within +-1 ms); "
-    L"with \"60 Hz in fullscreen\" off (the high refresh kept) about 17 -> 4 ms. The program needs about 40 s after the start to tell that the "
+    L"with \u201C60 Hz in fullscreen\u201D off (the high refresh kept) about 17 -> 4 ms. The program needs about 40 s after the start to tell that the "
     L"screen refreshes as frames come, and sends nothing early before. Worth turning on.\n"
     L"\u2022 A 120 / 240 Hz screen: the first refresh after the beat is only about 7 / 4 ms after it: little or no effect.\n\n"
-    L"No effect: exclusive fullscreen without V-Sync (the beat keeps the tear at the picture's edges; an early frame would put it back in the middle); "
+    L"No effect: exclusive fullscreen without V-Sync (the beat keeps the tear at the picture\u2019s edges; an early frame would put it back in the middle); "
     L"a window or borderless on a laptop rendering on the dedicated GPU while the integrated one drives the panel (Optimus: no statistics, a missed "
     L"frame would go unseen); Wine.")
 X(Exclusive60, L"全屏时用 60 Hz",
@@ -1290,17 +1290,17 @@ X(HelpExclusive60, L"默认开启。在“无边框全屏”，以及打开了�
     L"关闭则沿用桌面的刷新率。开着 G-SYNC / FreeSync 时屏幕跟着画面刷新，程序把每帧送出的时刻对齐到节拍后的同一位置（多约 5 ms 延迟），"
     L"比固定高刷均匀，但最均匀的仍是切到 60 Hz。",
   L"On by default. It applies to borderless fullscreen, and to exclusive fullscreen with V-Sync on; a window is not affected (a window "
-    L"cannot change the screen's refresh rate for itself).\n\n"
+    L"cannot change the screen\u2019s refresh rate for itself).\n\n"
     L"The game makes 60 frames a second. On a screen 60 does not divide, such as 144 or 165 Hz, V-Sync can only line them up with the "
-    L"screen's refreshes: at 165 Hz each frame stays for 3, 3, 3, 2 refreshes in turn, 18 ms and 12 ms back and forth, and the picture "
+    L"screen\u2019s refreshes: at 165 Hz each frame stays for 3, 3, 3, 2 refreshes in turn, 18 ms and 12 ms back and forth, and the picture "
     L"judders. On, entering fullscreen switches the screen to 60 Hz at the same size (if the screen has it): each frame is shown once. "
-    L"Borderless switches back when minimised or back in a window, and to 60 Hz again when shown; the game's exit switches back too.\n\n"
-    L"60, 120 and 240 Hz screens are not switched: the game's clock lines up with their refreshes (a frame every 1, 2 or 4), "
+    L"Borderless switches back when minimised or back in a window, and to 60 Hz again when shown; the game\u2019s exit switches back too.\n\n"
+    L"60, 120 and 240 Hz screens are not switched: the game\u2019s clock lines up with their refreshes (a frame every 1, 2 or 4), "
     L"every frame stays for the same number of refreshes, with no extra refresh about every 17 s.\n\n"
     L"Costs: entering or leaving fullscreen (Alt+Tab in exclusive, minimising in borderless) changes the display mode, about 1.5 s more "
     L"of black screen; Alt+Tab away from borderless leaves the desktop at 60 Hz; "
     L"a picture waits for a 60 Hz refresh, a few ms later than at 165 Hz.\n\n"
-    L"Off keeps the desktop's refresh rate. With G-SYNC / FreeSync the screen then refreshes with the picture, and the program sends "
+    L"Off keeps the desktop\u2019s refresh rate. With G-SYNC / FreeSync the screen then refreshes with the picture, and the program sends "
     L"every frame out at the same time after its beat (about 5 ms more lag): more even than a fixed high refresh, though 60 Hz is the most even.")
 X(MoveFlash, L"屏幕白光",
   L"Screen flashes") // Graphics: the full-screen glow of the wall run's slash and some techniques (hayabusa.ini move_flash)
@@ -1321,7 +1321,7 @@ X(HelpMoveFlash, L"默认开启，和原版一样。\n\n"
     L"Some game events (entering the next area, say) also cover the whole screen with white.\n\n"
     L"Off leaves out these full-screen whites; the moves keep their blur, light and rays. Menus, the fades of ordinary scene changes "
     L"and normal play are not affected.\n\n"
-    L"Told by how it is drawn (the whole screen after the frame's 3D, added on, or white laid over during a move or an event); tested in "
+    L"Told by how it is drawn (the whole screen after the frame\u2019s 3D, added on, or white laid over during a move or an event); tested in "
     L"Black and NG2004.")
 X(SpaceUnknown, L"将安装到下方的游戏安装路径 · 需要 %.1f GB · 可用空间未知",
   L"Installs to the game folder below · %.1f GB needed · free space unknown") // %.1f GB needed, free space unknown (the system gave none: Wine on some Linux mounts)
@@ -1349,7 +1349,7 @@ X(SubDoa3, L"PC 原生移植 · 单人与双打，13 个场地", L"Native PC por
 X(SubDoax, L"PC 原生移植 · 沙滩排球与岛上假期", L"Native PC port · beach volleyball and a holiday on the island")
 X(ImageOther,
   L"这是另一作的镜像：已切换到那一作，装到它自己的文件夹。",
-  L"This image is another game's: the launcher changed to that game, to install it into its own folder.")
+  L"This image is another game\u2019s: the launcher changed to that game, to install it into its own folder.")
 X(GameCheckedUltimate, L"已核对：死或生 终极版（1 与 2 都能玩）", L"Checked: Dead or Alive Ultimate (both 1 and 2)")
 X(GameCheckedDoa3, L"已核对：死或生 3（美版）", L"Checked: Dead or Alive 3 (US)")
 X(GameCheckedDoa3Eu, L"已核对：死或生 3（欧版，存档单独存放）", L"Checked: Dead or Alive 3 (Europe; its saves are its own)")
@@ -1468,7 +1468,7 @@ X(PortsOne, L"都控制玩家 1", L"All are player 1")
 X(ImportCard, L"从别处导入存档", L"Import saves")
 X(ImportNote,
   L"选一个放着本作存档的文件夹：以前的 savedata，或 Xbox 硬盘里解出的文件夹。",
-  L"Choose a folder with this game's saves: an earlier savedata folder, or one taken from an Xbox hard disk.")
+  L"Choose a folder with this game\u2019s saves: an earlier savedata folder, or one taken from an Xbox hard disk.")
 X(ImportNone, L"这个文件夹里没有本作的存档。", L"There are no saves of this game in that folder.")
 X(HelpImportCard,
   PZH_ImportWhat L"。\n\n" PZH_ImportResign L"。",
@@ -1477,7 +1477,7 @@ X(AskImportFolder,
   L"用这个文件夹里的存档替换本作现在的存档吗？\n"
   L"\n"
   L"现在的存档不会被删除，会先移到一份新的备份里（标注「导入前自动备份的存档」）。",
-  L"Replace this game's saves with the ones in that folder?\n"
+  L"Replace this game\u2019s saves with the ones in that folder?\n"
   L"\n"
   L"The saves now in use are not deleted: they are first moved into a new backup (“saves before an import”).")
 X(HelpPorts,
@@ -1596,7 +1596,7 @@ X(GameIsTenchu3, L"这是天诛 参：请在左上角选「天诛」",
 X(GameCheckedT3Jp, L"已核对：天诛 参（日版 天誅 参 ～回帰ノ章～）", L"Checked: Tenchu 3 (the Japanese disc, Kaiki no Shou)")
 X(GameCheckedT3Us, L"已核对：天诛 参（美版）", L"Checked: Tenchu: Return from Darkness (US)")
 X(GameCheckedT3Eu, L"已核对：天诛 参（欧版：英文版与法文版，按主机语言选择）",
-  L"Checked: Tenchu: Return from Darkness (Europe: English and French, chosen by the console's language)")
+  L"Checked: Tenchu: Return from Darkness (Europe: English and French, chosen by the console\u2019s language)")
 X(AspectNoteTenchu3,
   L"天诛 参只有 4:3 画面：游戏不读主机的宽屏设置，也不要宽屏画面",
   L"Tenchu 3 has only a 4:3 picture: it reads no widescreen setting of the console and asks for no wide picture")

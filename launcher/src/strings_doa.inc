@@ -54,9 +54,9 @@ X(HelpBackupCard,
   L"进行中可以看别的页面，但不能开始游戏、换游戏或做别的存档操作，关掉启动器就停止，不会写任何文件。",
   PEN_BackupNow(L" (each game has its own folder in it)") L" 1 and 2 Ultimate\u2019s saves are together. " PEN_BackupList L"\n\n"
   PEN_BackupKeeps L"\n\n"
-  L"Re-sign saves: 1 and 2 Ultimate's profiles (ups.dat) are, besides signed, encrypted with the network address of the console "
+  L"Re-sign saves: 1 and 2 Ultimate\u2019s profiles (ups.dat) are, besides signed, encrypted with the network address of the console "
   L"that made them. For a profile from another Xbox or from xemu the launcher first finds that address (about ten seconds to two "
-  L"minutes each, its progress on the status line), then makes the profile again with this PC's. Meanwhile other pages can be "
+  L"minutes each, its progress on the status line), then makes the profile again with this PC\u2019s. Meanwhile other pages can be "
   L"opened, but no game can be started or switched to and no other save action runs; closing the launcher stops it, with "
   L"nothing written.")
 X(HelpAspect,
@@ -64,7 +64,7 @@ X(HelpAspect,
   L"\n"
   L"\n"
   L"性能：同样的渲染倍数下，16:9 的像素比 4:3 多三分之一。",
-  L"The picture's shape: 16:9 widescreen or 4:3. 2 Ultimate, 3 and Xtreme support widescreen themselves and "
+  L"The picture\u2019s shape: 16:9 widescreen or 4:3. 2 Ultimate, 3 and Xtreme support widescreen themselves and "
   L"show more at the sides at 16:9; 1 Ultimate is a 4:3 game and is shown so, with black at the sides, whatever "
   L"is chosen. The window sizes below follow it.\n"
   L"\n"
@@ -85,7 +85,7 @@ X(SponsorText,
   PEN_SponsorNoNeed)
 X(SysLangNote,
   L"游戏按主机的系统语言选择文字；美版有英语和日语，欧、日、亚洲版死或生 3 还有德法西意，没有的语言用英语",
-  L"Games take their text from the console's language: the US discs have English and Japanese, Dead or Alive 3's European, Japanese and Asian ones also German, French, Spanish and Italian; others fall back to English")
+  L"Games take their text from the console\u2019s language: the US discs have English and Japanese, Dead or Alive 3's European, Japanese and Asian ones also German, French, Spanish and Italian; others fall back to English")
 X(HelpConsole,
   PZH_ConsoleLanguage L"四作的美版有英语和日语；欧版、日版、亚洲版《死或生 3》还有德语、法语、西班牙语和意大利语（亚洲版没有日语）。\n\n"
   PZH_ConsoleSound L"\n\n" PZH_ConsoleApplies,

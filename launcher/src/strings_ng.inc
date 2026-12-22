@@ -17,7 +17,7 @@ X(HelpShadowQuality, L"Ryu 等角色的影子所用阴影贴图的分辨率。�
 X(HelpShadowSoft, L"角色影子的边缘按原机显卡的方式柔化：对阴影贴图周围 2×2 个点分别比较深度再混合（PCF，原机这一代显卡在阴影贴图开线性过滤时由硬件完成），"
     L"边缘是柔和的渐变，而不是硬边和锯齿。在所选的阴影分辨率上柔化：分辨率越高，边缘越细越平滑。关闭后为以前的做法：只比较一次，边缘硬朗。\n\n"
     L"性能影响很小（只多读几次阴影贴图，只在画影子的地方）。下次开始游戏时生效。",
-  L"Character shadows get the soft edge of the console's GPU: four texels of the shadow map around each pixel are "
+  L"Character shadows get the soft edge of the console\u2019s GPU: four texels of the shadow map around each pixel are "
     L"compared and blended (percentage-closer filtering, done in hardware by that generation of GPUs when the shadow "
     L"map is filtered linearly), instead of a hard, stepped edge. It works at the chosen shadow resolution: the higher, "
     L"the finer and smoother the edge. Off: the earlier way, one compare, a hard edge.\n\n"
@@ -25,7 +25,7 @@ X(HelpShadowSoft, L"角色影子的边缘按原机显卡的方式柔化：对阴
 X(HelpCompileBudget,
   PZH_CompileFirst L"发布包附带的种子已经包含作者录过的内容（标题、待机演示、黑之章第 1–4 章、2004 第 1 章和第 2 章前半），这些地方不会现编；种子还没覆盖的地方（后面的章节），第一次进去时可能卡一下。\n\n"
   L"打开后，每帧当场编译最多用 4 ms，超出的着色器放到后台线程编译，编好之前用到它的东西先不画。这样卡顿变短（实测没有种子时最差一帧 237 → 98 ms），代价是进新区域时可能有几帧缺东西（实测约 4 帧），之后恢复正常。\n\n" PZH_CompileCached,
-  PEN_CompileFirst L" The package's seed covers what the author recorded (the title, the attract demo, chapters 1-4 of Black, chapter 1 and half of 2 in 2004), so nothing compiles there; where the seed does not reach yet (later chapters) a first visit may stutter.\n\n"
+  PEN_CompileFirst L" The package\u2019s seed covers what the author recorded (the title, the attract demo, chapters 1-4 of Black, chapter 1 and half of 2 in 2004), so nothing compiles there; where the seed does not reach yet (later chapters) a first visit may stutter.\n\n"
   L"On, a frame spends at most 4 ms compiling; the shaders past that compile on background threads, and what uses them is not drawn until they are ready. Shorter stutters (with no seed, the worst frame 237 -> 98 ms measured), but entering a new area may show a few frames with pieces missing (about 4 measured), then all is back.\n\n" PEN_CompileCached)
 X(HelpEffectsNative,
   L"光晕、灯光、模糊这些特效原本画在 320×240、160×120 之类的小缓冲区里。" PZH_EffectsNative L"\n\n" PZH_EffectsCost L"集成显卡实测平均帧时间 7.97 对 7.63 毫秒，差别在测量误差内。",

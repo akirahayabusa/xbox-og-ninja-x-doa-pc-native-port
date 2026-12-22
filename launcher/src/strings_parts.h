@@ -66,11 +66,11 @@
     L"数字输出：打开 Dolby Digital / DTS 后，游戏按 5.1 声道混音，移植版以 5.1 输出（前左、前右、中置、低音、后左、后右）；音箱不足 6 声道时由 Windows 自动往下混。" \
     L"电脑只有一路输出，所以数字输出开启时「声音」一项不起作用（原机上它管的是 AV 线的模拟输出）。"
 #define PEN_ConsoleSound \
-    L"Sound: the console's analog output. Mono mixes everything into one channel; stereo is the default; Dolby Surround matrixes " \
+    L"Sound: the console\u2019s analog output. Mono mixes everything into one channel; stereo is the default; Dolby Surround matrixes " \
     L"the rear channels into the two (a Pro Logic receiver takes them back out).\n\n" \
     L"Digital output: with Dolby Digital or DTS on, games mix for 5.1 and the port sends 5.1 out (front left / right, centre, " \
     L"LFE, back left / right); Windows folds it for fewer speakers. The PC has one output, so with the digital output on, Sound " \
-    L"has no effect (on the console it is the AV cable's analog output)."
+    L"has no effect (on the console it is the AV cable\u2019s analog output)."
 
 #define PZH_ConsoleApplies L"这些设置七作共用，在哪一作里改都一样，下次开始游戏时生效。"
 #define PEN_ConsoleApplies L"The seven games share these settings, wherever they are changed; they take effect the next time a game starts."
@@ -118,7 +118,7 @@
     L"关闭时延迟最低，仍会撕裂；在 60 Hz 一类的屏幕上，撕裂线被放在刷新的间隙或画面最上、最下的边缘，画面中间基本看不到。「全屏时用 60 Hz」在独占全屏下、「低延迟呈现」都要打开这一项才起作用。"
 #define PEN_VSync \
     L"Works only in exclusive fullscreen: the picture changes only when the display refreshes, so it never tears horizontally. In a window or borderless fullscreen Windows' desktop compositor shows the picture and it never tears anyway; this setting does nothing there.\n\n" \
-    L"Off gives the least lag and still tears; on a 60 Hz-class screen the tear is put between refreshes or at the very top or bottom of the picture, hardly ever in the middle. \"60 Hz in fullscreen\" in exclusive fullscreen, and \"Low-latency present\", work only with this on."
+    L"Off gives the least lag and still tears; on a 60 Hz-class screen the tear is put between refreshes or at the very top or bottom of the picture, hardly ever in the middle. \u201C60 Hz in fullscreen\u201D in exclusive fullscreen, and \u201CLow-latency present\u201D, work only with this on."
 
 #define PZH_SeamWhat L"把模型拼接处在高渲染倍数下露出的细小裂缝补起来（由周围的颜色填上）。"
 #define PEN_SeamWhat L"Fills the hairline cracks that open where model pieces meet at high render scales (with the colour around them)."
@@ -193,7 +193,7 @@
 #define PEN_ImageRecycle L"Once the check passes you can move the image to the Recycle Bin to save space, and restore it from there later."
 
 #define PZH_InstalledWhat L"这里是游戏所在的文件夹：从镜像安装时装到这里，开始游戏时也从这里启动。"
-#define PEN_InstalledWhat L"This is the game's folder: an install from an image goes here, and the game starts from here."
+#define PEN_InstalledWhat L"This is the game\u2019s folder: an install from an image goes here, and the game starts from here."
 // "Change" and the check: where "Default" goes, what is hashed and which builds pass (literals, the builds may be empty)
 #define PZH_InstalledChange(home) L"点「更改…」选一个文件夹：如果里面已经有解包好的游戏（有 default.xbe），就直接使用，不需要重新安装；如果是空文件夹，就可以从上方的镜像安装到这里。「默认路径」会改回启动器旁边的" home L"。"
 #define PEN_InstalledChange(home) L"Choose a folder with \u201CChange\u201D: if the game is already extracted there (a folder with default.xbe in it), it is used as it is, with no need to install again; if the folder is empty, install into it from an image above. \u201CDefault\u201D goes back to " home L"."

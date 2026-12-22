@@ -54,7 +54,7 @@ X(HelpSavesCard,
   L"\n"
   PZH_SavesFormat,
   PEN_SavesWhere L" Tenchu 3's "
-  L"Japanese disc uses 46530005, the US disc 41560026, the European disc 41560036 (each disc's title id). Writing saves "
+  L"Japanese disc uses 46530005, the US disc 41560026, the European disc 41560036 (each disc\u2019s title id). Writing saves "
   L"is not tested in real play yet.\n"
   L"\n"
   L"Every game shares this one location. " PEN_SavesCache L"\n"
