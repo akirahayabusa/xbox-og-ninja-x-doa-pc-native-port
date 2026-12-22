@@ -9,7 +9,9 @@
 
 #include <algorithm>
 #include <intrin.h>
+#include <mutex>
 #include <utility>
+#include <vector>
 
 namespace pass {
 
@@ -26,6 +28,8 @@ std::atomic<uint32_t> g_late;
 int64_t g_standby_since;     // how long threads chosen to take over waited for that (under g_lock)
 uint32_t g_standby_ms[5];    // up to 0.1, 0.5, 1, 4 ms, and longer
 int64_t g_standby_longest;
+PassThread *g_standby_holder; // --pass-trace: the one that ran when it began (under g_lock)
+uint32_t g_standbys;          // --pass-trace: how many began (under g_lock)
 
 int64_t now_100ns()
 {
@@ -93,6 +97,61 @@ void tell_clock(int64_t due) // under g_lock
     SetEvent(g_clock_wake);
 }
 
+// --pass-trace: who had the game's CPU while a thread chosen to take over waited over 4 ms (docs/49 12.9): the CPU's idle
+// cycles and each game thread's (on it alone), counted when the wait began and when it ended; the rest went to other
+// threads (the port's beside the game, or other programs'). Looked at with g_lock left: xthread_all takes the threads' list's lock
+struct CpuLook {
+    uint64_t tsc = 0, idle = 0;
+    std::vector<std::pair<XThread *, uint64_t>> threads;
+};
+std::mutex g_look_mu;
+CpuLook g_look;      // when the wait numbered g_look_n began (under g_look_mu)
+uint32_t g_look_n;
+
+CpuLook cpu_look()
+{
+    CpuLook l;
+    ULONG64 idle[64];
+    ULONG size = sizeof idle;
+    unsigned long cpu;
+    if (_BitScanForward(&cpu, (unsigned long)g_game_cpu) && QueryIdleProcessorCycleTime(&size, idle) && cpu < size / sizeof idle[0])
+        l.idle = idle[cpu];
+    for (XThread *t : xthread_all()) {
+        ULONG64 c;
+        if (!t->off_game_cpu && t->host_handle && QueryThreadCycleTime(t->host_handle, &c)) l.threads.emplace_back(t, c);
+    }
+    l.tsc = __rdtsc();
+    return l;
+}
+
+void look_began(uint32_t n)
+{
+    CpuLook l = cpu_look();
+    std::lock_guard<std::mutex> g(g_look_mu);
+    if (n > g_look_n) g_look = std::move(l), g_look_n = n;
+}
+
+void look_ended(uint32_t n, int64_t waited, const XThread *ready, const XThread *holder)
+{
+    const CpuLook l = cpu_look();
+    std::lock_guard<std::mutex> g(g_look_mu);
+    if (n != g_look_n) return; // another began meanwhile: not this one's counts
+    const double all = double(l.tsc - g_look.tsc);
+    char text[400];
+    int at = sprintf_s(text, "idle %.0f%%", (l.idle - g_look.idle) * 100 / all);
+    double game = 0;
+    for (const auto &e : l.threads) {
+        uint64_t before = 0;
+        for (const auto &b : g_look.threads)
+            if (b.first == e.first) before = b.second;
+        const double c = double(e.second - before);
+        game += c;
+        if (c * 100 / all >= 1 && at < (int)sizeof text - 40) at += sprintf_s(text + at, sizeof text - at, ", '%s' %.0f%%", e.first->name, c * 100 / all);
+    }
+    logf("[pass] slow: '%s' was ready for %.2f ms beside '%s'; the game's CPU meanwhile: %s, not the game's threads %.0f%%",
+         ready->name, waited / 10000.0, holder ? holder->name : "?", text, (all - double(l.idle - g_look.idle) - game) * 100 / all);
+}
+
 // The end of every change: the lock is left, the threads that may go on are told, and `me` waits if it is none of them.
 // Alertable: a file's completion routine may run meanwhile (apc_entry).
 thread_local bool t_clock; // --pass-trace: this is the pass's clock
@@ -113,15 +172,21 @@ void finish(XThread *me, bool wait, bool alertable = false)
         thaw = thread_of(runs)->pass_frozen && std::exchange(thread_of(runs)->pass_frozen, false);
         tell_clock(time_over());
     }
+    uint32_t look_began_n = 0, look_ended_n = 0; // --pass-trace
+    int64_t waited = 0;
+    const XThread *ready = nullptr, *holder = nullptr;
     if (g_switch_due && !g_rules.standby) { // it took over
-        const int64_t waited = now_100ns() - g_standby_since;
+        waited = now_100ns() - g_standby_since;
         g_standby_ms[waited <= 1000 ? 0 : waited <= 5000 ? 1 : waited <= 10000 ? 2 : waited <= 40000 ? 3 : 4]++;
-        if (g_cfg.pass_trace && waited > 10000 && runs)
-            logf("[pass] slow: '%s' was ready for %.2f ms beside '%s'", granted ? thread_of(granted)->name : "?", waited / 10000.0,
-                 thread_of(runs)->name);
+        if (g_cfg.pass_trace && waited > 10000 && runs) { // `runs` is the one that took over
+            look_ended_n = g_standbys;
+            ready = thread_of(runs);
+            holder = g_standby_holder ? thread_of(g_standby_holder) : nullptr;
+        }
         g_standby_longest = std::max(g_standby_longest, waited);
     } else if (!g_switch_due && g_rules.standby) {
         g_standby_since = now_100ns();
+        if (g_cfg.pass_trace) g_standby_holder = runs, look_began_n = ++g_standbys;
     }
     g_switch_due = g_rules.standby != nullptr;
     const bool interrupt = g_switch_due && !holds(me); // else its own call's end does it
@@ -140,6 +205,11 @@ void finish(XThread *me, bool wait, bool alertable = false)
         granted = next;
     }
     if (interrupt) SetEvent(g_preempt_wake);
+    if (look_began_n) look_began(look_began_n);
+    if (look_ended_n) {
+        if (waited > 40000) look_ended(look_ended_n, waited, ready, holder);
+        else logf("[pass] slow: '%s' was ready for %.2f ms beside '%s'", ready->name, waited / 10000.0, holder ? holder->name : "?");
+    }
     if (!wait) return;
     me->pass_owed = true;
     for (;;) {
@@ -313,6 +383,19 @@ void describe_call(const XThread *t, const CONTEXT &c, char (&text)[256])
               (uint32_t)c.Eip, t->irql, (uint32_t)c.Esp, t->pass_floor, game, host[0], host[1], host[2], host[3]);
 }
 
+// Where the preempt thread is, for dump(): a higher thread ready for 2 s says whether it was asked, and where it stopped
+struct {
+    const char *volatile at = "not started";
+    volatile int64_t since, woken;
+    volatile uint32_t wakes, looks;
+} g_preempt;
+
+void preempt_at(const char *at)
+{
+    g_preempt.at = at;
+    g_preempt.since = now_100ns();
+}
+
 DWORD WINAPI preempt_thread(void *)
 {
     game_cpu::leave();
@@ -321,9 +404,15 @@ DWORD WINAPI preempt_thread(void *)
     const HANDLE both[2] = {g_preempt_wake, timer};
     int64_t told_since = 0;
     for (;;) {
+        preempt_at("waits to be woken");
         WaitForSingleObject(g_preempt_wake, INFINITE);
+        g_preempt.woken = now_100ns();
+        g_preempt.wakes++;
+        preempt_at("woken, no switch due: left");
         while (g_switch_due) {
+            preempt_at("waits for the lock");
             lock();
+            g_preempt.looks++;
             XThread *t = g_rules.current && g_rules.standby ? thread_of(g_rules.current) : nullptr;
             const uint32_t runs = g_rules.runs;
             const int64_t since = g_standby_since;
@@ -331,14 +420,24 @@ DWORD WINAPI preempt_thread(void *)
                 g_rules.dispatch();
                 finish(nullptr, false);
                 g_stops.in_work++;
+                preempt_at("left: the running one was in the host's work, switched");
                 break;
             }
             LeaveCriticalSection(&g_lock); // only a look
-            if (!t) break;
+            if (!t) {
+                preempt_at(g_rules.current ? "left: a switch due but none chosen" : "left: a switch due but none runs");
+                break;
+            }
             const int64_t from = now_100ns();
             CONTEXT c = {};
-            if (SuspendThread(t->host_handle) == (DWORD)-1) break;
+            preempt_at("suspends the running one");
+            if (SuspendThread(t->host_handle) == (DWORD)-1) {
+                preempt_at("left: it could not be suspended");
+                break;
+            }
+            preempt_at("waits for it to stand");
             const bool game = in_game_code(t, c), low = t->irql < 2;
+            preempt_at("looked where it stood");
             const int64_t took = now_100ns() - from;
             bool stopped = false;
             if (game && low) { // so it does not hold g_lock
@@ -360,6 +459,7 @@ DWORD WINAPI preempt_thread(void *)
                 g_stops.time += took;
                 g_stops.longest = std::max(g_stops.longest, took);
                 if (took > 10000) g_stops.late++;
+                preempt_at("left: stopped it");
                 break;
             }
             static uint32_t told;
@@ -377,7 +477,9 @@ DWORD WINAPI preempt_thread(void *)
             if (!game) g_stops.in_host++;
             else if (!low) g_stops.at_irql++;
             set_timer(timer, 5000); // again in half a millisecond, or when something changes
+            preempt_at("waits to try again");
             WaitForMultipleObjects(2, both, FALSE, INFINITE);
+            preempt_at("tried again: no switch due any more, left");
         }
     }
 }
@@ -811,6 +913,12 @@ void dump()
     logf("[pass] %u changes of the running thread; %u interrupted (%.1f us each to stop, %.2f ms at most, %u over 1 ms), %u in the host's "
          "own work; tried in vain: %u in host code, %u at IRQL 2; now:", g_rules.runs, s.done, s.done ? s.time / 10.0 / s.done : 0.0, s.longest / 10000.0,
          s.late, s.in_work, s.in_host, s.at_irql);
+    const int64_t now = now_100ns();
+    const PassThread *const cur = g_rules.current, *const next = g_rules.standby; // a look without the lock
+    logf("[pass]   runs '%s', takes over '%s', a switch %sdue; the preempt thread %s (%.1f ms), woken %u times, last %.1f ms ago, "
+         "%u looks; the clock looks in %.1f ms", cur ? thread_of(cur)->name : "-", next ? thread_of(next)->name : "-",
+         g_switch_due ? "" : "not ", g_preempt.at, (now - g_preempt.since) / 10000.0, g_preempt.wakes,
+         g_preempt.woken ? (now - g_preempt.woken) / 10000.0 : -1.0, g_preempt.looks, g_clock_due ? (g_clock_due - now) / 10000.0 : -1.0);
     logf("[pass]   a higher thread that became ready beside the running one's calls had to wait: up to 0.1 ms %u times, 0.5 %u, 1 %u, "
          "4 %u, longer %u; %.2f ms at most", g_standby_ms[0], g_standby_ms[1], g_standby_ms[2], g_standby_ms[3], g_standby_ms[4],
          g_standby_longest / 10000.0);
@@ -832,8 +940,9 @@ void dump()
     for (XThread *t : xthread_all()) { // a look without the lock: a thread that stands still keeps its place
         const PassThread &p = t->pass;
         if (!p.foreign)
-            logf("[pass]   %-10s %-9s priority %d (base %d), suspended %d, waits for %p; in the game at%s", t->name, states[p.state],
-                 p.priority, p.base, p.suspended, p.object, game_calls(t).text);
+            logf("[pass]   %-10s %-9s priority %d (base %d), suspended %d, waits for %p%s%s%s; in the game at%s", t->name, states[p.state],
+                 p.priority, p.base, p.suspended, p.object, cur == &p ? ", the rules' current" : "", next == &p ? ", the rules' next" : "",
+                 t->pass_frozen ? ", frozen" : "", game_calls(t).text);
     }
 }
 
