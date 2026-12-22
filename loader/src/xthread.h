@@ -54,6 +54,10 @@ struct XThread {
     HANDLE hold_timer = nullptr;
     LARGE_INTEGER held_since = {}; // when it was kept back (the log's "let go after ... ms")
     volatile long held = 0;
+    // Its waits so far, and whether a read it started is done and waits for one of them to be told (kernel/k_file.cpp
+    // read_after_wait)
+    std::atomic<uint32_t> waits{0};
+    std::atomic<bool> reads_to_tell{false};
     uint32_t start_routine = 0, start_context = 0, system_routine = 0;
     char name[32] = {};
 };

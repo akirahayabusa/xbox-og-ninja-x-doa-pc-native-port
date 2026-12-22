@@ -86,6 +86,8 @@ void usage()
            "  --multicore       do not pin the process to one CPU\n"
            "  --honour-boost-off a game turning its threads' priority boosts off does it on the host too (default: not)\n"
            "  --cri-idle-as-game the CRI idle thread keeps a raise that came too late (as before)\n"
+           "  --reads-as-host   (comparison) a file read started without waiting is told done as soon as Windows has it, not\n"
+           "                    once its thread has waited or run 5 ms (as before)\n"
            "  --cri-unlock-stall-test N[@S][/D] (tests) a thread at priority 0 or below leaving the CRI lock sleeps D ms (3), at\n"
            "                    most every N ms (from S s after a thread first left it)\n"
            "  --no-starve-guard  a game thread at the highest priority may keep the game's CPU for good (as before)\n"
@@ -263,6 +265,7 @@ bool parse_args()
         else if (a == L"--cri-shared-counts") g_cfg.cri_shared_counts = true;
         else if (a == L"--honour-boost-off") g_cfg.honour_boost_off = true;
         else if (a == L"--cri-idle-as-game") g_cfg.cri_idle_lowered = false;
+        else if (a == L"--reads-as-host") g_cfg.read_after_wait = false;
         else if (a == L"--cri-unlock-stall-test") {
             std::wstring v;
             if (!next(v)) return false;

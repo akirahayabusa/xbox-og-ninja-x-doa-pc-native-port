@@ -158,7 +158,7 @@ HANDLE proxy_handle(const void *object)
 
 NTSTATUS ksync_wait_object(void *object, bool alertable, const LARGE_INTEGER *timeout)
 {
-    kthread_creator_waits();
+    kthread_waits();
     auto *h = (XDISPATCHER_HEADER *)object;
     if (HANDLE ph = proxy_handle(object)) return wait_result(WaitForSingleObjectEx(ph, ktimeout_ms(timeout), alertable));
     if (h->Type == XOBJ_THREAD) {
@@ -280,14 +280,14 @@ NTSTATUS __stdcall NtReleaseSemaphore(HANDLE SemaphoreHandle, int32_t ReleaseCou
 NTSTATUS __stdcall NtWaitForSingleObject(HANDLE Handle, BOOLEAN Alertable, LARGE_INTEGER *Timeout)
 {
     KTRACE("%p, %u, %lld", Handle, Alertable, Timeout ? Timeout->QuadPart : -1LL);
-    kthread_creator_waits();
+    kthread_waits();
     return host::NtWaitForSingleObject(Handle, Alertable, Timeout);
 }
 
 NTSTATUS __stdcall NtWaitForSingleObjectEx(HANDLE Handle, uint8_t WaitMode, BOOLEAN Alertable, LARGE_INTEGER *Timeout)
 {
     KTRACE("%p, %u, %u, %lld", Handle, WaitMode, Alertable, Timeout ? Timeout->QuadPart : -1LL);
-    kthread_creator_waits();
+    kthread_waits();
     return host::NtWaitForSingleObject(Handle, Alertable, Timeout);
 }
 
@@ -297,7 +297,7 @@ NTSTATUS __stdcall NtWaitForMultipleObjectsEx(uint32_t Count, HANDLE *Handles, u
                                              LARGE_INTEGER *Timeout)
 {
     KTRACE("%u, %p, %u, %u, %u, %lld", Count, Handles, WaitType, WaitMode, Alertable, Timeout ? Timeout->QuadPart : -1LL);
-    kthread_creator_waits();
+    kthread_waits();
     return host::NtWaitForMultipleObjects(Count, Handles, (int)WaitType, Alertable, Timeout);
 }
 
@@ -445,7 +445,7 @@ void __stdcall RtlEnterCriticalSection(XRTL_CRITICAL_SECTION *cs)
         cs->RecursionCount++;
         return;
     }
-    kthread_creator_waits();
+    kthread_waits();
     WaitForSingleObject(cs_event(cs), INFINITE);
     cs->OwningThread = me;
     cs->RecursionCount = 1;

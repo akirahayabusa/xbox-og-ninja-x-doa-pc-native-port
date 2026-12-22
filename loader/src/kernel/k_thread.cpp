@@ -109,7 +109,7 @@ DWORD WINAPI xbox_thread_main(void *param)
         ((XPKSTART_ROUTINE)(uintptr_t)t->start_routine)((void *)(uintptr_t)t->start_context);
     host_part(t, true);
     logf("thread '%s' returned", t->name);
-    kthread_creator_waits();
+    kthread_waits();
     xthread_mark_terminated(t, 0);
     return 0;
 }
@@ -237,6 +237,12 @@ void kthread_creator_waits()
         if (i < g_held.size() && g_held[i]->held_by == c) let_go_locked(g_held[i], "its creator waited (or ended)");
 }
 
+void kthread_waits()
+{
+    kthread_creator_waits();
+    kfile_thread_waits();
+}
+
 NTSTATUS kthread_create(HANDLE *out_handle, DWORD *out_tid, uint32_t stack_size, uint32_t tls_size, uint32_t start_routine,
                         uint32_t start_context, uint32_t system_routine, bool suspended, const char *name, bool cdecl_entry)
 {
@@ -321,7 +327,7 @@ void __stdcall PsTerminateSystemThread(NTSTATUS ExitStatus)
     host_part(t, true);
     logf("[k] PsTerminateSystemThread(0x%08x) thread '%s'", ExitStatus, t->name);
     if (t->holds_dispatch_lock) xthread_lower_irql(0);
-    kthread_creator_waits();
+    kthread_waits();
     xthread_mark_terminated(t, ExitStatus);
     ExitThread((DWORD)ExitStatus);
 }
@@ -386,7 +392,7 @@ int32_t __stdcall KeSetBasePriorityThread(void *Thread, int32_t Increment)
 NTSTATUS __stdcall KeDelayExecutionThread(uint8_t WaitMode, BOOLEAN Alertable, LARGE_INTEGER *Interval)
 {
     KTRACE("%u, %u, %lld", WaitMode, Alertable, Interval ? Interval->QuadPart : 0LL);
-    kthread_creator_waits();
+    kthread_waits();
     return host::NtDelayExecution(Alertable, Interval);
 }
 
@@ -462,7 +468,7 @@ NTSTATUS __stdcall NtSuspendThread(HANDLE ThreadHandle, uint32_t *PreviousSuspen
 NTSTATUS __stdcall NtYieldExecution()
 {
     KTRACE("");
-    kthread_creator_waits(); // its threads were behind it in the ready list
+    kthread_waits(); // its threads were behind it in the ready list
     return host::NtYieldExecution();
 }
 
