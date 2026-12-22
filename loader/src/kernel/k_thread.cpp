@@ -444,6 +444,8 @@ static bool safe_to_hold(HANDLE thread)
 NTSTATUS __stdcall NtSuspendThread(HANDLE ThreadHandle, uint32_t *PreviousSuspendCount)
 {
     KTRACE("%p", ThreadHandle);
+    if (ThreadHandle == (HANDLE)(LONG_PTR)-2 || GetThreadId(ThreadHandle) == GetCurrentThreadId())
+        kfile_thread_waits(); // suspending itself, it waits: its reads that are done are told (CRI's idle thread, 0x189E3D)
     ULONG prev = 0;
     NTSTATUS s = host::NtSuspendThread(ThreadHandle, &prev);
     if (NT_OK(s) && prev == 0 && GetThreadId(ThreadHandle) != GetCurrentThreadId()) {

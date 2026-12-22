@@ -510,7 +510,8 @@ NTSTATUS __stdcall NtDuplicateObject(HANDLE SourceHandle, HANDLE *TargetHandle, 
 // signals the file object, which the game may wait for), on synchronous handles (done in the call).
 namespace {
 constexpr double kTellAnywayMs = 5;
-uint64_t g_tell_anyway_cycles; // kTellAnywayMs of a thread's cycles (QueryThreadCycleTime counts the time stamp counter's)
+uint64_t g_tell_anyway_cycles; // kTellAnywayMs of a thread's cycles (QueryThreadCycleTime counts the time stamp counter's);
+                               // 0: the thread's cycles cannot be read rightly (Wine?), the clock's 5 ms instead
 
 struct LateRead {
     XThread *issuer;
@@ -524,6 +525,7 @@ struct LateRead {
                               // event before this read is told (Xtreme closes its films' read events, 2026-12-22)
     bool finished = false;    // Windows is done (read_worker saw it, or it was done in the call)
     int64_t finished_at = 0;  // ktime_now_100ns, then
+    bool noted = false;       // note_long_held
 };
 
 std::mutex g_late_mu;
@@ -550,8 +552,26 @@ HANDLE late_event()
 bool may_tell(const LateRead *r)
 {
     if (r->issuer->waits.load() != r->waits) return true;
+    if (!g_tell_anyway_cycles || !r->issuer->host_handle) // (a thread the kernel did not make has no handle here)
+        return ktime_now_100ns() - r->began >= (int64_t)(kTellAnywayMs * 10000);
     uint64_t c = 0;
     return QueryThreadCycleTime(r->issuer->host_handle, &c) && c - r->cycles >= g_tell_anyway_cycles;
+}
+
+// A finished read held 50 ms while its thread neither waited nor ran: the thread blocks somewhere that is not counted as a
+// wait (host code standing for a console wait). Logged once a thread, with its name.
+void note_long_held(const LateRead *r, int64_t now)
+{
+    if (r->noted || now - r->finished_at < 500000) return;
+    const_cast<LateRead *>(r)->noted = true;
+    uint64_t c = 0;
+    if (r->issuer->host_handle) QueryThreadCycleTime(r->issuer->host_handle, &c);
+    if (g_tell_anyway_cycles && c - r->cycles >= g_tell_anyway_cycles / 5) return; // it runs: told at its 5 ms
+    static std::vector<const XThread *> noted;
+    if (std::find(noted.begin(), noted.end(), r->issuer) != noted.end()) return;
+    noted.push_back(r->issuer);
+    logf("[k] note: a file read of thread '%s' held %.0f ms: the thread has neither waited in the kernel nor run since; it "
+         "is told when it does (please report this log)", r->issuer->name, (now - r->began) / 10000.0);
 }
 
 // Under g_late_mu: the status block, then the event, as Windows would have
@@ -592,7 +612,10 @@ bool tell_due_locked(XThread *issuer, int64_t now)
         LateRead *r = g_late[i];
         if (!r->finished || (issuer && r->issuer != issuer)) continue;
         if (may_tell(r)) tell_locked(r, now);
-        else left = true;
+        else {
+            left = true;
+            if (!issuer) note_long_held(r, now);
+        }
     }
     return left;
 }
@@ -670,6 +693,21 @@ bool read_told_late(HANDLE file, HANDLE event, XIO_STATUS_BLOCK *iosb, void *buf
         QueryPerformanceCounter(&b);
         g_tell_anyway_cycles = (uint64_t)((double)(c1 - c0) * kTellAnywayMs * (double)f.QuadPart / 1000.0 /
                                           (double)(b.QuadPart - a.QuadPart));
+        // Does the thread's count follow the time stamp counter? About 1 ms of spinning on this thread, read through its
+        // handle as read_worker will. Under Wine it may not be there or count otherwise: then the clock's 5 ms
+        uint64_t t0 = 0, t1 = 0;
+        const HANDLE self = xthread_current()->host_handle ? xthread_current()->host_handle : GetCurrentThread();
+        const bool got = QueryThreadCycleTime(self, &t0);
+        const uint64_t r0 = __rdtsc();
+        while (__rdtsc() - r0 < g_tell_anyway_cycles / 5) YieldProcessor();
+        const uint64_t r1 = __rdtsc();
+        const bool got1 = QueryThreadCycleTime(self, &t1);
+        const double ratio = r1 > r0 ? (double)(t1 - t0) / (double)(r1 - r0) : 0;
+        if (!got || !got1 || ratio < 0.5 || ratio > 2) {
+            logf("[k] note: a thread's cycles cannot be read rightly (%s, %.2f of the counter's): file reads are told by the "
+                 "clock's 5 ms when their thread does not wait", got && got1 ? "read" : "not read", ratio);
+            g_tell_anyway_cycles = 0;
+        }
         g_late_wake = CreateEventW(nullptr, FALSE, FALSE, nullptr);
         HANDLE h = g_late_wake ? CreateThread(nullptr, 0, read_worker, nullptr, 0, nullptr) : nullptr;
         if (h) CloseHandle(h);

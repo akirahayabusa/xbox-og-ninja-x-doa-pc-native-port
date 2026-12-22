@@ -2249,6 +2249,7 @@ void pace_swap()
             }();
             texture_pool_refill(host3d::dev(), q + (int64_t)((target - c) * frame_clock::tick_period() * freq));
         }
+        if (g_vblank_count.load() < target) kfile_thread_waits(); // the console's Swap waits in the kernel (kernel/k_file.cpp)
         while (g_vblank_count.load() < target) WaitForSingleObject(g_vblank_wake, 4); // Sleep(1) polling woke 0-2 ms late
     }
     uint32_t now_vb = g_vblank_count.load();
