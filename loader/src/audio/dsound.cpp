@@ -283,6 +283,7 @@ uint64_t g_hold_ticks, g_hold_max; // the mixer's time holding it (mix_block)
 uint64_t g_gp_ticks, g_gp_max, g_gp_blocks; // the GP effects' time (mix_block)
 std::vector<Buffer *> g_buffers;
 std::vector<Stream *> g_streams;
+std::deque<Completion> g_done; // the mixer's, not yet told
 Object g_dsound;
 Listener g_listener;
 std::atomic<bool> g_worker_started{false};
@@ -386,14 +387,14 @@ bool buffer_fetch(Buffer &b, float *f)
     return true;
 }
 
-void finish_packet(const MediaPacket &p, Stream *s, uint32_t status, std::vector<Completion> &out)
+template <class List> void finish_packet(const MediaPacket &p, Stream *s, uint32_t status, List &out)
 {
     if (p.pdwCompletedSize) *p.pdwCompletedSize = status == 0 ? p.dwMaxSize : 0;
     if (p.pdwStatus) *p.pdwStatus = status;
     out.push_back({p, s, status});
 }
 
-bool stream_fetch(Stream &s, float *f, std::vector<Completion> &done)
+bool stream_fetch(Stream &s, float *f)
 {
     while (!s.queue.empty()) {
         MediaPacket &p = s.queue.front();
@@ -405,23 +406,62 @@ bool stream_fetch(Stream &s, float *f, std::vector<Completion> &done)
         s.queue.pop_front();
         s.consumed = 0;
         s.dec_ptr = nullptr; // the game refills packet memory in place
-        finish_packet(d, &s, 0, done);
+        finish_packet(d, &s, 0, g_done);
     }
     return false;
 }
 
-void deliver(std::vector<Completion> &done)
+// Outside g_mutex. (A released stream's memory stays)
+void tell(const Completion &c)
 {
-    for (const Completion &c : done) {
-        if (c.s->desc.lpfnCallback) {
-            uint8_t old = xthread_raise_irql(2); // the Xbox calls these from its DPC
-            c.s->desc.lpfnCallback(c.s->desc.lpvContext, c.p.hCompletionEventOrContext, c.status);
-            xthread_lower_irql(old);
-        } else if (c.p.hCompletionEventOrContext) {
-            ksync_set_event((HANDLE)c.p.hCompletionEventOrContext);
-        }
+    if (c.s->desc.lpfnCallback) {
+        uint8_t old = xthread_raise_irql(2); // the Xbox calls these from its DPC
+        c.s->desc.lpfnCallback(c.s->desc.lpvContext, c.p.hCompletionEventOrContext, c.status);
+        xthread_lower_irql(old);
+    } else if (c.p.hCompletionEventOrContext) {
+        ksync_set_event((HANDLE)c.p.hCompletionEventOrContext);
     }
-    done.clear();
+}
+
+// The mixer's, once the block is out. One taken here is told even if its stream is flushed or released in that moment: the
+// callback can then still run beside that call or just after it (end_packets does not wait for it)
+void tell_done()
+{
+    for (;;) {
+        Completion c;
+        {
+            std::lock_guard<VoiceLock> g(g_mutex);
+            if (g_done.empty()) return;
+            c = g_done.front();
+            g_done.pop_front();
+        }
+        tell(c);
+    }
+}
+
+// Under g_mutex: what the mixer has not told yet of a stream that is flushed or released, then its waiting packets. The
+// console's are all told when those calls return; told by the mixer later, the callback could find its context gone. Not
+// waited for: the one callback the mixer may be in just now can be waiting for a lock of this caller's (Tenchu 3's does).
+// Returns how many the mixer had not told
+size_t end_packets(Stream *s, std::vector<Completion> &out)
+{
+    for (auto it = g_done.begin(); it != g_done.end();)
+        if (it->s == s) {
+            out.push_back(*it);
+            it = g_done.erase(it);
+        } else ++it;
+    const size_t played = out.size();
+    for (const MediaPacket &p : s->queue) finish_packet(p, s, PACKET_FLUSHED, out);
+    s->queue.clear();
+    return played;
+}
+
+void tell_ended(const std::vector<Completion> &done, size_t played) // what end_packets collected, outside g_mutex
+{
+    static std::atomic<uint32_t> times{0};
+    if (const uint32_t n = played ? ++times : 0; n && !(n & (n - 1)))
+        logf("[dsound] a stream ended with %zu played packets not yet told: told now (%u times)", played, n);
+    for (const Completion &c : done) tell(c);
 }
 
 // ---- mixing ----
@@ -842,7 +882,7 @@ static inline uint32_t to24(float f)
     return (uint32_t)_mm_cvtss_si32(_mm_set_ss(v)) & 0xFFFFFF; // as lrintf, without the CRT call
 }
 
-void mix_block(float *out, std::vector<Completion> &done)
+void mix_block(float *out)
 {
     memset(out, 0, sizeof(float) * audio_out::BLOCK * (g_mix6 ? 6 : 2));
     memset(g_send, 0, sizeof g_send);
@@ -863,7 +903,7 @@ void mix_block(float *out, std::vector<Completion> &done)
     }
     for (Stream *s : g_streams) {
         if (s->paused || s->queue.empty() || !s->fmt.nBlockAlign) continue;
-        auto fetch = [&](float *f) { return stream_fetch(*s, f, done); };
+        auto fetch = [&](float *f) { return stream_fetch(*s, f); };
         mix_voice(*s, out, g_mix6 ? 6 : 2, fetch);
     }
     // The rest uses the mixer's own data (the reverb has its own lock): the game's DirectSound calls need not wait for
@@ -967,15 +1007,14 @@ void __stdcall worker(void *)
                                      : g_mix6 ? "Dolby Surround (the EP's encoder)" : g_cfg.audio_mode == 1 ? "mono" : "stereo",
          ((uint32_t)g_cfg.audio_mode | (g_cfg.audio_ac3 ? 0x10000u : 0u) | (g_cfg.audio_dts ? 0x20000u : 0u)));
     audio_out::open(g_out_ch); // without a device the output asks for blocks by the clock
-    std::vector<Completion> done;
     static float block[audio_out::BLOCK * 6];
     for (;;) {
         Sleep(2);
         uint32_t want = audio_out::blocks_wanted();
         while (want--) {
-            mix_block(block, done);
+            mix_block(block);
             audio_out::submit(block);
-            deliver(done);
+            tell_done();
         }
     }
 }
@@ -1066,18 +1105,18 @@ uint32_t __stdcall Stream_AddRef(Stream *s) { return ++s->refs; }
 uint32_t __stdcall Stream_Release(Stream *s)
 {
     std::vector<Completion> done;
+    size_t played = 0;
     uint32_t refs;
     {
         std::lock_guard<VoiceLock> g(g_mutex);
         refs = s->refs ? --s->refs : 0;
         if (refs == 0) {
-            for (auto &p : s->queue) finish_packet(p, s, PACKET_FLUSHED, done);
-            s->queue.clear();
+            played = end_packets(s, done);
             g_streams.erase(std::remove(g_streams.begin(), g_streams.end(), s), g_streams.end());
             s->magic = 0;
         }
     }
-    deliver(done);
+    tell_ended(done, played);
     return refs;
 }
 
@@ -1117,15 +1156,15 @@ HRESULT __stdcall Stream_Discontinuity(Stream *s) { return S_OK; }
 HRESULT __stdcall Stream_Flush(Stream *s)
 {
     std::vector<Completion> done;
+    size_t played;
     {
         std::lock_guard<VoiceLock> g(g_mutex);
-        for (auto &p : s->queue) finish_packet(p, s, PACKET_FLUSHED, done);
-        s->queue.clear();
+        played = end_packets(s, done);
         s->consumed = 0;
         s->primed = false;
         s->dec_ptr = nullptr;
     }
-    deliver(done);
+    tell_ended(done, played);
     return S_OK;
 }
 
