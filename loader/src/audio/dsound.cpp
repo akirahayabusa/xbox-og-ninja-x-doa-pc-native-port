@@ -1209,8 +1209,12 @@ HRESULT __stdcall IDirectSound_CreateSoundBuffer(Object *pThis, BufferDesc *pdsb
     b->bytes = pdsbd->dwBufferBytes;
     if (b->bytes) { // the library allocates the buffer memory unless the game supplies it later
         b->data = b->own = (uint8_t *)xk::MmAllocateContiguousMemoryEx(b->bytes, 0, 0xFFFFFFFF, 0, PAGE_READWRITE);
-        if (b->data) memset(b->data, 0, b->bytes);
-        else logf("[dsound] CreateSoundBuffer: no contiguous memory for %u bytes (the buffer stays silent)", b->bytes);
+        if (!b->data) { // as the library (x2.1 0x37CA71; the same in every version of the seven games): no buffer, *ppBuffer as it was
+            logf("[dsound] CreateSoundBuffer: no contiguous memory for %u bytes: refused", b->bytes);
+            delete b;
+            return (HRESULT)0x8007000E; // E_OUTOFMEMORY
+        }
+        memset(b->data, 0, b->bytes);
     }
     {
         std::lock_guard<VoiceLock> g(g_mutex);
@@ -1679,6 +1683,8 @@ HRESULT __stdcall IDirectSoundBuffer_SetBufferData(void *p, void *pv, uint32_t b
 {
     STRACE("%p, %p, %u", p, pv, bytes);
     if (Buffer *b = as_buffer(p)) {
+        if (!pv && bytes) // the library makes a block of its own there (x2.1 0x37C2DA); no game is known to ask for it
+            KNOTE_ONCE("[dsound] SetBufferData without memory for %u bytes: not supported, the buffer is silent", bytes);
         std::lock_guard<VoiceLock> g(g_mutex);
         b->data = (uint8_t *)pv;
         b->bytes = bytes;
