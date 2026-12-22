@@ -139,21 +139,26 @@ void delete_account()
 }
 
 // "Rebuild": the console's files damaged or not matching (no import can mend that without xemu): they are kept as
-// *.old in the save folder (an earlier *.old replaced) and a new console is made, to be registered again
+// *.old in the save folder (*.old2 and so on beside earlier ones: a console given up twice is still there) and a new
+// console is made, to be registered again
 void rebuild_console()
 {
     const std::wstring hdd = save_hdd(); // the game's save folder (a relative one is the launcher's, not the working folder's)
+    const wchar_t *const files[] = {L"online_eeprom.bin", L"online_accounts.bin", L"online_accounts.bak", L"online_registered.txt"};
+    std::wstring old = L".old"; // one ending for all four, not used by any of them yet
+    auto used = [&] { return std::any_of(std::begin(files), std::end(files), [&](const wchar_t *f) { return exists(hdd + L"\\" + f + old); }); };
+    for (int i = 2; used(); i++) old = L".old" + std::to_wstring(i);
     std::vector<std::wstring> moved;
-    for (const wchar_t *f : {L"online_eeprom.bin", L"online_accounts.bin", L"online_accounts.bak", L"online_registered.txt"}) {
+    for (const wchar_t *f : files) {
         std::wstring p = hdd + L"\\" + f;
         if (!exists(p)) continue;
-        if (MoveFileExW(p.c_str(), (p + L".old").c_str(), MOVEFILE_REPLACE_EXISTING)) {
+        if (MoveFileExW(p.c_str(), (p + old).c_str(), 0)) {
             moved.push_back(p);
             continue;
         }
         // a file in use (a game open) or not writable: the ones moved go back, the old console stays whole and no new
         // one is made over it
-        for (const std::wstring &m : moved) MoveFileExW((m + L".old").c_str(), m.c_str(), MOVEFILE_REPLACE_EXISTING);
+        for (const std::wstring &m : moved) MoveFileExW((m + old).c_str(), m.c_str(), MOVEFILE_REPLACE_EXISTING);
         wchar_t b[512];
         swprintf(b, 512, S(Str::RebuildMoveFailed), f);
         local_note(b);
@@ -199,8 +204,12 @@ void register_console()
         CreateDirectoryW(dir.c_str(), nullptr);
         if (f.size() > 4 && !_wcsicmp(f.c_str() + f.size() - 4, L".xbe")) CopyFileW(f.c_str(), xbe.c_str(), FALSE);
         else {
-            install::Progress p;
-            install::extract(f, dir, p); // its own files; the check for the game's that follows fails, as it should
+            // Only an image as small as the Assistant's (a few MB): a game's chosen by mistake would be written out whole
+            const install::ImageInfo im = install::identify_image(f);
+            if (im.kind == install::ImageKind::Other && im.bytes <= (256ull << 20)) {
+                install::Progress p;
+                install::extract(f, dir, p); // its own files; the check for the game's that follows fails, as it should
+            }
         }
         if (!is_setup_assistant(xbe)) {
             DeleteFileW(xbe.c_str());

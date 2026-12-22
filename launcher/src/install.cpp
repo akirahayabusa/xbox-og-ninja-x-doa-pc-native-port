@@ -365,7 +365,9 @@ static bool remove_tree(const std::wstring &dir)
         do {
             if (!wcscmp(fd.cFileName, L".") || !wcscmp(fd.cFileName, L"..")) continue;
             std::wstring p = dir + L"\\" + fd.cFileName;
-            if (fd.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) remove_tree(p);
+            if ((fd.dwFileAttributes & FILE_ATTRIBUTE_REPARSE_POINT) && (fd.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY))
+                RemoveDirectoryW(p.c_str()); // a link to a folder: itself, never what it leads to
+            else if (fd.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) remove_tree(p);
             else {
                 SetFileAttributesW(p.c_str(), FILE_ATTRIBUTE_NORMAL);
                 DeleteFileW(p.c_str());
@@ -524,11 +526,15 @@ static bool copy_out(const DlcSource &s, const Entry &e, const std::wstring &dst
     return ok;
 }
 
+constexpr uint32_t kMostXbe = 128u << 20; // twice a console's memory: no program is near it
+
 static std::string source_xbe_sha256(const DlcSource &s, const Entry &e)
 {
     if (!s.folder.empty()) return xbe_sha256_file(s.folder + L"\\" + e.path);
     HANDLE h = CreateFileW(s.image.c_str(), GENERIC_READ, FILE_SHARE_READ, nullptr, OPEN_EXISTING, 0, nullptr);
     if (h == INVALID_HANDLE_VALUE) return "";
+    LARGE_INTEGER image = {}; // a size the image does not hold is a damaged entry's: no memory taken for it
+    if (!GetFileSizeEx(h, &image) || e.size > kMostXbe || e.offset + e.size > (uint64_t)image.QuadPart) return CloseHandle(h), "";
     std::vector<uint8_t> b(e.size);
     bool ok = read_at(h, e.offset, b.data(), e.size);
     CloseHandle(h);

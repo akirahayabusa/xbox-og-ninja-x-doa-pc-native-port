@@ -505,20 +505,33 @@ bool apply(const Plan &p, std::wstring *report)
     }
 
     // the online console: the old one copied in (when none is here, or the player kept it over this one: this one's
-    // files moved into savedata\online_console_before_migrate first); the dashboard when there is none here
+    // files moved into savedata\online_console_before_migrate (2, 3, ...: an earlier one stays) first, and back should the
+    // old one not come in whole); the dashboard when there is none here
     const std::wstring hdd = save_hdd();
     if (p.consoles == Consoles::OnlyOld || (p.consoles == Consoles::Both && p.keep_old)) {
         bool ok = true;
         SHCreateDirectoryExW(nullptr, hdd.c_str(), nullptr);
+        const std::wstring kept = hdd + L"\\online_console_before_migrate";
+        std::wstring keep = kept;
+        for (int i = 2; exists(keep); i++) keep = kept + std::to_wstring(i);
         if (p.consoles == Consoles::Both) {
-            const std::wstring keep = hdd + L"\\online_console_before_migrate";
             SHCreateDirectoryExW(nullptr, keep.c_str(), nullptr);
             for (const wchar_t *f : kConsoleFiles)
                 if (exists(hdd + L"\\" + f))
-                    ok = MoveFileExW((hdd + L"\\" + f).c_str(), (keep + L"\\" + f).c_str(), MOVEFILE_REPLACE_EXISTING | MOVEFILE_COPY_ALLOWED) && ok;
+                    ok = MoveFileExW((hdd + L"\\" + f).c_str(), (keep + L"\\" + f).c_str(), 0) && ok;
         }
+        std::vector<std::wstring> copied;
         for (const wchar_t *f : kConsoleFiles)
-            if (ok && exists(p.hdd + L"\\" + f)) ok = CopyFileW((p.hdd + L"\\" + f).c_str(), (hdd + L"\\" + f).c_str(), FALSE) != 0;
+            if (ok && exists(p.hdd + L"\\" + f)) {
+                copied.push_back(hdd + L"\\" + f);
+                ok = CopyFileW((p.hdd + L"\\" + f).c_str(), copied.back().c_str(), FALSE) != 0;
+            }
+        if (!ok) { // half of one console and half of another is none: this one's back as it was
+            for (const std::wstring &f : copied) DeleteFileW(f.c_str());
+            for (const wchar_t *f : kConsoleFiles)
+                if (exists(keep + L"\\" + f)) MoveFileExW((keep + L"\\" + f).c_str(), (hdd + L"\\" + f).c_str(), 0);
+            RemoveDirectoryW(keep.c_str()); // (empty now; one that is not stays)
+        }
         if (ok && !exists(hdd + L"\\Partition2\\xodash\\xonlinedash.xbe") && exists(p.hdd + L"\\Partition2\\xodash\\xonlinedash.xbe"))
             for (const wchar_t *f : {L"xodash", L"fonts", L"Audio", L"xboxdash.xbe"})
                 if (exists(p.hdd + L"\\Partition2\\" + f)) ok = copy_folder(p.hdd + L"\\Partition2\\" + f, hdd + L"\\Partition2") && ok;

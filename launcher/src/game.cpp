@@ -408,7 +408,8 @@ void delete_image()
     op.hwnd = g.hwnd;
     op.wFunc = FO_DELETE;
     op.pFrom = from.c_str();
-    op.fFlags = FOF_ALLOWUNDO | FOF_NOCONFIRMATION | FOF_SILENT; // to the Recycle Bin: the player can take it back
+    // to the Recycle Bin: the player can take it back; one too large for the bin is asked about, not deleted for good
+    op.fFlags = FOF_ALLOWUNDO | FOF_NOCONFIRMATION | FOF_WANTNUKEWARNING | FOF_SILENT;
     if (SHFileOperationW(&op) == 0 && !op.fAnyOperationsAborted) {
         g.status = S(Str::ImageDeleted);
         g.status_bad = false;
