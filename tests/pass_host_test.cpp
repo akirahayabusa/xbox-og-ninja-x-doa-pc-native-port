@@ -35,6 +35,12 @@ XThread *xthread_from_handle(HANDLE h)
 std::vector<XThread *> xthread_all() { return g_threads; }
 bool in_xbe_image(uint32_t) { return false; }
 void game_cpu::leave() { SetThreadAffinityMask(GetCurrentThread(), 2); }
+uint32_t game_cpu::thread_affinity(HANDLE) { return 0; } // (--pass-trace only: the host threads that may use the game's CPU)
+std::string game_cpu::thread_name(DWORD, bool *game)
+{
+    *game = false;
+    return "host thread";
+}
 namespace xd3d {
 void thunk_exit_check(const volatile uint8_t *, void *const *) {}
 } // namespace xd3d

@@ -9,6 +9,7 @@
 
 #include <algorithm>
 #include <intrin.h>
+#include <tlhelp32.h>
 #include <mutex>
 #include <utility>
 #include <vector>
@@ -103,8 +104,45 @@ void tell_clock(int64_t due) // under g_lock
 struct CpuLook {
     uint64_t tsc = 0, idle = 0;
     std::vector<std::pair<XThread *, uint64_t>> threads;
+    std::vector<std::pair<DWORD, uint64_t>> host; // this program's other threads that may use the game's CPU (by tid)
 };
 std::mutex g_look_mu;
+
+// --pass-trace: this program's threads that are not the game's and whose affinity has the game's CPU (the driver's, the
+// thread pool's: they take the process's mask), looked for every 250 ms beside the game's CPU
+std::mutex g_host_mu;
+std::vector<std::pair<DWORD, HANDLE>> g_host_threads; // (under g_host_mu) handles kept open: a tid is not reused meanwhile
+
+DWORD WINAPI host_threads_thread(void *)
+{
+    game_cpu::leave();
+    std::vector<DWORD> seen; // looked at already, whatever they were
+    for (;;) {
+        HANDLE snap = CreateToolhelp32Snapshot(TH32CS_SNAPTHREAD, 0);
+        if (snap != INVALID_HANDLE_VALUE) {
+            THREADENTRY32 te = {sizeof te};
+            const DWORD me = GetCurrentProcessId();
+            for (BOOL ok = Thread32First(snap, &te); ok; ok = Thread32Next(snap, &te)) {
+                if (te.th32OwnerProcessID != me || std::find(seen.begin(), seen.end(), te.th32ThreadID) != seen.end()) continue;
+                seen.push_back(te.th32ThreadID);
+                bool game = false;
+                for (XThread *t : xthread_all())
+                    if (t->host_tid == te.th32ThreadID) game = !t->off_game_cpu;
+                if (game) continue;
+                HANDLE h = OpenThread(THREAD_QUERY_INFORMATION | THREAD_QUERY_LIMITED_INFORMATION, FALSE, te.th32ThreadID);
+                if (!h) continue;
+                if (!(game_cpu::thread_affinity(h) & (uint32_t)g_game_cpu)) {
+                    CloseHandle(h);
+                    continue;
+                }
+                std::lock_guard<std::mutex> g(g_host_mu);
+                g_host_threads.emplace_back(te.th32ThreadID, h);
+            }
+            CloseHandle(snap);
+        }
+        Sleep(250);
+    }
+}
 CpuLook g_look;      // when the wait numbered g_look_n began (under g_look_mu)
 uint32_t g_look_n;
 
@@ -119,6 +157,13 @@ CpuLook cpu_look()
     for (XThread *t : xthread_all()) {
         ULONG64 c;
         if (!t->off_game_cpu && t->host_handle && QueryThreadCycleTime(t->host_handle, &c)) l.threads.emplace_back(t, c);
+    }
+    {
+        std::lock_guard<std::mutex> g(g_host_mu);
+        for (const auto &h : g_host_threads) {
+            ULONG64 c;
+            if (QueryThreadCycleTime(h.second, &c)) l.host.emplace_back(h.first, c);
+        }
     }
     l.tsc = __rdtsc();
     return l;
@@ -148,8 +193,26 @@ void look_ended(uint32_t n, int64_t waited, const XThread *ready, const XThread 
         game += c;
         if (c * 100 / all >= 1 && at < (int)sizeof text - 40) at += sprintf_s(text + at, sizeof text - at, ", '%s' %.0f%%", e.first->name, c * 100 / all);
     }
-    logf("[pass] slow: '%s' was ready for %.2f ms beside '%s'; the game's CPU meanwhile: %s, not the game's threads %.0f%%",
-         ready->name, waited / 10000.0, holder ? holder->name : "?", text, (all - double(l.idle - g_look.idle) - game) * 100 / all);
+    double host = 0;
+    for (const auto &e : l.host) {
+        uint64_t before = 0;
+        bool was = false;
+        for (const auto &b : g_look.host)
+            if (b.first == e.first) before = b.second, was = true;
+        if (!was) continue; // found meanwhile: its cycles are not all this wait's
+        const double c = double(e.second - before); // (all its cycles: on the game's CPU or beside it)
+        host += c;
+        if (c * 100 / all >= 1 && at < (int)sizeof text - 60) {
+            bool g = false;
+            at += sprintf_s(text + at, sizeof text - at, ", %s %lu %.0f%%", game_cpu::thread_name(e.first, &g).c_str(), e.first,
+                            c * 100 / all);
+        }
+    }
+    // (their cycles on every CPU: so what is left is at least what was outside this program on the game's CPU)
+    const double outside = all - double(l.idle - g_look.idle) - game - host;
+    logf("[pass] slow: '%s' was ready for %.2f ms beside '%s'; the game's CPU meanwhile: %s; this program's other threads that may "
+         "use it %.0f%% (on any CPU), so outside this program at least %.0f%%",
+         ready->name, waited / 10000.0, holder ? holder->name : "?", text, host * 100 / all, outside > 0 ? outside * 100 / all : 0.0);
 }
 
 // The end of every change: the lock is left, the threads that may go on are told, and `me` waits if it is none of them.
@@ -591,6 +654,7 @@ bool start()
     CloseHandle(h);
     CloseHandle(p);
     if (g_cfg.pass_check) CloseHandle(CreateThread(nullptr, 0, check_thread, nullptr, 0, nullptr));
+    if (g_cfg.pass_trace) CloseHandle(CreateThread(nullptr, 0, host_threads_thread, nullptr, 0, nullptr));
     logf("[pass] the game's threads run by the console's rules, one at a time (--pass-scheduler)");
     return true;
 }
