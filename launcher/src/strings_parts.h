@@ -142,6 +142,9 @@
 // a setting that changes nothing until turned on (ahead of other programs, the console's thread order)
 #define PZH_OffAsBefore L"默认关闭。关闭时和以前的版本完全一样。"
 #define PEN_OffAsBefore L"Off by default; off, it is exactly as earlier versions."
+// the console's thread order needs the game's threads on one core: its row's note and its help
+#define PZH_PassAuto L"「CPU 核心分配」为自动分配时不生效"
+#define PEN_PassAuto L"No effect while CPU cores is Automatic"
 
 #define PZH_CompileFirst L"实验性功能，默认关闭。\n\n游戏第一次用到某个着色器时要先编译，每个 2–40 ms。"
 #define PEN_CompileFirst L"Experimental, off by default.\n\nThe first time the game uses a shader it has to be compiled, 2–40 ms each."

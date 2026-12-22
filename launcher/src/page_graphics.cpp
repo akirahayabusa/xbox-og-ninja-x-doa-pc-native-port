@@ -52,7 +52,10 @@ void Painter::graphics_page()
     y += 40;
     label(Str::PassScheduler); // hayabusa.ini pass_scheduler: one game thread at a time by the console's rules (loader kernel/pass.h; off unless 1)
     segmented(kHitPassScheduler, cx, y, {S(Str::On), S(Str::Off)}, game_ini("pass_scheduler") == "1" ? 0 : 1, on_off("pass_scheduler"), 72);
-    text(S(Str::PassSchedulerNote), {cx + 2 * 78 + 12, y, c.right - 20, y + 30}, 12, kAsh, 0.7f);
+    if (game_ini("multicore") == "1") // CPU cores Automatic (Start page): it has no effect, said where it matters
+        text(S(Str::PassSchedulerAuto), {cx + 2 * 78 + 12, y, c.right - 20, y + 30}, 12, kGold, 0.95f);
+    else
+        text(S(Str::PassSchedulerNote), {cx + 2 * 78 + 12, y, c.right - 20, y + 30}, 12, kAsh, 0.7f);
     y += 40;
     label(Str::SeamFill);
     segmented(kHitSeam, cx, y, {S(Str::On), S(Str::Off)}, game_ini("seamfill") == "1" ? 0 : 1, on_off("seamfill"), 72); // off unless set (2.2.32)

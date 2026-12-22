@@ -281,6 +281,7 @@ X(PassScheduler, L"主机线程顺序（实验性）",
   L"Console thread order") // Graphics: hayabusa.ini pass_scheduler, off by default (loader kernel/pass.h, project/docs/49)
 X(PassSchedulerNote, L"游戏的线程按 Xbox 内核的规则轮流运行",
   L"Experimental: the game\u2019s threads take turns by the Xbox kernel\u2019s rules")
+X(PassSchedulerAuto, PZH_PassAuto, PEN_PassAuto) // its note while CPU cores is Automatic (the switch stays: a player may preset it)
 X(HelpPassScheduler, PZH_OffAsBefore L"\n\n"
     L"主机只有一个处理器，游戏的各条线程由 Xbox 内核排先后：优先级高的先跑，同级的轮流用时间片。移植版也把游戏线程放在一个核上，"
     L"但它们之间的先后由 Windows 决定，和主机不同，所以有的游戏要靠专门的修正才不卡（例如 DOA3、沙滩排球的线程顺序）。"
@@ -288,7 +289,7 @@ X(HelpPassScheduler, PZH_OffAsBefore L"\n\n"
     L"收益：线程的先后和主机一样，来自主机的规则本身，而不是逐个游戏的修正。我们的测试里看不出画面或速度上的改善。\n\n"
     L"代价：七个游戏的实测里，每帧平均多 0 到 0.4 毫秒，最慢的 1% 帧最多多约 1.8 毫秒，游戏速度不变（忍者龙剑传 2004 的开场影片里"
     L"每帧的工作晚约 2 毫秒结束，画面节奏不变）。还有一个没查清的问题：忍者龙剑传 2004 开机时，约 150 次里有 1 次一条线程等了 2 秒多才轮到。"
-    L"只在「CPU 核心分配」为单核时起作用，设为自动分配时这一项不生效。" PZH_NextStart L"\n\n"
+    PZH_PassAuto L"，只在单核时起作用。" PZH_NextStart L"\n\n"
     L"建议：保持关闭。想帮忙测试可以打开；遇到卡顿或停住就关掉，并把游戏的日志发给我们。",
   PEN_OffAsBefore L"\n\n"
     L"The console has one processor, and the Xbox kernel decides the order of the game\u2019s threads: a higher priority runs first, "
@@ -301,7 +302,7 @@ X(HelpPassScheduler, PZH_OffAsBefore L"\n\n"
     L"Cost: measured in the seven games, 0 to 0.4 ms more a frame on average and up to about 1.8 ms more in the slowest 1% of frames; "
     L"the game\u2019s speed is the same (in Ninja Gaiden 2004\u2019s opening movie each frame\u2019s work ends about 2 ms later, the "
     L"frames still come at the same pace). One problem is not solved yet: when Ninja Gaiden 2004 starts, about once in 150 runs a "
-    L"thread waited over 2 s for its turn. It works only with CPU cores set to one core; with Automatic it has no effect. "
+    L"thread waited over 2 s for its turn. " PEN_PassAuto L"; it works only with one core. "
     PEN_NextStart L"\n\n"
     L"Recommended: leave it off. To help test it, turn it on; if the game stutters or stops, turn it off and send us the game\u2019s log.")
 X(PerfHud, L"性能参数",
