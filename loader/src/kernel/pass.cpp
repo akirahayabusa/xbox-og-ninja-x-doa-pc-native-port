@@ -101,7 +101,7 @@ void tell_clock(int64_t due) // under g_lock
 
 // Who had the game's CPU (docs/49 12.9, 12.12): the CPU's idle cycles and each game thread's (on it alone), counted at two
 // moments; the rest went to other threads (the port's beside the game, or other programs'). With --pass-trace while a thread
-// chosen to take over waited over 4 ms; always for the 2 s line, from looks every 250 ms. Looked at with g_lock left:
+// chosen to take over waited over 4 ms; always in the 2 s line, over its second second (finish). Looked at with g_lock left:
 // xthread_all takes the threads' list's lock
 struct CpuLook {
     uint64_t tsc = 0, idle = 0;
@@ -145,8 +145,6 @@ void find_host_threads(std::vector<DWORD> &seen) // (seen: looked at already, wh
 }
 CpuLook g_look;      // when the wait numbered g_look_n began (under g_look_mu)
 uint32_t g_look_n;
-CpuLook g_looks[16]; // the last 4 s, every 250 ms (under g_look_mu)
-uint32_t g_looks_n;
 
 CpuLook cpu_look()
 {
@@ -206,40 +204,22 @@ std::string cpu_text(const CpuLook &a, const CpuLook &b)
     // (their cycles on every CPU: so what is left is at least what was outside this program on the game's CPU)
     const double outside = all - double(b.idle - a.idle) - game - host;
     char out[600];
-    sprintf_s(out, "%s; this program's other threads that may use it %.0f%% (on any CPU, --pass-trace), so outside this program at "
-                   "least %.0f%%", text, host * 100 / all, outside > 0 ? outside * 100 / all : 0.0);
+    if (!g_cfg.pass_trace) // (this program's other threads are looked for only then)
+        sprintf_s(out, "%s; not the game's threads %.0f%%", text, std::max(0.0, all - double(b.idle - a.idle) - game) * 100 / all);
+    else
+        sprintf_s(out, "%s; this program's other threads that may use it %.0f%% (on any CPU), so outside this program at least %.0f%%",
+                  text, host * 100 / all, outside > 0 ? outside * 100 / all : 0.0);
     return out;
 }
 
-DWORD WINAPI look_thread(void *)
+DWORD WINAPI host_threads_thread(void *) // --pass-trace
 {
     game_cpu::leave();
     std::vector<DWORD> seen;
     for (;;) {
-        if (g_cfg.pass_trace) find_host_threads(seen);
-        CpuLook l = cpu_look();
-        {
-            std::lock_guard<std::mutex> g(g_look_mu);
-            g_looks[g_looks_n++ % 16] = std::move(l);
-        }
+        find_host_threads(seen);
         Sleep(250);
     }
-}
-
-// The 2 s line: the game's CPU over the last `seconds`
-void log_cpu_since(double seconds)
-{
-    const CpuLook now = cpu_look();
-    std::lock_guard<std::mutex> g(g_look_mu);
-    const CpuLook *old_enough = nullptr, *oldest = nullptr; // the newest at least `seconds` old, else the oldest
-    for (const CpuLook &l : g_looks) {
-        if (!l.time) continue;
-        if (!oldest || l.time < oldest->time) oldest = &l;
-        if (now.time - l.time >= seconds * 1e7 && (!old_enough || l.time > old_enough->time)) old_enough = &l;
-    }
-    const CpuLook *from = old_enough ? old_enough : oldest;
-    if (!from) return;
-    logf("[pass]   the game's CPU over the last %.2f s: %s", (now.time - from->time) / 1e7, cpu_text(*from, now).c_str());
 }
 
 void look_began(uint32_t n)
@@ -318,9 +298,12 @@ void finish(XThread *me, bool wait, bool alertable = false)
     }
     if (!wait) return;
     me->pass_owed = true;
-    uint32_t runs_before = g_rules.runs; // (a look without the lock) for the 2 s line: did others run in those 2 s
+    // The 2 s line: did others run in those 2 s (a look without the lock), and where the game's CPU went in the second one
+    // (looked at when the first timed out: nothing is done while nothing waits so long)
+    uint32_t runs_before = g_rules.runs, seconds = 0;
+    CpuLook half;
     for (;;) {
-        const DWORD r = WaitForSingleObjectEx(me->pass_go, 2000, alertable);
+        const DWORD r = WaitForSingleObjectEx(me->pass_go, 1000, alertable);
         if (r == WAIT_OBJECT_0) {
             me->pass_owed = false;
             if (g_cfg.pass_trace && me->pass_given) { // only it writes these
@@ -332,13 +315,22 @@ void finish(XThread *me, bool wait, bool alertable = false)
             }
         }
         if (!me->pass_owed) return; // or apc_entry took it
-        if (r == WAIT_TIMEOUT && me->pass.state == PassThread::kReady && g_late++ < 8) {
+        if (r != WAIT_TIMEOUT) continue;
+        if (++seconds % 2) {
+            if (me->pass.state == PassThread::kReady && g_late < 8) half = cpu_look();
+            continue;
+        }
+        if (me->pass.state == PassThread::kReady && g_late++ < 8) {
             logf("[pass] thread '%s' (priority %d) has been ready for 2 s, %u changes of the running thread meanwhile:", me->name,
                  me->pass.priority, g_rules.runs - runs_before);
-            log_cpu_since(2);
+            if (half.time) {
+                const CpuLook now = cpu_look();
+                logf("[pass]   the game's CPU over the last %.2f s: %s", (now.time - half.time) / 1e7, cpu_text(half, now).c_str());
+            }
             dump();
         }
-        if (r == WAIT_TIMEOUT) runs_before = g_rules.runs;
+        runs_before = g_rules.runs;
+        half = CpuLook();
     }
 }
 
@@ -698,7 +690,7 @@ bool start()
     CloseHandle(h);
     CloseHandle(p);
     if (g_cfg.pass_check) CloseHandle(CreateThread(nullptr, 0, check_thread, nullptr, 0, nullptr));
-    CloseHandle(CreateThread(nullptr, 0, look_thread, nullptr, 0, nullptr)); // for the 2 s line (and --pass-trace's)
+    if (g_cfg.pass_trace) CloseHandle(CreateThread(nullptr, 0, host_threads_thread, nullptr, 0, nullptr));
     logf("[pass] the game's threads run by the console's rules, one at a time (--pass-scheduler)");
     return true;
 }
