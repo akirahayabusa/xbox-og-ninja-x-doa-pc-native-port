@@ -7,7 +7,7 @@ namespace launcher {
 void Painter::graphics_page()
 {
     D2D1_RECT_F c;
-    float y = settings_page(Str::NavGraphics, Str::Rendering, game().move_flash ? 14 : 13, &c); // rows (+1: the move glow, 2.2.36)
+    float y = settings_page(Str::NavGraphics, Str::Rendering, game().move_flash ? 15 : 14, &c); // rows (+1: the move glow, 2.2.36)
     const float lx = c.left + 26, cx = c.left + 210;
     auto label = [&](Str s) { setting_label(s, lx, y, cx); };
     label(Str::Resolution);
@@ -49,6 +49,10 @@ void Painter::graphics_page()
     label(Str::AboveNormal); // hayabusa.ini above_normal: the process above ordinary programs while in front (loader process_priority.h; off unless 1)
     segmented(kHitAboveNormal, cx, y, {S(Str::On), S(Str::Off)}, game_ini("above_normal") == "1" ? 0 : 1, on_off("above_normal"), 72);
     text(S(Str::AboveNormalNote), {cx + 2 * 78 + 12, y, c.right - 20, y + 30}, 12, kAsh, 0.7f);
+    y += 40;
+    label(Str::PassScheduler); // hayabusa.ini pass_scheduler: one game thread at a time by the console's rules (loader kernel/pass.h; off unless 1)
+    segmented(kHitPassScheduler, cx, y, {S(Str::On), S(Str::Off)}, game_ini("pass_scheduler") == "1" ? 0 : 1, on_off("pass_scheduler"), 72);
+    text(S(Str::PassSchedulerNote), {cx + 2 * 78 + 12, y, c.right - 20, y + 30}, 12, kAsh, 0.7f);
     y += 40;
     label(Str::SeamFill);
     segmented(kHitSeam, cx, y, {S(Str::On), S(Str::Off)}, game_ini("seamfill") == "1" ? 0 : 1, on_off("seamfill"), 72); // off unless set (2.2.32)

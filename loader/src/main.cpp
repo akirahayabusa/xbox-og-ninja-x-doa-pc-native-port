@@ -126,7 +126,8 @@ void usage()
            "                    CPU until it moves itself to the game's; over --no-creator-first and the default\n"
            "  --no-creator-first (comparison) a new game thread starts at once, not when its creator first waits\n"
            "                    (as on the console)\n"
-           "  --pass-scheduler  (in development) the game's threads take turns by the console's rules, not Windows' priorities\n"
+           "  --pass-scheduler  (experimental) the game's threads take turns by the console's rules, not Windows' priorities\n"
+           "                    (hayabusa.ini pass_scheduler; --no-pass-scheduler: off)\n"
            "  --pass-check      (diagnosis) with it: logs a thread that runs without its turn, and host code under one it interrupts\n"
            "  --pass-trace      (tests) timings to the log: the delays' overshoot; with --pass-scheduler also each try to stop the\n"
            "                    running thread, the lock's waits, how soon a thread runs once given the pass, the clock's lateness\n"
@@ -229,6 +230,8 @@ const CliSetting kCliSettings[] = {
     {L"--timer-vblank", "timer_vblank", "1"},
     {L"--above-normal", "above_normal", "1"}, // the process above ordinary programs while its window is in front
     {L"--normal-priority", "above_normal", "0"},
+    {L"--pass-scheduler", "pass_scheduler", "1"}, // the game's threads by the console's rules (kernel/pass.h)
+    {L"--no-pass-scheduler", "pass_scheduler", "0"},
     {L"--gamma", "gamma", nullptr},
     {L"--gain", "gain", nullptr},
     {L"--scale", "scale", nullptr},
@@ -389,7 +392,6 @@ bool parse_args()
             if (!next(v)) return false;
             g_cfg.stall_test = _wtoi(v.c_str());
         }
-        else if (a == L"--pass-scheduler") g_cfg.pass_scheduler = true;
         else if (a == L"--thread-yield-after-create") g_cfg.thread_yield_test = true;
         else if (a == L"--no-file-attr-mask") g_cfg.file_attr_mask = false;
         else if (a == L"--music-convert-at") {
@@ -822,12 +824,13 @@ int run(void *reserve, unsigned reserve_size)
     // What hayabusa.ini (the launcher's pages) and the command line set, as read: the launcher's choices can be checked here
     logf("settings: render %s, scale %.2f, aa %d, seamfill %d, effectsnative %d, shadow %d, vsync %d, perfhud %d, aniso %d, widescreen %d, fullscreen %d, "
          "fullscreen_kind %d, window %dx%d, fullscreen_res %s, gain %.2f, gamma %.2f, shadowsoft %d, msaa %d, low_latency_present %d, exclusive_60hz %d, "
-         "timer_vblank %d, move_flash %d, above_normal %d",
+         "timer_vblank %d, move_flash %d, above_normal %d, pass_scheduler %d",
          g_cfg.render_native ? "native" : g_cfg.render_h ? std::to_string(g_cfg.render_h).c_str() : "scale", g_cfg.scale,
          g_cfg.aa, g_cfg.seam_fill, g_cfg.effects_native, g_cfg.shadow_scale, g_cfg.vsync, g_cfg.perfhud, g_cfg.aniso, g_cfg.widescreen,
          (int)g_cfg.display, (int)g_cfg.next_fullscreen,
          g_cfg.window_w, g_cfg.window_h, g_cfg.fs_window_res ? "window" : "screen", g_cfg.gain, g_cfg.gamma, g_cfg.shadow_pcf, g_cfg.msaa,
-         g_cfg.present_early ? 1 : 0, g_cfg.fullscreen_60hz ? 1 : 0, g_cfg.timer_vblank ? 1 : 0, g_cfg.move_flash ? 1 : 0, g_cfg.above_normal ? 1 : 0);
+         g_cfg.present_early ? 1 : 0, g_cfg.fullscreen_60hz ? 1 : 0, g_cfg.timer_vblank ? 1 : 0, g_cfg.move_flash ? 1 : 0, g_cfg.above_normal ? 1 : 0,
+         g_cfg.pass_scheduler ? 1 : 0);
 
     std::string err;
     if (!g_xbe.load(g_cfg.xbe_path, err)) {

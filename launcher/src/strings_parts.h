@@ -139,6 +139,10 @@
 #define PZH_NextStart L"下次开始游戏时生效。"
 #define PEN_NextStart L"Takes effect the next time the game starts."
 
+// a setting that changes nothing until turned on (ahead of other programs, the console's thread order)
+#define PZH_OffAsBefore L"默认关闭。关闭时和以前的版本完全一样。"
+#define PEN_OffAsBefore L"Off by default; off, it is exactly as earlier versions."
+
 #define PZH_CompileFirst L"实验性功能，默认关闭。\n\n游戏第一次用到某个着色器时要先编译，每个 2–40 ms。"
 #define PEN_CompileFirst L"Experimental, off by default.\n\nThe first time the game uses a shader it has to be compiled, 2–40 ms each."
 #define PZH_CompileOn L"打开后，每帧当场编译最多用 4 ms，超出的放到后台线程编译，编好之前用到它的东西先不画：卡顿变短，代价是可能有几帧缺东西。"

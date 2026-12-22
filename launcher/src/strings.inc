@@ -255,7 +255,7 @@ X(AboveNormal, L"优先于其他程序",
   L"Ahead of other programs") // Graphics: hayabusa.ini above_normal, off by default
 X(AboveNormalNote, L"游戏在前台时排在其他程序前面；切到别的窗口即恢复",
   L"In front, the game goes before other programs; switching away undoes it")
-X(HelpAboveNormal, L"默认关闭。关闭时和以前的版本完全一样。\n\n"
+X(HelpAboveNormal, PZH_OffAsBefore L"\n\n"
     L"主机上只有游戏在用处理器；电脑上还有浏览器、下载、聊天、杀毒等程序。游戏的主线程每帧要等显卡和刷新，"
     L"醒来时如果同一个处理器核上正好有别的程序在跑，就要排在它后面。开启后，游戏窗口在前台时，Windows 把游戏排在普通程序前面"
     L"（进程优先级「高于正常」）；游戏自己的各线程之间的先后不变，也仍然排在桌面合成和 Windows 声音服务后面。"
@@ -265,7 +265,7 @@ X(HelpAboveNormal, L"默认关闭。关闭时和以前的版本完全一样。\n
     L"代价：玩的时候，后台程序（下载、录屏 / 直播、浏览器视频）在游戏占着的那个核上要等游戏先跑，可能稍慢；"
     L"用同一台电脑录屏或直播时，如果录出来的画面掉帧，就关掉。\n\n"
     L"建议：平时保持关闭。只有后台开着别的程序时游戏才一顿一顿的，可以打开试试；没有改善就关掉。Wine / Steam Deck 下可能不起作用（日志里记有实际的优先级）。",
-  L"Off by default; off, it is exactly as earlier versions.\n\n"
+  PEN_OffAsBefore L"\n\n"
     L"On the console only the game uses the processor; a PC also runs a browser, downloads, chat, antivirus and more. Every frame the game\u2019s main thread "
     L"waits for the graphics card and the refresh, and when it wakes while another program runs on the same core, it waits behind that program. On, while "
     L"the game\u2019s window is in front, Windows puts the game ahead of ordinary programs (the process priority \u201cabove normal\u201d); the game\u2019s own threads keep "
@@ -277,6 +277,33 @@ X(HelpAboveNormal, L"默认关闭。关闭时和以前的版本完全一样。\n
     L"run a little slower; if you record or stream on the same PC and the recording drops frames, turn it off.\n\n"
     L"Recommended: leave it off. If the game stutters only while other programs run, try it, and turn it off again if nothing changes. Under Wine / Steam Deck "
     L"it may have no effect (the log records the priority Windows gave).")
+X(PassScheduler, L"主机线程顺序（实验性）",
+  L"Console thread order") // Graphics: hayabusa.ini pass_scheduler, off by default (loader kernel/pass.h, project/docs/49)
+X(PassSchedulerNote, L"游戏的线程按 Xbox 内核的规则轮流运行",
+  L"Experimental: the game\u2019s threads take turns by the Xbox kernel\u2019s rules")
+X(HelpPassScheduler, PZH_OffAsBefore L"\n\n"
+    L"主机只有一个处理器，游戏的各条线程由 Xbox 内核排先后：优先级高的先跑，同级的轮流用时间片。移植版也把游戏线程放在一个核上，"
+    L"但它们之间的先后由 Windows 决定，和主机不同，所以有的游戏要靠专门的修正才不卡（例如 DOA3、沙滩排球的线程顺序）。"
+    L"开启后，同一时刻只让一条游戏线程运行，下一条是谁按主机内核的规则定，不再看 Windows 的优先级。\n\n"
+    L"收益：线程的先后和主机一样，来自主机的规则本身，而不是逐个游戏的修正。我们的测试里看不出画面或速度上的改善。\n\n"
+    L"代价：七个游戏的实测里，每帧平均多 0 到 0.4 毫秒，最慢的 1% 帧最多多约 1.8 毫秒，游戏速度不变（忍者龙剑传 2004 的开场影片里"
+    L"每帧的工作晚约 2 毫秒结束，画面节奏不变）。还有一个没查清的问题：忍者龙剑传 2004 开机时，约 150 次里有 1 次一条线程等了 2 秒多才轮到。"
+    L"只在「CPU 核心分配」为单核时起作用，设为自动分配时这一项不生效。" PZH_NextStart L"\n\n"
+    L"建议：保持关闭。想帮忙测试可以打开；遇到卡顿或停住就关掉，并把游戏的日志发给我们。",
+  PEN_OffAsBefore L"\n\n"
+    L"The console has one processor, and the Xbox kernel decides the order of the game\u2019s threads: a higher priority runs first, "
+    L"equal ones take turns in time slices. The port also keeps the game\u2019s threads on one core, but Windows decides their order, "
+    L"not as the console does, so some games need fixes of their own not to hang (such as the thread order in DOA3 and Xtreme Beach "
+    L"Volleyball). On, only one game thread runs at a time, and which one runs next follows the console kernel\u2019s rules, not "
+    L"Windows\u2019 priorities.\n\n"
+    L"Gain: the threads run in the console\u2019s order, from the console\u2019s rules themselves rather than fixes game by game. Our "
+    L"tests showed no change in the picture or the speed.\n\n"
+    L"Cost: measured in the seven games, 0 to 0.4 ms more a frame on average and up to about 1.8 ms more in the slowest 1% of frames; "
+    L"the game\u2019s speed is the same (in Ninja Gaiden 2004\u2019s opening movie each frame\u2019s work ends about 2 ms later, the "
+    L"frames still come at the same pace). One problem is not solved yet: when Ninja Gaiden 2004 starts, about once in 150 runs a "
+    L"thread waited over 2 s for its turn. It works only with CPU cores set to one core; with Automatic it has no effect. "
+    PEN_NextStart L"\n\n"
+    L"Recommended: leave it off. To help test it, turn it on; if the game stutters or stops, turn it off and send us the game\u2019s log.")
 X(PerfHud, L"性能参数",
   L"Performance overlay")
 X(PerfHudNote, L"游戏画面右上角显示帧率、显卡、CPU、内存与磁盘",

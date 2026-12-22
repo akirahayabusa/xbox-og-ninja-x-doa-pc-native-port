@@ -180,7 +180,7 @@ enum {
     kHitSave, kHitDiscard, kHitAskAlt,
     kHitHelpSet = 400, // + the setting's index in kSettingHelp: its "?"
     kHitMode = 200, kHitAspect = 210, kHitAa = 230, kHitSeam = 240, kHitFx = 250, kHitGpu = 260, kHitListClose = 269,
-    kHitGain = 270, kHitGamma, kHitWin = 280, kHitVsync = 290, kHitHud = 294, kHitFsRes = 296, kHitBudget = 298, kHitResList = 300, kHitShadow = 320, kHitAniso = 340, kHitSysLang = 350, kHitAudioMode = 360, kHitDigital = 364, kHitMusicPick = 368, kHitMusicClear = 369, kHitShadowSoft = 370, kHitCpuMode = 380, kHitPresent = 384, kHitExcl60 = 386, kHitMoveFlash = 388, kHitFixedClock = 390, kHitAboveNormal = 396,
+    kHitGain = 270, kHitGamma, kHitWin = 280, kHitVsync = 290, kHitHud = 294, kHitFsRes = 296, kHitBudget = 298, kHitResList = 300, kHitShadow = 320, kHitAniso = 340, kHitSysLang = 350, kHitAudioMode = 360, kHitDigital = 364, kHitMusicPick = 368, kHitMusicClear = 369, kHitShadowSoft = 370, kHitCpuMode = 380, kHitPresent = 384, kHitExcl60 = 386, kHitMoveFlash = 388, kHitFixedClock = 390, kHitAboveNormal = 396, kHitPassScheduler = 398,
     kHitCtlTab = 600, kHitKey = 620, kHitPadPorts = 680, kHitPadSwap = 684, kHitPadMap = 700, // + input * 2 + slot; + button * 16 (+ 1 + row: its list)
     kHitWebsite = 484, kHitClearCache = 495, kHitOpenSaves = 500, kHitBackupNow, kHitOpenBackups, kHitPickXrevive, kHitImport, kHitExport, kHitRestore = 510,
     kHitOnline = 520, kHitPickEeprom = 530, kHitPickHdd, kHitImportXemu, kHitNewConsole, kHitRegister, kHitDashboard, kHitRebuildConsole, kHitDnsMode = 540, kHitNetCheck = 545, kHitInsignia, kHitDnsAddr, kHitDnsFind, kHitHelpRegister, kHitVoice = 560, kHitUpnp = 562,
@@ -262,7 +262,8 @@ const struct {
     {Str::AllGamesTag, Str::HelpAllGames},
     {Str::AllGames, Str::HelpLibrary},
     {Str::MigrateCard, Str::HelpMigrate},
-    {Str::MusicRow, Str::HelpMusic} // last: the help panels' numbers before it stay (tools/launcher_clicks.ps1)
+    {Str::MusicRow, Str::HelpMusic},
+    {Str::PassScheduler, Str::HelpPassScheduler} // last: the help panels' numbers before it stay (tools/launcher_clicks.ps1)
 };
 constexpr int kSettingHelpCount = (int)(sizeof kSettingHelp / sizeof kSettingHelp[0]);
 // Texture filtering levels (1 = off, the game's own linear filtering)
