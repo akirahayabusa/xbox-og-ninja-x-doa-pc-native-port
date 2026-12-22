@@ -328,6 +328,10 @@ if(Python3_FOUND)
   add_custom_target(check_layers COMMAND Python3::Interpreter -I "${CMAKE_CURRENT_SOURCE_DIR}/../tools/check_layers.py"
                     COMMENT "layer rules")
   add_dependencies(hayabusa check_layers)
+  # Every call of the game's code from the port's is reviewed: no lock is held over one (tools/check_game_calls.py; docs/49)
+  add_custom_target(check_game_calls COMMAND Python3::Interpreter -I "${CMAKE_CURRENT_SOURCE_DIR}/../tools/check_game_calls.py"
+                    COMMENT "calls of the game's code")
+  add_dependencies(hayabusa check_game_calls)
   # The launcher's texts: no series shown another's (tools/check_launcher_texts.py)
   add_custom_target(check_launcher_texts COMMAND Python3::Interpreter -I "${CMAKE_CURRENT_SOURCE_DIR}/../tools/check_launcher_texts.py"
                     COMMENT "launcher texts")

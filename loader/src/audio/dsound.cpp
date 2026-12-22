@@ -1511,8 +1511,7 @@ HRESULT __stdcall IDirectSound_SetI3DL2Listener(Object *pThis, const I3dl2Listen
     // 0x46-0x87 and the "changed" flag written back) and the result handed to the mixer for its next frame. Ninja
     // Gaiden Black always applies at once (apply 0); a deferred set is converted here too, which only moves the moment.
     if (p && g_gp_ready && g_i3dl2_convert) {
-        static uint32_t buf[0x224 / 4];
-        memset(buf, 0, sizeof buf);
+        uint32_t buf[0x224 / 4] = {};
         {
             std::lock_guard<std::mutex> g(g_gp_lock);
             memcpy(buf, g_gp_head, sizeof g_gp_head);
