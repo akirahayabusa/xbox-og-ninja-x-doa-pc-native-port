@@ -50,6 +50,7 @@ add_library(hayabusa SHARED
   src/xbe.cpp
   src/image.cpp
   src/xthread.cpp
+  src/irql.cpp
   src/game_cpu.cpp
   src/process_priority.cpp
   src/hooks.cpp
@@ -327,6 +328,10 @@ if(Python3_FOUND)
   add_custom_target(check_layers COMMAND Python3::Interpreter -I "${CMAKE_CURRENT_SOURCE_DIR}/../tools/check_layers.py"
                     COMMENT "layer rules")
   add_dependencies(hayabusa check_layers)
+  # Every call of the game's code from the port's is reviewed: no lock is held over one (tools/check_game_calls.py; docs/49)
+  add_custom_target(check_game_calls COMMAND Python3::Interpreter -I "${CMAKE_CURRENT_SOURCE_DIR}/../tools/check_game_calls.py"
+                    COMMENT "calls of the game's code")
+  add_dependencies(hayabusa check_game_calls)
   # The launcher's texts: no series shown another's (tools/check_launcher_texts.py)
   add_custom_target(check_launcher_texts COMMAND Python3::Interpreter -I "${CMAKE_CURRENT_SOURCE_DIR}/../tools/check_launcher_texts.py"
                     COMMENT "launcher texts")
@@ -349,11 +354,12 @@ add_custom_command(TARGET pass_rules_test POST_BUILD COMMAND pass_rules_test COM
 add_dependencies(hayabusa pass_rules_test)
 # ... and with real threads: completion routines that come in a wait, the objects behind handles (tests/pass_host_test.cpp)
 add_executable(pass_host_test ../tests/pass_host_test.cpp src/kernel/pass.cpp src/kernel/pass_rules.cpp
-               src/kernel/handles.cpp)
+               src/kernel/handles.cpp src/irql.cpp)
 target_include_directories(pass_host_test PRIVATE src ../shared)
 target_compile_definitions(pass_host_test PRIVATE NOMINMAX WIN32_LEAN_AND_MEAN _CRT_SECURE_NO_WARNINGS)
 target_compile_options(pass_host_test PRIVATE /W3 /utf-8 /EHsc)
-add_custom_command(TARGET pass_host_test POST_BUILD COMMAND pass_host_test COMMENT "pass host test")
+add_custom_command(TARGET pass_host_test POST_BUILD COMMAND pass_host_test
+                   COMMAND pass_host_test --pass-game-levels COMMENT "pass host test")
 add_dependencies(hayabusa pass_host_test)
 
 # The keyboard's two players and the players' pad remapping (input/padkeys.cpp), alone, with a keyboard of its own

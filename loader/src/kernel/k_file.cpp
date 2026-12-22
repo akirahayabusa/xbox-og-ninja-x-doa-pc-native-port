@@ -20,10 +20,12 @@
 namespace xd3d { void texture_note_write(const void *p, uint32_t len); void flash_note_read(uint32_t bytes); } // d3d/texture.cpp, d3d/device.cpp
 
 #include <algorithm>
+#include <atomic>
 #include <intrin.h>
 #include <cctype>
 #include <map>
 #include <mutex>
+#include <optional>
 #include <set>
 #include <unordered_map>
 #include <vector>
@@ -62,6 +64,7 @@ struct HandleInfo {
     const Mount *mount;
     bool raw_volume;
     bool sync; // opened for synchronous use: its reads and writes wait for the disk
+    bool changed; // written to since its directory entry was, or to be deleted: its close waits for the disk (FileCall)
 };
 
 struct LinkObject {
@@ -180,10 +183,27 @@ NTSTATUS resolve(HANDLE root, const XANSI_STRING *name, Resolved &r)
     return XSTATUS_SUCCESS;
 }
 
-void remember(HANDLE h, const Resolved &r, bool sync)
+void remember(HANDLE h, const Resolved &r, bool sync, bool changed)
 {
     std::lock_guard<std::recursive_mutex> g(g_mutex);
-    g_handles[h] = HandleInfo{r.xbox_path, r.mount, r.raw_volume, sync};
+    g_handles[h] = HandleInfo{r.xbox_path, r.mount, r.raw_volume, sync, changed};
+}
+
+std::atomic<uint64_t> g_save_changed{0}; // kfile_save_changed
+
+void note_save(const Mount *mount)
+{
+    if (mount->partition == 1) g_save_changed.store(GetTickCount64(), std::memory_order_relaxed);
+}
+
+// A file was changed; `at_close`: does its close write its directory entry now, or delete it (none: as it was)
+void note_changed(HANDLE h, std::optional<bool> at_close)
+{
+    std::lock_guard<std::recursive_mutex> g(g_mutex);
+    auto it = g_handles.find(h);
+    if (it == g_handles.end()) return;
+    note_save(it->second.mount);
+    if (at_close) it->second.changed = *at_close;
 }
 
 const HandleInfo *handle_info(HANDLE h, HandleInfo &copy)
@@ -200,6 +220,23 @@ std::string handle_desc(HANDLE h)
     HandleInfo hi;
     return handle_info(h, hi) ? hi.xbox_path : std::string("?");
 }
+
+// With the pass scheduler: a file's call that is no read or write of its data, as the console's kernel does it (5838; docs/49 §12.16).
+// One that changes a directory entry waits for the disk (written through its cache, 0x80027CCC > 0x8001DA7E): any thread
+// may run meanwhile. The others are answered from that cache and wait only for what is not in it, which is not known here:
+// the thread keeps its turn, and only one that comes before it takes over while Windows works. No lock may be held over it.
+class FileCall {
+public:
+    explicit FileCall(bool waits)
+    {
+        if (waits) wait_.emplace();
+        else work_.emplace();
+    }
+
+private:
+    std::optional<pass::HostWait> wait_;
+    std::optional<pass::HostWork> work_;
+};
 
 // A read or write of a file: one opened for synchronous use waits for the disk
 template <class F> NTSTATUS disk_call(HANDLE file, F call)
@@ -224,9 +261,8 @@ void ensure_dir(const std::wstring &dir)
 
 std::wstring full_path(const std::wstring &p)
 {
-    wchar_t buf[MAX_PATH * 2];
-    DWORD n = GetFullPathNameW(p.c_str(), MAX_PATH * 2, buf, nullptr);
-    std::wstring s(buf, n);
+    std::wstring s(GetFullPathNameW(p.c_str(), 0, nullptr, nullptr), L'\0'); // with its end
+    s.resize(GetFullPathNameW(p.c_str(), (DWORD)s.size(), &s[0], nullptr));
     while (s.size() > 3 && (s.back() == L'\\' || s.back() == L'/')) s.pop_back();
     return s;
 }
@@ -380,12 +416,13 @@ NTSTATUS open_common(const char *what, HANDLE *FileHandle, ACCESS_MASK access, X
     host::init_oa(hoa, &us);
     HANDLE h = nullptr;
     {
-        pass::HostWait disk;
+        FileCall disk(d != FILE_OPEN_ && d != FILE_OPEN_IF_); // to make or empty a file writes; to find one may not wait
         s = host::NtCreateFile(&h, a, &hoa, (host::IO_STATUS_BLOCK *)iosb, alloc, attrs, sh, d, o, nullptr, 0);
     }
     if (NT_OK(s)) {
         *FileHandle = h;
-        remember(h, r, (o & (OPT_SYNC_ALERT | OPT_SYNC_NONALERT)) != 0);
+        remember(h, r, (o & (OPT_SYNC_ALERT | OPT_SYNC_NONALERT)) != 0, (o & OPT_DELETE_ON_CLOSE) != 0);
+        if (iosb && iosb->Information != 1 /* FILE_OPENED */) note_save(r.mount); // made, replaced or emptied
     }
     const uint32_t fail_run = note_open_result(req, NT_OK(s));
     const bool quiet = !NT_OK(s) && fail_run > 20 && fail_run % 10000 != 0;
@@ -476,12 +513,16 @@ NTSTATUS __stdcall NtOpenFile(HANDLE *FileHandle, ACCESS_MASK DesiredAccess, XOB
 NTSTATUS __stdcall NtClose(HANDLE Handle)
 {
     KTRACE("%p", Handle);
+    HandleInfo file;
+    const bool is_file = handle_info(Handle, file) != nullptr;
     {
         std::lock_guard<std::recursive_mutex> g(g_mutex);
         if (is_link_handle(Handle)) return g_link_handles.erase(Handle) ? XSTATUS_SUCCESS : XSTATUS_INVALID_HANDLE;
         g_handles.erase(Handle);
     }
     ksync_handle_closed(Handle); // an event handle's KEVENT (k_sync.cpp)
+    if (!is_file) return host::NtClose(Handle);
+    FileCall disk(file.changed);
     return host::NtClose(Handle);
 }
 
@@ -870,6 +911,7 @@ NTSTATUS __stdcall NtWriteFile(HANDLE FileHandle, HANDLE Event, void *ApcRoutine
                                  ByteOffset, nullptr);
     });
     if ((uint32_t)s >= 0xC0000000) pass::apc_not_queued(routine, ApcContext);
+    else note_changed(FileHandle, true);
     done.returned(s);
     KTRACE("%p '%s', ev %p, apc %p, %p, len 0x%x, off %lld) -> 0x%08x (", FileHandle, handle_desc(FileHandle).c_str(), Event,
            ApcRoutine, Buffer, Length, ByteOffset ? ByteOffset->QuadPart : -1LL, s);
@@ -918,8 +960,16 @@ NTSTATUS __stdcall NtSetInformationFile(HANDLE FileHandle, XIO_STATUS_BLOCK *IoS
     KTRACE("%p '%s', %p, %u, class %u", FileHandle, handle_desc(FileHandle).c_str(), FileInformation, Length, FileInformationClass);
     switch (FileInformationClass) {
     case 4: case 13: case 14: case 19: case 20: {
-        NTSTATUS s = host::NtSetInformationFile(FileHandle, (host::IO_STATUS_BLOCK *)IoStatusBlock, FileInformation, Length,
-                                                FileInformationClass);
+        NTSTATUS s;
+        {
+            std::optional<FileCall> disk;
+            if (FileInformationClass != 14) disk.emplace(FileInformationClass != 13); // the position: the handle's own
+            s = host::NtSetInformationFile(FileHandle, (host::IO_STATUS_BLOCK *)IoStatusBlock, FileInformation, Length,
+                                           FileInformationClass);
+        }
+        if (NT_OK(s) && FileInformationClass != 14) // 4 and 20 write the entry; 19, the room, does not
+            note_changed(FileHandle, FileInformationClass == 19 ? std::optional<bool>()
+                                                                : FileInformationClass == 13 && *(const uint8_t *)FileInformation);
         if (!NT_OK(s)) {
             // FileAllocationInformation (19) is a hint; Wine/Android file systems can reject it with
             // STATUS_INVALID_PARAMETER (0xc0000003). Ignoring it lets the following writes and the save complete;
@@ -946,10 +996,16 @@ NTSTATUS __stdcall NtSetInformationFile(HANDLE FileHandle, XIO_STATUS_BLOCK *IoS
         buf[0] = p[0];
         *(uint32_t *)&buf[8] = (uint32_t)(r.host_nt.size() * 2);
         memcpy(&buf[12], r.host_nt.data(), r.host_nt.size() * 2);
-        s = host::NtSetInformationFile(FileHandle, (host::IO_STATUS_BLOCK *)IoStatusBlock, buf.data(), (ULONG)buf.size(), 10);
+        {
+            FileCall disk(true);
+            s = host::NtSetInformationFile(FileHandle, (host::IO_STATUS_BLOCK *)IoStatusBlock, buf.data(), (ULONG)buf.size(), 10);
+        }
         logf("[k] rename '%s' -> '%s': 0x%08x", handle_desc(FileHandle).c_str(), r.xbox_path.c_str(), s);
         HandleInfo was;
-        if (NT_OK(s)) remember(FileHandle, r, handle_info(FileHandle, was) && was.sync);
+        if (NT_OK(s)) {
+            remember(FileHandle, r, handle_info(FileHandle, was) && was.sync, false);
+            note_save(r.mount);
+        }
         return s;
     }
     default:
@@ -974,6 +1030,7 @@ NTSTATUS __stdcall NtQueryVolumeInformationFile(HANDLE FileHandle, XIO_STATUS_BL
         // (2.2.36.1-t2 / -t3 logs, 2026-11-18): the space free to us capped at the partition's size; none (0, or the query
         // failed), and a test write decides (below). The figures are logged at a partition's first query.
         uint64_t total = kPartitions[part].size;
+        std::optional<FileCall> disk(std::in_place, false);
         ULARGE_INTEGER to_caller{}, disk_size{}, disk_free{};
         const BOOL got = GetDiskFreeSpaceExW(hi.mount->host.c_str(), &to_caller, &disk_size, &disk_free);
         const DWORD err = got ? 0 : GetLastError();
@@ -1000,6 +1057,7 @@ NTSTATUS __stdcall NtQueryVolumeInformationFile(HANDLE FileHandle, XIO_STATUS_BL
             }
             room = probe_room[part];
         }
+        disk.reset();
         uint64_t avail = !room ? 0 : host_free && host_free < total ? host_free : total;
         static bool told[6];
         if (!told[part]) {
@@ -1092,11 +1150,15 @@ NTSTATUS __stdcall NtQueryDirectoryFile(HANDLE FileHandle, HANDLE Event, void *A
     BOOLEAN restart = RestartScan;
     for (;;) {
         host::IO_STATUS_BLOCK hio{};
-        NTSTATUS s = host::NtQueryDirectoryFile(FileHandle, nullptr, nullptr, nullptr, &hio, buf, sizeof buf, 1, TRUE,
-                                                wmask.empty() ? nullptr : &us, restart);
-        if (s == XSTATUS_PENDING) {
-            WaitForSingleObject(FileHandle, INFINITE);
-            s = hio.Status;
+        NTSTATUS s;
+        {
+            FileCall disk(false);
+            s = host::NtQueryDirectoryFile(FileHandle, nullptr, nullptr, nullptr, &hio, buf, sizeof buf, 1, TRUE,
+                                           wmask.empty() ? nullptr : &us, restart);
+            if (s == XSTATUS_PENDING) {
+                WaitForSingleObject(FileHandle, INFINITE);
+                s = hio.Status;
+            }
         }
         restart = FALSE;
         if (!NT_OK(s)) {
@@ -1135,6 +1197,7 @@ NTSTATUS __stdcall NtQueryFullAttributesFile(XOBJECT_ATTRIBUTES *ObjectAttribute
         host::UNICODE_STRING us{(USHORT)(r.host_nt.size() * 2), (USHORT)(r.host_nt.size() * 2), r.host_nt.data()};
         host::OBJECT_ATTRIBUTES hoa;
         host::init_oa(hoa, &us);
+        FileCall disk(false);
         s = host::NtQueryFullAttributesFile(&hoa, FileInformation);
     }
     logf("[k] NtQueryFullAttributesFile('%s' -> %s) -> 0x%08x", req.c_str(), r.xbox_path.c_str(), s);
@@ -1144,6 +1207,7 @@ NTSTATUS __stdcall NtQueryFullAttributesFile(XOBJECT_ATTRIBUTES *ObjectAttribute
 NTSTATUS __stdcall NtFlushBuffersFile(HANDLE FileHandle, XIO_STATUS_BLOCK *IoStatusBlock)
 {
     KTRACE("%p", FileHandle);
+    FileCall disk(true); // the longest of a file's calls (a save's end)
     return host::NtFlushBuffersFile(FileHandle, (host::IO_STATUS_BLOCK *)IoStatusBlock);
 }
 
@@ -1271,5 +1335,7 @@ NTSTATUS __stdcall NtQuerySymbolicLinkObject(HANDLE LinkHandle, XANSI_STRING *Li
 }
 
 } // namespace xk
+
+uint64_t kfile_save_changed() { return g_save_changed.load(std::memory_order_relaxed); } // (xboxkrnl.h)
 
 std::wstring host_full_path(const std::wstring &p) { return full_path(p); }

@@ -207,9 +207,10 @@ struct StartToggle {
     Str note;
     const char *key;
 };
-constexpr StartToggle kStartToggles[] = {
-    {kHitFixedClock, Str::FixedClock, Str::FixedClockNote, "timer_vblank"},
-};
+constexpr StartToggle kFixedClock = {kHitFixedClock, Str::FixedClock, Str::FixedClockNote, "timer_vblank"};
+// One game thread at a time, by the console's rules (loader kernel/pass.h); nothing with CPU cores Automatic, which its note says
+constexpr StartToggle kPassScheduler = {kHitPassScheduler, Str::PassScheduler, Str::PassSchedulerNote, "pass_scheduler"};
+constexpr StartToggle kPassSchedulerAuto = {kHitPassScheduler, Str::PassScheduler, Str::PassSchedulerAuto, "pass_scheduler"};
 constexpr int kDupRowsMax = 60; // same-number rows with a Remove button (30 numbers; more than two a number is rare)
 // Ids in a range must not run into the next fixed id (2.2.8's kHitClearCache once put Export on Open folder's 500).
 static_assert(kHitClearCache < kHitOpenSaves && kHitExport < kHitRestore, "button ids overlap");

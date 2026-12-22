@@ -278,9 +278,9 @@ X(HelpAboveNormal, PZH_OffAsBefore L"\n\n"
     L"Recommended: leave it off. If the game stutters only while other programs run, try it, and turn it off again if nothing changes. Under Wine / Steam Deck "
     L"it may have no effect (the log records the priority Windows gave).")
 X(PassScheduler, L"主机线程顺序（实验性）",
-  L"Console thread order") // Graphics: hayabusa.ini pass_scheduler, off by default (loader kernel/pass.h, project/docs/49)
+  L"Console thread order (experimental)") // Start: hayabusa.ini pass_scheduler, off by default (loader kernel/pass.h, project/docs/49)
 X(PassSchedulerNote, L"游戏的线程按 Xbox 内核的规则轮流运行",
-  L"Experimental: the game\u2019s threads take turns by the Xbox kernel\u2019s rules")
+  L"The game\u2019s threads take turns by the Xbox kernel\u2019s rules")
 X(PassSchedulerAuto, PZH_PassAuto, PEN_PassAuto) // its note while CPU cores is Automatic (the switch stays: a player may preset it)
 X(HelpPassScheduler, PZH_OffAsBefore L"\n\n"
     L"主机只有一个处理器，游戏的各条线程由 Xbox 内核排先后：优先级高的先跑，同级的轮流用时间片。移植版也把游戏线程放在一个核上，"
@@ -1389,8 +1389,8 @@ X(GameCheckedXtreme, L"已核对：死或生 沙滩排球（美版）", L"Checke
 X(AllGames, L"七作一览（点一行切换过去）", L"The seven games (click one to show it)")
 X(AllGamesTag, L"全部游戏", L"All games")
 X(HelpAllGames,
-  L"标着「全部游戏」的设定，七个游戏共用一份：在哪一作里改，七作都跟着变。\n\n共用的有：联网的主机、账号、DNS、UPnP、麦克风和语音输出；显卡；主机的系统语言、声音、数字输出；CPU 核心、固定游戏时钟；自选音乐（目前只有沙滩排球用得到）。\n\n其余设定（画面、图形、键位、联网开关、语音开关）每作各存一份，只对左上选中的这一作生效；想让几作一样，用页头的「复制自…」。",
-  L"Settings marked All games are one for all seven games: change one in any game and every game has it.\n\nShared: the online console, its accounts, DNS, UPnP, the microphone and voice output; the graphics card; the console\u2019s language, sound and digital output; CPU cores and the fixed game clock; your own music (only Xtreme uses it so far).\n\nEvery other setting (picture, graphics, keys, the online and voice switches) is kept for each game and applies to the game chosen at the top left; to make games alike, use Copy from at the top of the page.")
+  L"标着「全部游戏」的设定，七个游戏共用一份：在哪一作里改，七作都跟着变。\n\n共用的有：联网的主机、账号、DNS、UPnP、麦克风和语音输出；显卡；主机的系统语言、声音、数字输出；CPU 核心、固定游戏时钟、主机线程顺序；自选音乐（目前只有沙滩排球用得到）。\n\n其余设定（画面、图形、键位、联网开关、语音开关）每作各存一份，只对左上选中的这一作生效；想让几作一样，用页头的「复制自…」。",
+  L"Settings marked All games are one for all seven games: change one in any game and every game has it.\n\nShared: the online console, its accounts, DNS, UPnP, the microphone and voice output; the graphics card; the console\u2019s language, sound and digital output; CPU cores, the fixed game clock and the console thread order; your own music (only Xtreme uses it so far).\n\nEvery other setting (picture, graphics, keys, the online and voice switches) is kept for each game and applies to the game chosen at the top left; to make games alike, use Copy from at the top of the page.")
 X(CopyFrom, L"复制自", L"Copy from")
 X(CopyFromNote, L"把那一作这一页的设定复制过来（先确认，按「保存」后才生效）",
   L"Takes that game\u2019s settings on this page (asked first; they take effect once saved)")

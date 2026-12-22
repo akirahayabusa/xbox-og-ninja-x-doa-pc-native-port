@@ -4,6 +4,7 @@
 #include "kernel/nt.h"
 #include "kernel/pass.h"
 #include "build_profile.h"
+#include "game_cpu.h"
 #include "image.h"
 #include "xbe.h"
 #include "xthread.h"
@@ -166,11 +167,43 @@ void enter_interrupt_level() // (xthread.h)
              xthread_current()->name, GetLastError());
 }
 
+// The registration raises a thread at once: from 15 to 24, measured on Windows 11 26300 (docs/49 §12.15)
+bool interrupt_level_above() // (xthread.h)
+{
+    const auto look = [](void *) -> DWORD {
+        DWORD task = 0;
+        HANDLE mm = AvSetMmThreadCharacteristicsW(L"Pro Audio", &task);
+        const int priority = game_cpu::thread_priority(GetCurrentThread());
+        if (mm) AvRevertMmThreadCharacteristics(mm);
+        return priority > 15; // THREAD_PRIORITY_TIME_CRITICAL in every class but the real-time one
+    };
+    DWORD above = 0;
+    if (HANDLE h = CreateThread(nullptr, 0, look, nullptr, 0, nullptr)) { // on one of its own: this one keeps its level
+        if (WaitForSingleObject(h, 2000) == WAIT_OBJECT_0) GetExitCodeThread(h, &above);
+        else logf("[k] the multimedia scheduler did not answer in 2 s: taken as absent");
+        CloseHandle(h);
+    }
+    return above != 0;
+}
+
+// The port's threads that stand in for a device's interrupt (the network controller, USB, the display registers, the
+// communicator): as before they run on the game's CPU at a level of their own. Under the scheduler the one with the pass is
+// above every game thread there and spins as long as its code does, so these would wait for it: they are off the game's
+// CPU for their own work, which waits in each turn of its loop (a timer, a socket's event, a sleep), and come onto it,
+// above the game's threads, for each call of the game's routine (DeviceInterrupt). --pass-game-levels: as before.
+void device_interrupt_thread() // (xthread.h)
+{
+    if (!pass::moves()) return;
+    xthread_current()->device_interrupts = true;
+    game_cpu::step_aside(pass::g_aside_mask);
+    enter_interrupt_level();
+}
+
 // The level a thread should have now: the top while it starts or ends (host_part) and while a thread at the top waits for a
-// lock it holds (lend_priority), else the game's
+// lock it holds (lend_priority), else the game's; under the scheduler by where it is (pass::level)
 static int host_level(const XThread *t)
 {
-    return t->in_host || t->lent.load() ? THREAD_PRIORITY_TIME_CRITICAL : host_priority(t->base_priority);
+    return t->in_host || t->lent.load() ? THREAD_PRIORITY_TIME_CRITICAL : pass::level(t, host_priority(t->base_priority));
 }
 
 void restore_host_priority(XThread *t) // (xthread.h)
@@ -285,7 +318,10 @@ NTSTATUS kthread_create(HANDLE *out_handle, DWORD *out_tid, uint32_t stack_size,
     host_part(t, true); // until xbox_thread_main
     // On the game's CPU from its first instruction (xthread_bind sets the same mask once it runs): never beside its
     // creator on another core, as on the single-CPU console (--thread-resume-first: as before, set by the thread itself)
+    // Under the scheduler Windows' part of its start is beside the game's CPU: the game's first instruction comes after
+    // pass::wait_first, which brings it there (kernel/pass.cpp aside)
     DWORD_PTR m = g_game_cpu ? g_game_cpu : g_game_threads_mask;
+    if (in_xbe_image(start_routine) && pass::starts_aside(t)) m = pass::g_aside_mask;
     if (m && !g_cfg.thread_resume_first) SetThreadAffinityMask(h, m);
     xthread_register(t);
     HANDLE dup = nullptr;
@@ -380,7 +416,7 @@ uint32_t __stdcall KeSetDisableBoostThread(void *Thread, BOOLEAN Disable)
     if (old != t->boost_disabled)
         logf("[k] thread '%s' (base priority %d): priority boosts %s, from %08x", t->name, t->base_priority,
              t->boost_disabled ? "off" : "on", (uint32_t)(uintptr_t)_ReturnAddress());
-    if (t->host_handle && g_cfg.honour_boost_off) SetThreadPriorityBoost(t->host_handle, t->boost_disabled);
+    if (t->host_handle && g_cfg.honour_boost_off && !pass::moves()) SetThreadPriorityBoost(t->host_handle, t->boost_disabled);
     return old;
 }
 

@@ -17,8 +17,8 @@ std::wstring Painter::display_summary()
     return s + L"  \x00B7  " + aspect_name(aspect_index(true));
 }
 
-// A single aligned row between Play and the summary: title, when to use it, and the switch share one
-// baseline. The table above owns the ids and the hayabusa.ini key, so draw and click stay in step.
+// A single aligned row (between Play and the summary, and under CPU cores): title, its "?" where it has one, when to use it,
+// and the switch share one baseline. app.h owns the ids and the hayabusa.ini key, so draw and click stay in step.
 void Painter::start_toggle(const StartToggle &t, D2D1_RECT_F f)
 {
     bool on = game_ini(t.key) == "1";
@@ -26,10 +26,12 @@ void Painter::start_toggle(const StartToggle &t, D2D1_RECT_F f)
     stroke(f, kInk3, 1.0f, 4);
     fill({f.left, f.top + 6, f.left + 2, f.bottom - 6}, kGold, 0.75f);
     const float row = f.top + 5;
-    text(S(t.title), {f.left + 16, row, f.left + 172, row + 30}, 14, kBone, 1.0f,
-         DWRITE_FONT_WEIGHT_SEMI_BOLD);
-    const float tag = all_games_tag(f.left + 16 + measure(S(t.title), 14, DWRITE_FONT_WEIGHT_SEMI_BOLD) + 8, row + 5); // every game's
-    text(S(t.note), {tag + 10, row, f.right - 132, row + 30}, 10, kAsh, 0.82f);
+    float after = f.left + 16 + measure(S(t.title), 14, DWRITE_FONT_WEIGHT_SEMI_BOLD) + 8;
+    text(S(t.title), {f.left + 16, row, after, row + 30}, 14, kBone, 1.0f, DWRITE_FONT_WEIGHT_SEMI_BOLD);
+    if (const int help = help_id(t.title)) help_mark(help, after, row + 7, 8), after += 26;
+    const float tag = all_games_tag(after, row + 5); // every game's
+    if (t.note == Str::PassSchedulerAuto) text(S(t.note), {tag + 10, row, f.right - 132, row + 30}, 10, kGold, 0.95f); // no effect now
+    else text(S(t.note), {tag + 10, row, f.right - 132, row + 30}, 10, kAsh, 0.82f);
     segmented(t.base, f.right - 122, row, {S(Str::On), S(Str::Off)}, on ? 0 : 1, [key = t.key](int i) {
         game_ini_set_now(key, i == 0 ? "1" : "0"); // at once (like CPU cores), not kept in g_pending: closing the launcher
                                                    // without starting the game keeps it; the game reads it at start
@@ -87,11 +89,12 @@ void Painter::start_page()
         // The fixed game clock (hayabusa.ini timer_vblank): the console's 59.94 Hz, never lined up with the screen. Since
         // 2.3 the clock never waits on the screen, so this is a way to rule the lining-up out, not a speed fix. Off the
         // launcher in 2.3.1 (with a one-time reset to off), back in 2.3.1.2 at players' request (the user, 2026-12-07).
-        for (const StartToggle &t : kStartToggles) start_toggle(t, {x, 330, x + 620, 370});
+        start_toggle(kFixedClock, {x, 330, x + 620, 370});
     }
 
     // the summary card
-    D2D1_RECT_F c = {x, 372, x + 620, 372 + 3 * 46 + 24};
+    constexpr float kRow = 34;
+    D2D1_RECT_F c = {x, 376, x + 620, 376 + 3 * kRow + 12};
     fill(c, kInk, 0.62f);
     stroke(c, kInk3);
     fill({c.left, c.top, c.left + 3, c.bottom}, kGold, 0.8f);
@@ -99,21 +102,22 @@ void Painter::start_page()
                                {S(Str::Gpu), gpu_label(gpu_choices()[gpu_choice_index(true)])},
                                {S(Str::Display), display_summary()}};
     for (int i = 0; i < 3; i++) {
-        float y = c.top + 12 + i * 46;
-        text(rows[i][0], {c.left + 26, y, c.left + 130, y + 46}, 13.5f, kAsh);
-        text(rows[i][1], {c.left + 132, y, c.right - 20, y + 46}, 14.5f, kBone, 1.0f, DWRITE_FONT_WEIGHT_NORMAL, nullptr,
+        float y = c.top + 6 + i * kRow;
+        text(rows[i][0], {c.left + 26, y, c.left + 130, y + kRow}, 13.5f, kAsh);
+        text(rows[i][1], {c.left + 132, y, c.right - 20, y + kRow}, 14.5f, kBone, 1.0f, DWRITE_FONT_WEIGHT_NORMAL, nullptr,
              DWRITE_TEXT_ALIGNMENT_LEADING, 0.0f, true);
-        if (i < 2) fill({c.left + 26, y + 46, c.right - 20, y + 47}, kInk3);
+        if (i < 2) fill({c.left + 26, y + kRow, c.right - 20, y + kRow + 1}, kInk3);
     }
     // CPU cores (hayabusa.ini multicore): one core like the Xbox (default), or Windows spreads the game's threads
     // (experimental). Saved at once: this page has no Save button.
-    float cy = c.bottom + 22;
+    float cy = c.bottom + 14;
     text(S(Str::CpuMode), {x, cy, x + 130, cy + 30}, 13.5f, kAsh);
     segmented(kHitCpuMode, x + 130, cy, {S(Str::CpuSingle), S(Str::CpuAuto)}, game_ini("multicore") == "1" ? 1 : 0, [](int i) {
         game_ini_set_now("multicore", i == 0 ? "0" : "1"); // written at once: the Start page has no Save button
     }, 170);
     all_games_tag(x + 130 + 2 * 176 + 4, cy + 5);
-    text(S(Str::CpuNote), {x + 130, cy + 38, x + 760, cy + 94}, 12, kAsh, 0.8f); // three lines (the footer is below at kH - 44)
+    text(S(Str::CpuNote), {x + 130, cy + 34, x + 760, cy + 90}, 12, kAsh, 0.8f); // three lines
+    start_toggle(game_ini("multicore") == "1" ? kPassSchedulerAuto : kPassScheduler, {x, cy + 98, x + 760, cy + 138}); // (the footer: kH - 44)
 
     wchar_t foot[160];
     swprintf(foot, 160, S(Str::Footer), L"" GAME_VERSION);

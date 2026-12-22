@@ -24,7 +24,6 @@ void __stdcall dpc_worker(void *)
 {
     enter_interrupt_level();
     for (;;) {
-        std::vector<std::pair<XKDPC *, int64_t>> run;
         DWORD wait_ms = 4; // KeTickCount (k_ngb.cpp) is refreshed on every pass: never sleep for long
         xk::ktick_update();
         EnterCriticalSection(&g_q);
@@ -56,23 +55,31 @@ void __stdcall dpc_worker(void *)
             if (ms < 0) ms = 0;
             if ((DWORD)ms < wait_ms) wait_ms = (DWORD)ms;
         }
-        while (!g_dpcs.empty()) {
-            XKDPC *d = g_dpcs.front();
-            g_dpcs.pop_front();
-            d->Inserted = 0;
-            run.push_back({d, 0});
-        }
+        const size_t queued = g_dpcs.size();
         LeaveCriticalSection(&g_q);
 
-        for (auto &r : run) {
-            XKDPC *d = r.first;
-            uint8_t old = xthread_raise_irql(2);
-            xthread_set_dpc_active(true);
-            d->DeferredRoutine(d, d->DeferredContext, d->SystemArgument1, d->SystemArgument2);
-            xthread_set_dpc_active(false);
+        // Each is taken off the queue at its IRQL: until it runs, the game can still cancel it (KeRemoveQueueDpc)
+        for (size_t i = 0; i < queued; i++) {
+            const uint8_t old = xthread_raise_irql(2);
+            EnterCriticalSection(&g_q);
+            XKDPC *d = g_dpcs.empty() ? nullptr : g_dpcs.front();
+            void *context = nullptr, *arg1 = nullptr, *arg2 = nullptr;
+            XKDEFERRED_ROUTINE routine = nullptr;
+            if (d) {
+                g_dpcs.pop_front();
+                routine = d->DeferredRoutine, context = d->DeferredContext;
+                arg1 = d->SystemArgument1, arg2 = d->SystemArgument2;
+                d->Inserted = 0; // it may be queued again from here on
+            }
+            LeaveCriticalSection(&g_q);
+            if (d) {
+                xthread_set_dpc_active(true);
+                routine(d, context, arg1, arg2);
+                xthread_set_dpc_active(false);
+            }
             xthread_lower_irql(old);
         }
-        if (run.empty()) WaitForSingleObject(g_wake, wait_ms);
+        if (!queued) WaitForSingleObject(g_wake, wait_ms);
     }
 }
 

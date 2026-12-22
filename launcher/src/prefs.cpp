@@ -514,7 +514,7 @@ const PageKey kGraphicsKeys[] = {
     {"seamfill", "0", false, nullptr},       {"compile_budget", "-1", false, nullptr}, {"low_latency_present", "0", false, nullptr},
     {"exclusive_60hz", "1", false, nullptr}, {"move_flash", "1", false, &GameInfo::move_flash},
     {"effectsnative", "0", false, nullptr},  {"perfhud", "0", false, nullptr},
-    {"above_normal", "0", false, nullptr},  {"pass_scheduler", "0", false, nullptr}};
+    {"above_normal", "0", false, nullptr}};
 
 // A page's keys for a game, with their defaults (the Controls page's follow its keyboard and pad layout)
 struct KeyDefault {

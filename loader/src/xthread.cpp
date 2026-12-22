@@ -30,14 +30,11 @@ thread_local XThread *t_current;
 std::mutex g_reg_mutex;
 std::map<DWORD, XThread *> g_by_tid;
 std::atomic<XThread *> g_all; // every one made, newest first; none is ever freed
-CRITICAL_SECTION g_dispatch_lock;
-std::atomic<XThread *> g_dispatch_owner;
 
 } // namespace
 
 bool xthread_init_slots()
 {
-    InitializeCriticalSection(&g_dispatch_lock);
     for (int i = 0; i < XSLOT_COUNT; i++) {
         g_slot[i] = TlsAlloc();
         // Only the first 64 slots live inside the TEB at a fixed fs offset.
@@ -95,7 +92,8 @@ void xthread_bind(XThread *t)
     TlsSetValue(g_slot[XSLOT_DPC_ACTIVE], nullptr);
     t_current = t;
     xthread_register(t);
-    game_cpu::bind_game_thread();
+    if (t->pass_aside) game_cpu::step_aside(pass::g_aside_mask); // (until pass::wait_first, kernel/k_thread.cpp kthread_create)
+    else game_cpu::bind_game_thread();
     if (g_cfg.watch_count) {
         // Hardware breakpoints (DR0-3, 4-byte; write-only, or read/write with an "r" suffix) for --watch.
         CONTEXT c = {};
@@ -166,40 +164,7 @@ XThread *xthread_by_tid(DWORD host_tid)
 }
 
 void xthread_set_dpc_active(bool active) { TlsSetValue(g_slot[XSLOT_DPC_ACTIVE], (void *)(uintptr_t)(active ? 1 : 0)); }
-
-uint8_t xthread_raise_irql(uint8_t new_irql)
-{
-    XThread *t = xthread_current();
-    uint8_t old = t->irql;
-    if (new_irql >= 2 && old < 2) pass::check(); // a switch that is due comes before it, as on the console
-    if (new_irql >= 2 && !t->holds_dispatch_lock) {
-        if (!TryEnterCriticalSection(&g_dispatch_lock)) {
-            XThread *holder = g_dispatch_owner.load();
-            lend_priority(holder, kLentDispatch);
-            EnterCriticalSection(&g_dispatch_lock);
-            give_back_priority(holder, kLentDispatch);
-        }
-        g_dispatch_owner.store(t, std::memory_order_relaxed);
-        t->holds_dispatch_lock = true;
-    }
-    t->irql = new_irql;
-    TlsSetValue(g_slot[XSLOT_IRQL], (void *)(uintptr_t)new_irql);
-    return old;
-}
-
-void xthread_lower_irql(uint8_t new_irql)
-{
-    XThread *t = xthread_current();
-    t->irql = new_irql;
-    TlsSetValue(g_slot[XSLOT_IRQL], (void *)(uintptr_t)new_irql);
-    if (new_irql < 2 && t->holds_dispatch_lock) {
-        t->holds_dispatch_lock = false;
-        g_dispatch_owner.store(nullptr, std::memory_order_relaxed);
-        LeaveCriticalSection(&g_dispatch_lock);
-        give_back_priority(t, kLentDispatch);
-        pass::check(); // the console's KfLowerIrql runs the thread that became ready meanwhile
-    }
-}
+void xthread_set_irql_slot(uint8_t irql) { TlsSetValue(g_slot[XSLOT_IRQL], (void *)(uintptr_t)irql); }
 
 // --- fs patching ---------------------------------------------------------------------------------
 

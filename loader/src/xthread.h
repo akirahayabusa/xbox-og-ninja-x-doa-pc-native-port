@@ -44,6 +44,7 @@ struct XThread {
     int base_priority = 0; // Xbox priority increment
     bool boost_disabled = false; // KeSetDisableBoostThread: the game turned its priority boosts off
     bool off_game_cpu = false;   // a thread of the port's beside the game's CPU (game_cpu::leave): the order is not its
+    bool device_interrupts = false; // one of the port's on it for a device's interrupt only (device_interrupt_thread)
     std::atomic<bool> in_host{false}; // it starts or ends: Windows' work, at the top level (k_thread.cpp host_part)
     std::atomic<uint8_t> lent{0}; // it runs at a waiter's priority until it leaves these locks (Lent bits, lend_priority)
     std::atomic<uint64_t> priorities_logged{0}; // a bit for each base priority the log named (KeSetBasePriorityThread)
@@ -66,6 +67,8 @@ struct XThread {
     bool pass_owed = false;   // it waits for pass_go: each time it gets the pass then, the event is set once, and taken once
     bool pass_frozen = false; // it lost the pass in the middle of the game's code: suspended there until it has it again
     bool pass_host_work = false; // in a pass::HostWork (under the scheduler's lock): it may lose the pass and work on
+    std::atomic<bool> pass_low{false}; // there, and has given up the pass: at the level the game gave it (pass::level)
+    uint8_t pass_aside = 0;   // beside the game's CPU for the host's work: how many of those it is in (kernel/pass.cpp aside)
     uint32_t pass_floor = 0;  // its stack where the game's code began (--pass-check)
     // Its waits so far, and whether a read it started is done and waits for one of them to be told (kernel/k_file.cpp
     // read_after_wait)
@@ -93,6 +96,8 @@ bool strict_thread_order(); // the game relies on the console's thread order and
 int host_priority(int32_t xbox_increment); // the host's level for an Xbox base priority increment (kernel/k_thread.cpp)
 void restore_host_priority(XThread *t);    // the host's level it should have now
 void enter_interrupt_level();              // the calling thread does a console interrupt's work: above every game thread
+bool interrupt_level_above();              // can that be above THREAD_PRIORITY_TIME_CRITICAL here (tried out)
+void device_interrupt_thread();            // the calling thread of the port's calls a device's interrupt routines
 // A lock of the port's own (the console has none there) held by a game thread of a low priority: waiting for it must not
 // let the threads between the two run. The waiter calls lend_priority(holder) before it sleeps and give_back_priority of the
 // same holder once it has the lock; every holder calls give_back_priority for itself after it left the lock.
@@ -100,12 +105,37 @@ enum Lent : uint8_t { kLentDispatch = 1, kLentVoices = 2 }; // for which lock; a
 void lend_priority(XThread *holder, Lent lock);
 void give_back_priority(XThread *holder, Lent lock);
 void xthread_set_dpc_active(bool active);
+void xthread_set_irql_slot(uint8_t irql); // the KPCR.Irql the game reads through fs:
 inline void *xthread_kthread(XThread *t) { return t->ethread; }
 
-// IRQL emulation. Raising to DISPATCH_LEVEL (2) or above takes a global lock, which gives the
+// IRQL emulation (irql.cpp). Raising to DISPATCH_LEVEL (2) or above takes a global lock, which gives the
 // mutual exclusion that code written for the single-CPU Xbox gets from raising IRQL.
 uint8_t xthread_raise_irql(uint8_t new_irql);
 void xthread_lower_irql(uint8_t new_irql);
+// A device's interrupt routine (or its DPC's callback) called at that IRQL. On a thread device_interrupt_thread made so:
+// on the game's CPU for the call only (irql.cpp)
+class DeviceInterrupt {
+public:
+    explicit DeviceInterrupt(uint8_t irql);
+    ~DeviceInterrupt();
+
+private:
+    uint8_t old_;
+    bool moved_;
+    DeviceInterrupt(const DeviceInterrupt &) = delete;
+    DeviceInterrupt &operator=(const DeviceInterrupt &) = delete;
+};
+// Around a wait that blocks: under the pass scheduler a thread at DISPATCH_LEVEL or above does not wait holding that lock
+class DispatchAside {
+public:
+    DispatchAside();
+    ~DispatchAside();
+
+private:
+    XThread *me_ = nullptr;
+    DispatchAside(const DispatchAside &) = delete;
+    DispatchAside &operator=(const DispatchAside &) = delete;
+};
 
 // Rewrite fs:[disp32] accesses in the mapped image's code sections. Returns the number patched.
 int patch_fs_accesses(const Xbe &xbe);

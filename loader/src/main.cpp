@@ -4,6 +4,7 @@
 #include "common.h"
 #include "fiber.h"
 #include "kernel/cri_lock.h"
+#include "kernel/handles.h"
 #include "kernel/starve_guard.h"
 
 #include <algorithm>
@@ -129,9 +130,13 @@ void usage()
            "  --pass-scheduler  (experimental) the game's threads take turns by the console's rules, not Windows' priorities\n"
            "                    (hayabusa.ini pass_scheduler; --no-pass-scheduler: off)\n"
            "  --pass-check      (diagnosis) with it: logs a thread that runs without its turn, and host code under one it interrupts\n"
+           "  --pass-game-levels (comparison) with it: the threads keep the levels and the CPU they have without it\n"
+           "  --pass-dispatch-held (comparison) with it: a thread that waits at DISPATCH_LEVEL or above keeps the IRQL lock\n"
+           "                    meanwhile, as before\n"
            "  --pass-trace      (tests) timings to the log: the delays' overshoot; with --pass-scheduler also each try to stop the\n"
            "                    running thread, the lock's waits, how soon a thread runs once given the pass, the clock's lateness\n"
            "  --stall-test N    (tests) a game thread above priority 0 sleeps 3 ms in the host in a change of its priority, at most every N ms\n"
+           "  --close-at-once   (comparison) closing the window ends the game at once, in the middle of a save too\n"
            "  --no-file-attr-mask (comparison) file attributes go to Windows as the game gave them (DOAX's soundtracks: refused)\n"
            "  --thread-yield-after-create (tests) the creator gives up its time right after it lets a new thread go\n"
            "  --offline-net-stub (comparison) online play off: XNetStartup and WSAStartup report no network, not\n"
@@ -386,6 +391,8 @@ bool parse_args()
         else if (a == L"--thread-resume-first") g_cfg.thread_resume_first = true;
         else if (a == L"--no-creator-first") g_cfg.creator_first = false;
         else if (a == L"--pass-check") g_cfg.pass_check = true;
+        else if (a == L"--pass-dispatch-held") g_cfg.pass_dispatch_held = true;
+        else if (a == L"--pass-game-levels") g_cfg.pass_game_levels = true;
         else if (a == L"--pass-trace") g_cfg.pass_trace = true;
         else if (a == L"--stall-test") {
             std::wstring v;
@@ -393,6 +400,7 @@ bool parse_args()
             g_cfg.stall_test = _wtoi(v.c_str());
         }
         else if (a == L"--thread-yield-after-create") g_cfg.thread_yield_test = true;
+        else if (a == L"--close-at-once") g_cfg.close_at_once = true;
         else if (a == L"--no-file-attr-mask") g_cfg.file_attr_mask = false;
         else if (a == L"--music-convert-at") {
             std::wstring v;
@@ -909,7 +917,7 @@ int run(void *reserve, unsigned reserve_size)
     int patched = patch_fs_accesses(g_xbe);
     if (profile && patched != profile->fs_patch_count)
         logf("warning: expected %d fs patches for this build, made %d", profile->fs_patch_count, patched);
-    if (g_cfg.pass_scheduler) pass::start(); // before the first thunk and the first thread
+    if (g_cfg.pass_scheduler && handles::start() && !pass::start()) handles::stop(); // before the first thunk and the first thread
     if (!kernel_resolve_thunks(g_xbe)) return 1;
     if (!kfile_init()) return 1;
     online_init(); // before the hooks: online play keeps the game's own XNetStartup (d3d/dispatch.cpp)

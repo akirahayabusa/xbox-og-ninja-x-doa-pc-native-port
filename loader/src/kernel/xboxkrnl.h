@@ -197,6 +197,8 @@ void kthread_creator_waits();
 void kthread_waits();
 // Files (k_file.cpp): the current thread waits; its reads that are done are told
 void kfile_thread_waits();
+// When a file of the saves' partition (UDATA, TDATA) was last changed: GetTickCount64, 0 for never
+uint64_t kfile_save_changed();
 
 // Image sections (image.cpp)
 NTSTATUS image_load_section(struct XbeSectionHeader *section);

@@ -1,0 +1,32 @@
+# The port's calls of the game's code (tools/check_game_calls.py): file in loader/src | a piece of the line | thread, IRQL, locks
+# Before a line is added: which locks of the port's can the caller hold there? At IRQL 0 it must be none.
+kernel/k_thread.cpp | t->system_routine)((XPKSTART_ROUTINE) | a thread's start: game thread, IRQL 0, no lock of the port's
+kernel/k_thread.cpp | ((void(__cdecl *)())(uintptr_t)t->start_routine)() | the boot thread's start: game thread, IRQL 0, no lock of the port's
+kernel/k_thread.cpp | ((XPKSTART_ROUTINE)(uintptr_t)t->start_routine)((void *) | a thread's start: game thread, IRQL 0, no lock of the port's
+kernel/pass.cpp | a.routine(a.context, iosb, reserved) | a file's completion routine, in the thread's own wait: game thread, IRQL 0, no lock of the port's (g_lock is left before)
+kernel/pass.cpp | context = new Apc{ | only kept, called at a.routine
+kernel/k_misc.cpp | auto routine = (void(__stdcall *)(uint32_t error | only kept, called in the next two lines
+kernel/k_misc.cpp | routine(0, IoStatusBlock[1], IoStatusBlock) | XAPI's completion routine, from a.routine: game thread, IRQL 0, no lock of the port's
+kernel/k_misc.cpp | routine(RtlNtStatusToDosError(status), 0, IoStatusBlock) | the same with an error: game thread, IRQL 0, no lock of the port's
+kernel/k_misc.cpp | SynchronizeRoutine)(SynchronizeContext) | game thread at the interrupt's IRQL, 2 or more, with the IRQL lock: not stopped there
+kernel/k_dpc.cpp | routine(d, context, arg1 | the DPC thread, IRQL 2, with the IRQL lock: no game thread, not stopped
+kernel/cri_lock.cpp | g_idle_pass() | CRI's idle thread, its own loop: game thread, IRQL 0, no lock of the port's
+kernel/cri_lock.cpp | g_idle_pass = (int(__cdecl *)())pass | only kept, called at g_idle_pass()
+d3d/device.cpp | cb(data); | the vblank callback: the vblank thread at IRQL 2, not stopped. The swap callback: game thread, IRQL 0, no lock of the port's
+d3d/device.cpp | pCallback(Context) | game thread, IRQL 0, no lock of the port's
+d3d/pushbuf.cpp | (uintptr_t)g_callback_fn)(v) | a push buffer's callback: game thread, IRQL 0, no lock of the port's
+audio/dsound.cpp | c.s->desc.lpfnCallback( | a stream's callback: the mixer, or the game thread that flushes, IRQL 2, with the IRQL lock: not stopped
+audio/dsound.cpp | (uintptr_t)g_i3dl2_convert)(&in, buf) | the library's conversion: game thread, IRQL 0, no lock of the port's (g_gp_lock is left before, taken again after)
+input/voice.cpp | c.callback(c.context | the voice thread, or the game thread that flushes, IRQL 2, with the IRQL lock: not stopped
+net/nvnet.cpp | g_interrupt->ServiceRoutine) | a device's thread at its interrupt's IRQL: no game thread, not stopped
+nv2a_display.cpp | g_irq->ServiceRoutine) | a device's thread at its interrupt's IRQL: no game thread, not stopped
+usb_ohci.cpp | g_irq->ServiceRoutine) | a device's thread at its interrupt's IRQL: no game thread, not stopped
+games/ngb/ngb_exitmenu.cpp | (SoundFn)(uintptr_t)g_s->sound) | the exit menu: game thread, IRQL 0, no lock of the port's
+games/ngb/ngb_exitmenu.cpp | ((BoxFn)(uintptr_t)g_s->box)(g_box) | the exit menu: game thread, IRQL 0, no lock of the port's
+games/ngb/ngb_exitmenu.cpp | call dword ptr [g_exitmenu_ | the exit menu's hooks go on in the game: game thread, IRQL 0, no lock of the port's
+games/ng04/ng04_exitmenu.cpp | (SoundFn)(uintptr_t)g_a->sound | the exit menu (called as sound(...)): game thread, IRQL 0, no lock of the port's
+games/ng04/ng04_exitmenu.cpp | ((BoxFn)(uintptr_t)g_a->box)(g_box) | the exit menu: game thread, IRQL 0, no lock of the port's
+games/ng04/ng04_exitmenu.cpp | call dword ptr [g_ng04x_menu_draw] | the exit menu's hook goes on in the game: game thread, IRQL 0, no lock of the port's
+games/ninja_gaiden/xtex.cpp | call dword ptr [lookup] | a sprite's record, for the exit menu: game thread, IRQL 0, no lock of the port's
+games/black/fov.cpp | call dword ptr [g_fov_viewmodel_list] | a hook goes on in the game: game thread, IRQL 0, no lock of the port's
+games/black/fe/calls.cpp | call dword ptr [g_fe_menu_input] | a hook goes on in the game: game thread, IRQL 0, no lock of the port's
