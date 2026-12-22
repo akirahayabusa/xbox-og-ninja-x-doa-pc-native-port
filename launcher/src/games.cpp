@@ -13,22 +13,31 @@ const int kAspectsTenchu[1] = {3};
 // What the Saves page's re-sign signs (saves.h), from each game's code, checked on saves the game wrote (2026-12-12, the
 // DOA session's disassembly):
 // - Ninja Gaiden: system.dat and save000.dat, bound to the console, the signature first over the rest;
-// - 1 Ultimate: doasave.sav, 1476 bytes, roamable, the signature first (FUN_0004d7c0);
+// - 1 Ultimate: doasave.sav, 1476 bytes, roamable, the signature first (FUN_0004d7c0); and the disc's profiles and battle
+//   records, which both games read and write alike (below);
 // - 2 Ultimate (FUN_000205a0 / FUN_0001ffa0): ups.dat bound to the console, br.dat roamable, each the signature first;
-//   its system.dat is not known yet, so not signed;
+//   ups.dat is also encrypted with the console's address (doa_profile.h: made again with the port's). Its "T:\system.dat"
+//   is a string no code reads (2026-12-22, DOA2.xbe 0x3C2998), so not signed;
 // - 3: the European, Japanese and Asian builds' DOA3SAVE.DAT, 15432 bytes, roamable, the signature last over the rest
 //   (EU 0x21269 reads, 0x20d1a writes; JP 0x21378, AS 0x21244); the US build's (15376 bytes) is not signed, its size
 //   leaves it alone;
 // - Xtreme: doaxuser.dat, 11176 bytes, bound to the console, two parts, each after its part's 8-byte checksum, over that
-//   part's data from +0x60 (FUN_0001ae60 / FUN_0001a120).
+//   part's data from +0x60 (FUN_0001ae60 / FUN_0001a120);
+// - Tenchu 3: "saved game.dat" in its "Player&Option" slot, 1096 bytes, roamable, the signature first over the 0x434 bytes
+//   after it (2026-12-22: XCalculateSignatureBegin(0) at US 0x584F6 writes, 0x58942 reads; JP 0x5B1F6, UK 0x584A6,
+//   France 0x58416 the same code). Ninja Gaiden 2004's other XCalculateSignature uses are its downloads' content check
+//   (0x2D7FA8, flag 2) and a random seed (0x2EDDCC), no file; its Japanese demo signs no save.
 const saves::Signing kSignNg[] = {{L"system.dat save*.dat", 0, true, &saves::kSignedFirst20, 1}, {}};
-const saves::Signing kSignDoa1[] = {{L"doasave.sav", 0x5c4, false, &saves::kSignedFirst20, 1}, {}};
-const saves::Signing kSignDoa2[] = {{L"ups.dat", 0, true, &saves::kSignedFirst20, 1},
+const saves::Signing kSignDoa1[] = {{L"doasave.sav", 0x5c4, false, &saves::kSignedFirst20, 1},
+                                    {L"ups.dat", 0, true, &saves::kSignedFirst20, 1, true},
+                                    {L"br.dat", 0, false, &saves::kSignedFirst20, 1}, {}};
+const saves::Signing kSignDoa2[] = {{L"ups.dat", 0, true, &saves::kSignedFirst20, 1, true},
                                     {L"br.dat", 0, false, &saves::kSignedFirst20, 1}, {}};
 const saves::SignedPart kDoa3Part = {0x3c34, 0, 0x3c34};
 const saves::Signing kSignDoa3[] = {{L"DOA3SAVE.DAT", 0x3c48, false, &kDoa3Part, 1}, {}};
 const saves::SignedPart kDoaxParts[2] = {{0x08, 0x60, 0x2178}, {0x21e0, 0x2238, 0x970}};
 const saves::Signing kSignDoax[] = {{L"doaxuser.dat", 0x2ba8, true, kDoaxParts, 2}, {}};
+const saves::Signing kSignTenchu3[] = {{L"saved*game.dat", 0x448, false, &saves::kSignedFirst20, 1}, {}}; // the space: *
 
 const SeriesInfo kSeries[] = {
     {L"\x5FCD\x8005\x9F99\x5251\x4F20", L"NINJA GAIDEN", 26, Str::SeriesNg, L"last_ng", kBlack},
@@ -119,7 +128,7 @@ const GameInfo kGames[] = {
          // France.xbe by the console's language). A port for each pad and two keyboard players (its co-op and
          // versus; loader games/tenchu/tenchu.cpp), no communicator; Xbox Live: the Online switch (the user signed in to Insignia and saw the
          // leaderboards on the US disc, 2026-12-13, run/t3_online), no UPnP (no matches between players known);
-         // nothing known to sign its saves, so no re-sign; the US disc's title screen behind it
+         // its saves' re-sign (kSignTenchu3); the US disc's title screen behind it
         GameInfo g = {};
         g.series = kSeriesTenchu; g.key = L"tenchu3"; g.section = "tenchu3"; g.exe = L"Tenchu Return from Darkness.exe";
         g.folder_key = L"game_tenchu3"; g.key_holds_folder = true; g.folder = L"game_tenchu3"; g.xbe = L"default.xbe";
@@ -129,7 +138,7 @@ const GameInfo kGames[] = {
         g.help_from_image = Str::HelpFromImageTenchu3; g.hero = IDR_HERO_TENCHU3; g.hero_h = 506; g.extra = Extra::None;
         g.buffer_w = 640; // all four programs, the European disc's (PAL) too: run/t3_snd7, t3_us1, t3_eu2, t3_fr2
         g.aspects = kAspectsTenchu; g.aspect_count = 1; g.aspect_note = Str::AspectNoteTenchu3;
-        g.pad_ports = g.two_boards = true; g.online = true;
+        g.pad_ports = g.two_boards = true; g.online = true; g.resign = kSignTenchu3;
         return g;
     }(),
 };

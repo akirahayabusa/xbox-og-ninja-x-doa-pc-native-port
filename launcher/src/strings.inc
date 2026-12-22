@@ -869,8 +869,16 @@ X(ResignBtn, L"一键重签",
   L"Re-sign saves")
 X(AskResignTitle, L"一键重签存档？",
   L"Re-sign the saves?")
-X(AskResign, L"把当前游戏的存档重新签名成这台电脑的，让「另一台 Xbox / xemu / 别的玩家」的存档，以及旧版本开着联网时存的档，都能正常读取（不再显示 Damaged Game、「无法读取游戏设定」）。\n\n只改签名对不上的文件，存档内容不变。改之前会先把当前存档完整备份一份（备份列表里标「重签前」），随时可以还原。",
-  L"Signs the current game\u2019s saves for this PC again, so saves from another Xbox, from xemu or from another player, and those made with online play on in earlier versions, load (no more Damaged Game or \u201CUnable to load game settings\u201D).\n\nOnly files whose signature is wrong change, and only their signature. The saves are backed up first (\u201Cbefore re-signing\u201D in the list), to restore at any time.")
+X(AskResign, L"把当前游戏的存档重新签名成这台电脑的，让「另一台 Xbox / xemu / 别的玩家」的存档，以及旧版本开着联网时存的档，都能正常读取（不再显示 Damaged Game、「无法读取游戏设定」）。\n\n只改签名对不上的文件，游戏进度不变。死或生 Ultimate 的玩家档案（ups.dat）还用做档那台主机的网卡地址加了密：要先找出那个地址，再换成这台电脑的，每份档案约十几秒到两分钟。改之前会先把当前存档完整备份一份（备份列表里标「重签前」），随时可以还原。",
+  L"Signs the current game\u2019s saves for this PC again, so saves from another Xbox, from xemu or from another player, and those made with online play on in earlier versions, load (no more Damaged Game or \u201CUnable to load game settings\u201D).\n\nOnly files whose signature is wrong change; the game\u2019s progress stays as it is. Dead or Alive Ultimate\u2019s profiles (ups.dat) are also encrypted with the network address of the console that made them: that address is found first and the profile made again with this PC\u2019s, from about ten seconds to two minutes each. The saves are backed up first (\u201Cbefore re-signing\u201D in the list), to restore at any time.")
+X(ResignWorking, L"正在重签……",
+  L"Re-signing\u2026")
+X(ResignSearching, L"正在重签：在找做这份死或生档案的那台主机（%d%%），每份最多约两分钟……",
+  L"Re-signing: looking for the console this Dead or Alive profile was made on (%d%%), up to about two minutes each\u2026")
+X(ResignNotOpened, L"有 %d 份死或生玩家档案找不到做档主机的地址（不在 Xbox 主机的地址范围 00:50:F2 内），保持原样没改：%s",
+  L"%d Dead or Alive profiles were made on a console whose address could not be found (none of the Xbox range 00:50:F2 opens them) and were left as they were: %s")
+X(ResignBusy, L"正在重签存档，完成后再试。",
+  L"The saves are being re-signed: try again when it is done.")
 X(ResignDone, L"已重签 %d 个存档文件。原来的存档已备份到：%s",
   L"Re-signed %d save files. The saves before are backed up in: %s")
 X(ResignNone, L"所有存档的签名都正确，不需要重签。",

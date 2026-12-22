@@ -126,13 +126,22 @@ X(HelpBackupCard,
   L"「立即备份」把本作的存档复制到启动器旁的 savedata_backups 文件夹（各作有自己的子文件夹），每份以日期时间命名（1 终极版和 2 终极版的存档在一起）。列表里是最近 3 份备份，「还原」用选中的那份替换现在的存档；"
   L"更早的备份在「打开备份文件夹」里。\n"
   L"\n"
-  L"还原和导入都不会删除任何存档：被替换的存档会先移到一份新的备份里。游戏运行中不能备份、还原或导入。",
+  L"还原和导入都不会删除任何存档：被替换的存档会先移到一份新的备份里。游戏运行中不能备份、还原或导入。\n"
+  L"\n"
+  L"「一键重签」：1、2 终极版的玩家档案（ups.dat）除了签名，还用做档那台主机的网卡地址加了密。别的 Xbox 或 xemu 做的档案，启动器会先找出那个地址（每份约十几秒到两分钟，状态栏显示进度），再换成这台电脑的；"
+  L"进行中可以看别的页面，但不能开始游戏、换游戏或做别的存档操作，关掉启动器就停止，不会写任何文件。",
   L"“Back up now” copies this game's saves to the savedata_backups folder beside the launcher (each game has its own folder in it), named by date "
   L"and time (1 and 2 Ultimate's saves are together). The list shows the last 3; “Restore” replaces the saves "
   L"now in use with the chosen one; older ones are in the backup folder.\n"
   L"\n"
   L"Restoring and importing never delete a save: what is replaced is first moved into a new backup. Not while "
-  L"a game runs.")
+  L"a game runs.\n"
+  L"\n"
+  L"Re-sign saves: 1 and 2 Ultimate's profiles (ups.dat) are, besides signed, encrypted with the network address of the console "
+  L"that made them. For a profile from another Xbox or from xemu the launcher first finds that address (about ten seconds to two "
+  L"minutes each, its progress on the status line), then makes the profile again with this PC's. Meanwhile other pages can be "
+  L"opened, but no game can be started or switched to and no other save action runs; closing the launcher stops it, with "
+  L"nothing written.")
 X(HelpAspect,
   L"画面的形状：16:9 宽屏或 4:3。2 终极版、3 和沙滩排球自己支持宽屏，选 16:9 时左右看到的更多；1 终极版是 4:3 的游戏，选什么都按 4:3 显示，左右留黑边。下方「窗口大小」的选项会跟着改变。"
   L"\n"

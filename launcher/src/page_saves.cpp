@@ -72,7 +72,7 @@ void Painter::saves_page()
     button(kHitBackupNow, {lx, y, lx + bw, y + 32}, S(Str::BackupNow), true, [] { saves_action(0); }, !g.slots.empty());
     button(kHitOpenBackups, {lx + bw + 12, y, lx + 2 * bw + 52, y + 32}, S(Str::OpenBackups), false, [] { open_folder(backup_root()); });
     if (save_signing())
-        button(kHitResign, {lx + 2 * bw + 64, y, lx + 3 * bw + 64, y + 32}, S(Str::ResignBtn), false, [] { g.ask = kAskResign; }, !g.slots.empty());
+        button(kHitResign, {lx + 2 * bw + 64, y, lx + 3 * bw + 64, y + 32}, S(Str::ResignBtn), false, [] { g.ask = kAskResign; }, !g.slots.empty() && !resigning());
     y += 42;
     if (!shown) text(S(Str::NoBackups), {lx, y, c2.right - 20, y + 30}, 13, kAsh, 0.75f);
     for (int i = 0; i < shown; i++) {

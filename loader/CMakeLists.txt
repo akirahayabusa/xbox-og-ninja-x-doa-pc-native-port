@@ -224,7 +224,7 @@ add_executable(launcher WIN32 ../launcher/src/main.cpp ../launcher/src/ui.cpp ..
   ../launcher/src/page_display.cpp ../launcher/src/page_graphics.cpp ../launcher/src/page_controls.cpp
   ../launcher/src/page_saves.cpp ../launcher/src/page_online.cpp ../launcher/src/page_about.cpp
   ../launcher/src/strings.cpp ../launcher/src/install.cpp ../launcher/src/migrate.cpp
-  ../launcher/src/saves.cpp ../launcher/src/keys.cpp ../shared/keynames.cpp ../shared/sha256.cpp ../shared/xbe_identity.cpp ../shared/hayabusa_ini.cpp
+  ../launcher/src/saves.cpp ../launcher/src/doa_profile.cpp ../launcher/src/keys.cpp ../shared/keynames.cpp ../shared/sha256.cpp ../shared/xbe_identity.cpp ../shared/hayabusa_ini.cpp
   ../launcher/src/music.cpp ../shared/music_cache.cpp ../shared/st_db.cpp # the music row: the game program's own cache and code
   ../launcher/src/launcher.rc)
 target_include_directories(launcher PRIVATE ../shared) # known_xbes.inc, padlayout.h, keynames: what the loader reads too
@@ -246,7 +246,7 @@ target_compile_options(shared_tests PRIVATE /W3 /utf-8 /EHsc)
 add_custom_command(TARGET shared_tests POST_BUILD COMMAND shared_tests COMMENT "shared tests")
 add_dependencies(launcher shared_tests)
 # The launcher's readers of files a player brings (saves, disc images), given damaged ones (tests/player_files_test.cpp)
-add_executable(player_files_test ../tests/player_files_test.cpp ../launcher/src/saves.cpp ../launcher/src/install.cpp
+add_executable(player_files_test ../tests/player_files_test.cpp ../launcher/src/saves.cpp ../launcher/src/doa_profile.cpp ../launcher/src/install.cpp
   ../launcher/src/strings.cpp ../shared/sha256.cpp ../shared/xbe_identity.cpp)
 target_link_libraries(player_files_test PRIVATE bcrypt shell32)
 target_include_directories(player_files_test PRIVATE ../shared)

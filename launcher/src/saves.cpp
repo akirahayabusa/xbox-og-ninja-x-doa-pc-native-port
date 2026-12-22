@@ -1,4 +1,5 @@
 #include "saves.h"
+#include "doa_profile.h"
 #include "strings.h"
 
 #include <windows.h>
@@ -17,10 +18,11 @@ namespace saves {
 
 namespace {
 
-std::wstring g_title = L"5443000d";
-bool g_tdata_saves = false;
+Title g_shown = {L"5443000d", false};       // set_title's (the window's thread)
+thread_local const Title *t_own = nullptr; // TitleOnThisThread's
+const Title &cur() { return t_own ? *t_own : g_shown; }
 // UDATA (the slots) and TDATA (the system save) of the title
-std::vector<std::wstring> title_dirs() { return {L"UDATA\\" + g_title, L"TDATA\\" + g_title}; }
+std::vector<std::wstring> title_dirs() { return {L"UDATA\\" + cur().id, L"TDATA\\" + cur().id}; }
 
 // An error's text for the page. ec.message() is a new string each call: the old wstring(message().begin(),
 // message().end()) paired two of them and crashed (a copy that failed on a link, in a test, 2026-11-13). The text is
@@ -157,7 +159,10 @@ bool move_saves(const fs::path &root, const fs::path &to, std::wstring *error)
 
 } // namespace
 
-void set_title(const std::wstring &title, bool tdata_saves) { g_title = title, g_tdata_saves = tdata_saves; }
+void set_title(const std::wstring &title, bool tdata_saves) { g_shown = {title, tdata_saves}; }
+Title title() { return cur(); }
+TitleOnThisThread::TitleOnThisThread(const Title &t) { t_own = new Title(t); }
+TitleOnThisThread::~TitleOnThisThread() { delete t_own, t_own = nullptr; }
 
 namespace {
 
@@ -222,7 +227,8 @@ static bool name_matches(const std::wstring &name, const wchar_t *patterns)
 }
 
 bool resign(const std::wstring &root, const std::wstring &backup_root, const Signing *kinds, int *count,
-            std::wstring *made, std::wstring *error)
+            std::wstring *made, std::wstring *error, std::vector<std::wstring> *not_opened, std::atomic<int> *progress,
+            const std::atomic<bool> *cancel)
 {
     *count = 0;
     std::error_code ec;
@@ -243,6 +249,7 @@ bool resign(const std::wstring &root, const std::wstring &backup_root, const Sig
     struct Fix {
         fs::path file;
         std::vector<std::pair<uint32_t, std::vector<uint8_t>>> sigs; // where, the new 20 bytes
+        std::vector<uint8_t> whole; // the whole file instead (a Dead or Alive Ultimate profile made again)
     };
     std::vector<Fix> todo;
     for (const auto &[p, kind] : files) {
@@ -251,7 +258,17 @@ bool resign(const std::wstring &root, const std::wstring &backup_root, const Sig
             *error = S_with(Str::WhyRead, p.wstring());
             return false;
         }
-        Fix fix{p, {}};
+        Fix fix{p, {}, {}};
+        if (kind->doa_profile && !doa_profile::opens(b, doa_profile::kPortAddress)) {
+            uint8_t from[6];
+            if (!doa_profile::find_address(b, from, progress, cancel) ||
+                !doa_profile::encrypt_again(b, from, doa_profile::kPortAddress)) {
+                if (cancel && cancel->load()) return false;
+                if (not_opened) not_opened->push_back(p.wstring());
+                continue; // left as it was: none of an Xbox's addresses opens it
+            }
+            fix.whole = b;
+        }
         bool fits = true; // a file too short for the layout is not a save of this kind: left alone
         for (int i = 0; fits && i < kind->part_count; i++) {
             const SignedPart &part = kind->parts[i];
@@ -260,15 +277,20 @@ bool resign(const std::wstring &root, const std::wstring &backup_root, const Sig
             if (fits && memcmp(sig, b.data() + part.sig, 20))
                 fix.sigs.push_back({part.sig, std::vector<uint8_t>(sig, sig + 20)});
         }
-        if (fits && !fix.sigs.empty()) todo.push_back(fix);
+        if (fits && !fix.whole.empty())
+            for (const auto &sg : fix.sigs) memcpy(fix.whole.data() + sg.first, sg.second.data(), 20);
+        if (fits && (!fix.sigs.empty() || !fix.whole.empty())) todo.push_back(fix);
     }
+    if (cancel && cancel->load()) return false;
     if (todo.empty()) return true;
     if (!backup(root, backup_root, L"before-resign", made, error)) return false;
     for (const Fix &t : todo) {
-        FILE *f = _wfopen(t.file.c_str(), L"r+b");
+        FILE *f = _wfopen(t.file.c_str(), L"r+b"); // the same size: written over in place
         bool ok = f != nullptr;
-        for (const auto &s : t.sigs)
-            ok = ok && !fseek(f, (long)s.first, SEEK_SET) && fwrite(s.second.data(), 1, 20, f) == 20;
+        if (!t.whole.empty()) ok = ok && fwrite(t.whole.data(), 1, t.whole.size(), f) == t.whole.size();
+        else
+            for (const auto &s : t.sigs)
+                ok = ok && !fseek(f, (long)s.first, SEEK_SET) && fwrite(s.second.data(), 1, 20, f) == 20;
         if (f) ok = !fclose(f) && ok;
         if (!ok) {
             *error = S_with(Str::WhyWrite, t.file.wstring());
@@ -287,7 +309,7 @@ std::wstring xrevive_root(const std::wstring &folder) { return (fs::path(folder)
 bool has_saves(const std::wstring &root)
 {
     std::error_code ec;
-    if (g_tdata_saves) {
+    if (cur().tdata_saves) {
         for (const auto &e : fs::directory_iterator(fs::path(root) / title_dirs()[1], ec))
             if (e.is_regular_file()) return true;
     } else if (fs::exists(fs::path(root) / title_dirs()[1] / L"system.dat", ec)) {
@@ -311,7 +333,7 @@ std::vector<Slot> slots(const std::wstring &root)
         for (const auto &f : fs::directory_iterator(e.path(), ec2)) t = std::max(t, written(f.path()));
         v.push_back({name, t, e.path().filename().wstring()});
     }
-    if (g_tdata_saves)
+    if (cur().tdata_saves)
         for (const auto &e : fs::directory_iterator(fs::path(root) / title_dirs()[1], ec))
             if (e.is_regular_file()) v.push_back({e.path().filename().wstring(), written(e.path()), L""});
     std::sort(v.begin(), v.end(), [](const Slot &a, const Slot &b) { return a.time > b.time; });
