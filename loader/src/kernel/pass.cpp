@@ -215,14 +215,59 @@ std::string cpu_text(const CpuLook &a, const CpuLook &b)
     return out;
 }
 
+// --pass-trace: the threads at the interrupts' level (enter_interrupt_level). Windows' multimedia scheduler takes one that
+// uses too much CPU down to 1-7 for a while, below every game thread: seen here, or not
+struct InterruptThread {
+    const XThread *thread;
+    int lowest;
+    uint32_t looks, down; // of them below the game's top level
+    uint64_t cpu;         // 100 ns units
+};
+
+uint64_t cpu_time(const XThread *t)
+{
+    FILETIME made, ended;
+    ULARGE_INTEGER kernel, user;
+    if (!GetThreadTimes(t->host_handle, &made, &ended, (FILETIME *)&kernel, (FILETIME *)&user)) return 0;
+    return kernel.QuadPart + user.QuadPart;
+}
+
+void look_at_interrupt_threads(std::vector<InterruptThread> &threads)
+{
+    for (const XThread *t : xthread_all()) {
+        if (!t->pass.foreign || t->base_priority != 15 || !t->host_handle) continue;
+        auto it = std::find_if(threads.begin(), threads.end(), [&](const InterruptThread &i) { return i.thread == t; });
+        if (it == threads.end()) it = threads.insert(it, {t, 99, 0, 0, cpu_time(t)});
+        const int now = game_cpu::thread_priority(t->host_handle);
+        if (!now) continue;
+        it->lowest = std::min(it->lowest, now);
+        it->looks++;
+        if (now < 15) it->down++;
+    }
+}
+
+void report_interrupt_threads(std::vector<InterruptThread> &threads)
+{
+    for (InterruptThread &i : threads) {
+        const uint64_t cpu = cpu_time(i.thread);
+        logf("[pass] interrupts' thread '%s': %.2f%% of a CPU over 10 s, lowest priority seen %d, below 15 in %u of %u looks",
+             i.thread->name, (cpu - i.cpu) / 1e6, i.lowest, i.down, i.looks);
+        i = {i.thread, 99, 0, 0, cpu};
+    }
+}
+
 DWORD WINAPI host_threads_thread(void *) // --pass-trace
 {
     game_cpu::leave();
     std::vector<DWORD> seen;
+    std::vector<InterruptThread> interrupts;
     uint32_t before[kMoves] = {}, most[kMoves] = {}, sum[kMoves] = {};
     for (uint32_t n = 1;; n++) {
         find_host_threads(seen);
-        Sleep(250);
+        for (int i = 0; i < 25; i++) {
+            look_at_interrupt_threads(interrupts);
+            Sleep(10);
+        }
         if (n % 4) continue;
         for (int i = 0; i < kMoves; i++) { // in this second
             const uint32_t all = g_moves[i], now = all - std::exchange(before[i], all);
@@ -231,6 +276,7 @@ DWORD WINAPI host_threads_thread(void *) // --pass-trace
         if (n % 40) continue;
         logf("[pass] off the game's CPU a second, on average (at most) over 10 s: host waits %u (%u), host work %u (%u), alertable "
              "waits %u (%u), device interrupts %u (%u)", sum[0] / 10, most[0], sum[1] / 10, most[1], sum[2] / 10, most[2], sum[3] / 10, most[3]);
+        report_interrupt_threads(interrupts);
         std::fill_n(most, (int)kMoves, 0u);
         std::fill_n(sum, (int)kMoves, 0u);
     }
@@ -537,10 +583,14 @@ void check_stack(const XThread *t, const CONTEXT &c)
 // stack into `text` (logged once the thread goes on: it may hold the log's lock)
 void describe_call(const XThread *t, const CONTEXT &c, char (&text)[256])
 {
-    uint32_t game = 0, host[4] = {};
+    uint32_t game = 0, host[4] = {}, end = t->pass_floor;
     int n = 0;
-    if (t->pass_floor > c.Esp && t->pass_floor - c.Esp < 0x100000)
-        for (const uint32_t *p = (const uint32_t *)(uintptr_t)(c.Esp & ~3u); (uint32_t)(uintptr_t)p < t->pass_floor && !game; p++) {
+    if (end <= c.Esp || end - c.Esp >= 0x100000) { // on another stack (a fiber's): to the end of that one
+        MEMORY_BASIC_INFORMATION m;
+        end = VirtualQuery((void *)(uintptr_t)c.Esp, &m, sizeof m) ? (uint32_t)(uintptr_t)m.BaseAddress + (uint32_t)m.RegionSize : 0;
+    }
+    if (end > c.Esp)
+        for (const uint32_t *p = (const uint32_t *)(uintptr_t)(c.Esp & ~3u); (uint32_t)(uintptr_t)p < end && !game; p++) {
             if (in_xbe_image(*p) && in_xbe_image(*p - 7) && after_call_any((const uint8_t *)(uintptr_t)*p)) game = *p;
             else if (in_this_dll(*p) && in_this_dll(*p - 7) && after_call_any((const uint8_t *)(uintptr_t)*p) && n < 4) host[n++] = *p - g_code_from + 0x1000;
         }
