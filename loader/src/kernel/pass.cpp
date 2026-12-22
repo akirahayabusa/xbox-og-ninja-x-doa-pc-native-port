@@ -551,7 +551,6 @@ HostWait::HostWait(int inc) : increment(inc), me_(nullptr)
     XThread *me = xthread_current_or_null();
     if (!holds(me) || me->irql >= 2) return;
     me_ = me;
-    kfile_thread_waits(); // a wait of the console's: its file reads that are done are told first (kernel/k_file.cpp)
     lock();
     g_rules.wait_host();
     finish(nullptr, false);

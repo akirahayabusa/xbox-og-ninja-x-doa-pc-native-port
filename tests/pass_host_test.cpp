@@ -34,7 +34,6 @@ XThread *xthread_from_handle(HANDLE h)
 }
 std::vector<XThread *> xthread_all() { return g_threads; }
 bool in_xbe_image(uint32_t) { return false; }
-void kfile_thread_waits() {} // HostWait tells a thread's late file reads (kernel/k_file.cpp): none here
 void game_cpu::leave() { SetThreadAffinityMask(GetCurrentThread(), 2); }
 namespace xd3d {
 void thunk_exit_check(const volatile uint8_t *, void *const *) {}
