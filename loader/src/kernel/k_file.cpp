@@ -224,9 +224,8 @@ void ensure_dir(const std::wstring &dir)
 
 std::wstring full_path(const std::wstring &p)
 {
-    wchar_t buf[MAX_PATH * 2];
-    DWORD n = GetFullPathNameW(p.c_str(), MAX_PATH * 2, buf, nullptr);
-    std::wstring s(buf, n);
+    std::wstring s(GetFullPathNameW(p.c_str(), 0, nullptr, nullptr), L'\0'); // with its end
+    s.resize(GetFullPathNameW(p.c_str(), (DWORD)s.size(), &s[0], nullptr));
     while (s.size() > 3 && (s.back() == L'\\' || s.back() == L'/')) s.pop_back();
     return s;
 }
