@@ -77,12 +77,13 @@ struct Disk {
             uint64_t vcl = off >> cluster_bits;
             uint32_t within = (uint32_t)(off & (cs - 1)), take = n < cs - within ? n : cs - within;
             uint64_t l1i = vcl / l2_entries, l2i = vcl % l2_entries, host = 0;
-            if (l1i < l1.size() && l1[l1i]) {
-                if (l1[l1i] != cached_l2_off) {
-                    if (!raw(l1[l1i], l2.data(), cs)) return false;
-                    cached_l2_off = l1[l1i];
+            const uint64_t table = l1i < l1.size() ? l1[(size_t)l1i] : 0;
+            if (table) {
+                if (table != cached_l2_off) {
+                    if (!raw(table, l2.data(), cs)) return false;
+                    cached_l2_off = table;
                 }
-                uint64_t e = be64(&l2[8 * l2i]);
+                uint64_t e = be64(&l2[8 * (size_t)l2i]);
                 if (e & (1ull << 62)) return false; // compressed
                 host = e & 0x00FFFFFFFFFFFE00ull;
             }
