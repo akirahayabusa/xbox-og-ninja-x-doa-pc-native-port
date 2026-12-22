@@ -82,30 +82,53 @@ HANDLE g_ready = nullptr; // the worker's first check done
 std::atomic<bool> g_worker{false};
 
 struct Completion {
-    Object *o;
+    const Object *o; // whose (take_over); not looked into once g_lock is left
+    Callback callback;
+    void *context;
     MediaPacket p;
     uint32_t status;
 };
+std::deque<Completion> g_done; // the worker's, not yet told (under g_lock)
 
-void complete(Object *o, const MediaPacket &p, uint32_t size, uint32_t status, std::vector<Completion> &out)
+template <class List> void complete(Object *o, const MediaPacket &p, uint32_t size, uint32_t status, List &out)
 {
     if (p.pdwCompletedSize) *p.pdwCompletedSize = size;
     if (p.pdwStatus) *p.pdwStatus = status;
-    out.push_back({o, p, status});
+    out.push_back({o, o->callback, o->context, p, status});
+}
+
+// Under g_lock: what the worker has not told yet of an object that is flushed or released. The console's are all told when
+// those calls return; told later, the callback would find its context gone
+void take_over(const Object *o, std::vector<Completion> &out)
+{
+    for (auto it = g_done.begin(); it != g_done.end();)
+        if (it->o == o) out.push_back(*it), it = g_done.erase(it);
+        else ++it;
 }
 
 // Outside g_lock: the callback may hand the next packet straight back (Process)
-void deliver(std::vector<Completion> &done)
+void tell(const Completion &c)
 {
-    for (const Completion &c : done) {
-        if (c.o->callback) {
-            DeviceInterrupt in(2); // the Xbox calls these from its USB DPC
-            c.o->callback(c.o->context, c.p.hCompletionEventOrContext, c.status);
-        } else if (c.p.hCompletionEventOrContext) {
-            ksync_set_event((HANDLE)c.p.hCompletionEventOrContext);
-        }
+    if (c.callback) {
+        DeviceInterrupt in(2); // the Xbox calls these from its USB DPC
+        c.callback(c.context, c.p.hCompletionEventOrContext, c.status);
+    } else if (c.p.hCompletionEventOrContext) {
+        ksync_set_event((HANDLE)c.p.hCompletionEventOrContext);
     }
-    done.clear();
+}
+
+void tell_done() // the worker's
+{
+    for (;;) {
+        Completion c;
+        {
+            std::lock_guard<std::mutex> l(g_lock);
+            if (g_done.empty()) return;
+            c = g_done.front();
+            g_done.pop_front();
+        }
+        tell(c);
+    }
 }
 
 // ---- XMediaObject ----
@@ -119,11 +142,13 @@ uint32_t __stdcall obj_release(Object *o)
     std::vector<Completion> done;
     {
         std::lock_guard<std::mutex> l(g_lock);
+        take_over(o, done);
         g_objects.erase(std::remove(g_objects.begin(), g_objects.end(), o), g_objects.end());
         if (o->out) o->out->DestroyVoice();
     }
+    for (const Completion &c : done) tell(c);
     logf("[voice] %s on port %u released", o->mic ? "microphone" : "headphone", o->port);
-    delete o; // nothing of it is completed after its release (the library flushes first)
+    delete o; // the library flushes first: nothing of it is queued
     return 0;
 }
 
@@ -160,13 +185,14 @@ long __stdcall obj_flush(Object *o)
     std::vector<Completion> done;
     {
         std::lock_guard<std::mutex> l(g_lock);
+        take_over(o, done);
         if (o->out) o->out->FlushSourceBuffers();
         for (const MediaPacket &p : o->playing) complete(o, p, 0, PACKET_FLUSHED, done);
         for (const MediaPacket &p : o->queue) complete(o, p, 0, PACKET_FLUSHED, done);
         o->playing.clear();
         o->queue.clear();
     }
-    deliver(done);
+    for (const Completion &c : done) tell(c);
     return S_OK_;
 }
 
@@ -281,7 +307,7 @@ int peak(const void *pcm, uint32_t bytes)
 }
 uint64_t g_silence_ms = 0; // the microphone that did not open: silence by the clock from here
 
-void move_audio(std::vector<Completion> &done)
+void move_audio()
 {
     {
         std::lock_guard<std::mutex> l(g_lock);
@@ -300,7 +326,8 @@ void move_audio(std::vector<Completion> &done)
     }
     if (g_capture) {
         UINT32 n = 0;
-        while (SUCCEEDED(g_capture->GetNextPacketSize(&n)) && n) {
+        HRESULT hr;
+        while (SUCCEEDED(hr = g_capture->GetNextPacketSize(&n)) && n) {
             BYTE *data = nullptr;
             UINT32 frames = 0;
             DWORD flags = 0;
@@ -310,6 +337,14 @@ void move_audio(std::vector<Completion> &done)
             if (flags & AUDCLNT_BUFFERFLAGS_SILENT) memset(&g_heard[at], 0, bytes);
             else memcpy(&g_heard[at], data, bytes);
             g_capture->ReleaseBuffer(frames);
+        }
+        if (FAILED(hr)) { // unplugged, or its format changed: silence from here, or the game's packets would never be full
+            logf("[voice] the microphone is gone (0x%08lx): the communicator stays silent", (unsigned long)hr);
+            g_capture->Release();
+            g_capture_client->Release();
+            g_capture = nullptr;
+            g_capture_client = nullptr;
+            g_capture_failed = true;
         }
         const size_t keep = g_fmt.nAvgBytesPerSec / 5;
         if (g_heard.size() > keep) g_heard.erase(g_heard.begin(), g_heard.end() - keep);
@@ -322,14 +357,14 @@ void move_audio(std::vector<Completion> &done)
                 o->queue.pop_front();
                 memcpy(p.pvBuffer, g_heard.data(), p.dwMaxSize);
                 g_heard.erase(g_heard.begin(), g_heard.begin() + p.dwMaxSize);
-                complete(o, p, p.dwMaxSize, 0, done);
+                complete(o, p, p.dwMaxSize, 0, g_done);
                 g_mic_packets++;
                 g_mic_peak = std::max(g_mic_peak, peak(p.pvBuffer, p.dwMaxSize));
             }
             continue;
         }
         if (!o->out) { // no speakers: played at once, as a headphone that is not there
-            for (const MediaPacket &p : o->queue) complete(o, p, p.dwMaxSize, 0, done);
+            for (const MediaPacket &p : o->queue) complete(o, p, p.dwMaxSize, 0, g_done);
             o->queue.clear();
             continue;
         }
@@ -341,7 +376,7 @@ void move_audio(std::vector<Completion> &done)
             b.AudioBytes = p.dwMaxSize;
             b.pAudioData = (const BYTE *)p.pvBuffer;
             if (FAILED(o->out->SubmitSourceBuffer(&b))) {
-                complete(o, p, 0, 0x80004005, done);
+                complete(o, p, 0, 0x80004005, g_done);
                 continue;
             }
             o->playing.push_back(p);
@@ -349,7 +384,7 @@ void move_audio(std::vector<Completion> &done)
         XAUDIO2_VOICE_STATE st;
         o->out->GetState(&st, XAUDIO2_VOICE_NOSAMPLESPLAYED);
         while (o->playing.size() > st.BuffersQueued) { // played: completed in order
-            complete(o, o->playing.front(), o->playing.front().dwMaxSize, 0, done);
+            complete(o, o->playing.front(), o->playing.front().dwMaxSize, 0, g_done);
             o->playing.pop_front();
             g_phone_packets++;
         }
@@ -365,13 +400,12 @@ void __stdcall worker(void *)
         d->Release();
     }
     SetEvent(g_ready);
-    std::vector<Completion> done;
     uint64_t next_log = GetTickCount64() + 30000;
     uint32_t logged_mic = 0, logged_phone = 0;
     for (;;) {
         Sleep(5);
-        move_audio(done);
-        deliver(done);
+        move_audio();
+        tell_done();
         if (GetTickCount64() >= next_log) {
             next_log += 30000;
             if (g_mic_packets != logged_mic || g_phone_packets != logged_phone)
