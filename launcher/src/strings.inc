@@ -268,7 +268,7 @@ X(HelpAboveNormal, L"默认关闭。关闭时和以前的版本完全一样。\n
   L"Off by default; off, it is exactly as earlier versions.\n\n"
     L"On the console only the game uses the processor; a PC also runs a browser, downloads, chat, antivirus and more. Every frame the game\u2019s main thread "
     L"waits for the graphics card and the refresh, and when it wakes while another program runs on the same core, it waits behind that program. On, while "
-    L"the game\u2019s window is in front Windows puts the game ahead of ordinary programs (the process priority \u201cabove normal\u201d); the game\u2019s own threads keep "
+    L"the game\u2019s window is in front, Windows puts the game ahead of ordinary programs (the process priority \u201cabove normal\u201d); the game\u2019s own threads keep "
     L"their order among themselves and still come after the desktop\u2019s compositor and Windows' sound service. Switching to another window (or Alt+Tab out "
     L"of fullscreen) puts it back to normal at once, so the program you use is not slowed down.\n\n"
     L"Gain: none that we could measure. In Ninja Gaiden Black and Xtreme Beach Volleyball on integrated graphics (Iris Xe), with the PC idle and with "
