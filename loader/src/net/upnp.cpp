@@ -79,7 +79,7 @@ std::string http(const std::string &host, uint16_t port, const std::string &requ
     if (bind(s, (sockaddr *)&me, sizeof me) == 0 && inet_pton(AF_INET, host.c_str(), &to.sin_addr) == 1 &&
         connect(s, (sockaddr *)&to, sizeof to) == 0 && send(s, request.data(), (int)request.size(), 0) == (int)request.size()) {
         char b[4096];
-        for (int n; (n = recv(s, b, sizeof b, 0)) > 0;) out.append(b, n);
+        for (int n; out.size() < (1u << 20) && (n = recv(s, b, sizeof b, 0)) > 0;) out.append(b, n); // (1 MB: a router's is a few KB)
     }
     closesocket(s);
     return out;

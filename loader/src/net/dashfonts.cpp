@@ -104,7 +104,7 @@ struct Fatx {
     Disk &d;
     uint64_t part, fat, data;
     uint32_t cluster = 0, fat_w = 2;
-    bool damaged = false; // a directory that could not be read to its end
+    bool damaged = false; // a directory that could not be read to its end, or with a name that is not a file's
 
     Fatx(Disk &disk, uint64_t offset, uint64_t size) : d(disk), part(offset)
     {
@@ -123,7 +123,7 @@ struct Fatx {
     uint32_t next(uint32_t c)
     {
         uint32_t v = 0;
-        d.read(fat + (uint64_t)c * fat_w, (uint8_t *)&v, fat_w);
+        if (!d.read(fat + (uint64_t)c * fat_w, (uint8_t *)&v, fat_w)) damaged = true;
         return v;
     }
     bool last(uint32_t c) { return !c || c >= (fat_w == 2 ? 0xFFF8u : 0xFFFFFFF8u); }
@@ -147,6 +147,11 @@ struct Fatx {
                 if (len == 0xE5 || len > 42) continue;
                 Entry e;
                 e.name.assign((const char *)&b[i + 2], len);
+                // The image may be anyone's: a name with a path in it would be written outside the folder copied into
+                if (e.name == "." || e.name == ".." || e.name.find_first_of(std::string("\\/:\0", 4)) != std::string::npos) {
+                    damaged = true;
+                    continue;
+                }
                 e.dir = (b[i + 1] & 0x10) != 0;
                 memcpy(&e.first, &b[i + 44], 4);
                 memcpy(&e.size, &b[i + 48], 4);
@@ -213,7 +218,9 @@ void remove_tree(const std::wstring &dir)
         do {
             if (!wcscmp(fd.cFileName, L".") || !wcscmp(fd.cFileName, L"..")) continue;
             std::wstring p = dir + L"\\" + fd.cFileName;
-            if (fd.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) remove_tree(p);
+            if (fd.dwFileAttributes & FILE_ATTRIBUTE_REPARSE_POINT) // a link: itself, never what it leads to
+                fd.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY ? RemoveDirectoryW(p.c_str()) : DeleteFileW(p.c_str());
+            else if (fd.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) remove_tree(p);
             else DeleteFileW(p.c_str());
         } while (FindNextFileW(h, &fd));
         FindClose(h);
@@ -405,8 +412,10 @@ bool updater_signed_sources(const std::wstring &game_dir, const std::wstring &ca
         }
         HANDLE o = CreateFileW(dst.c_str(), GENERIC_WRITE, 0, nullptr, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
         DWORD put = 0;
-        if (o != INVALID_HANDLE_VALUE && WriteFile(o, b.data(), (DWORD)b.size(), &put, nullptr) && put == b.size()) made++;
+        const bool whole = o != INVALID_HANDLE_VALUE && WriteFile(o, b.data(), (DWORD)b.size(), &put, nullptr) && put == b.size();
         if (o != INVALID_HANDLE_VALUE) CloseHandle(o);
+        if (whole) made++;
+        else DeleteFileW(dst.c_str()); // half a program (a full disk) must not be read in place of the disc's
     }
     if (as_signed) logf("updater: %d of the disc's programs already as signed; read from the game folder", as_signed);
     if (made && g_cfg.game_override.empty()) g_cfg.game_override = cache;

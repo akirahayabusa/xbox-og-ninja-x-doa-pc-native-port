@@ -19,6 +19,7 @@
 #include "sha1.h"
 
 #include <bcrypt.h>
+#include <io.h>
 #include <shlobj.h>
 #include <tlhelp32.h>
 
@@ -183,7 +184,8 @@ bool write_atomic(const std::wstring &path, const void *a, size_t na, const void
     SHCreateDirectoryExW(nullptr, host_full_path(g_cfg.hdd_dir).c_str(), nullptr); // with any missing parents
     FILE *f = nullptr;
     if (_wfopen_s(&f, tmp.c_str(), L"wb") || !f) return false;
-    bool ok = fwrite(a, 1, na, f) == na && (!nb || fwrite(b, 1, nb, f) == nb) && fflush(f) == 0;
+    bool ok = fwrite(a, 1, na, f) == na && (!nb || fwrite(b, 1, nb, f) == nb) && fflush(f) == 0 &&
+              _commit(_fileno(f)) == 0; // on the disk before it takes the old one's place
     fclose(f);
     if (ok) ok = MoveFileExW(tmp.c_str(), path.c_str(), MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH) != 0;
     if (!ok) DeleteFileW(tmp.c_str());

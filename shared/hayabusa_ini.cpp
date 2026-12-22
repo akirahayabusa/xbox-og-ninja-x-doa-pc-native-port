@@ -6,6 +6,7 @@
 #define NOMINMAX
 #endif
 #include <windows.h>
+#include <io.h>
 
 #include <cstdio>
 #include <cstring>
@@ -200,7 +201,7 @@ bool save(const std::wstring &path, const File &f)
     }
     if (!fp) return false;
     for (const std::string &l : lines(f)) fprintf(fp, "%s\n", l.c_str());
-    bool ok = !ferror(fp);
+    bool ok = !ferror(fp) && fflush(fp) == 0 && _commit(_fileno(fp)) == 0; // on the disk before it takes the old one's place
     ok = fclose(fp) == 0 && ok;
     for (int i = 0; ok; i++) {
         if (MoveFileExW(part.c_str(), path.c_str(), MOVEFILE_REPLACE_EXISTING)) return true;

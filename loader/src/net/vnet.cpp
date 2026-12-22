@@ -76,6 +76,7 @@ uint32_t g_guest_ip = NET | 15, g_lan = NET, g_lan_mask = 0xFFFFFF00, g_lan_gw =
 uint32_t g_pc_ip = 0; // this PC's LAN address (0: none found), where UPnP sends the router's port
 const uint8_t kGwMac[6] = {0x52, 0x55, 0x0A, 0x00, 0x02, 0x02};
 constexpr int MTU = 1500;
+constexpr size_t kPeersLogged = 1024; // addresses logged a run at most: anybody on the internet can send to a forwarded port
 
 uint8_t g_guest_mac[6] = {0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF};
 uint32_t g_dns_server;  // host byte order
@@ -325,7 +326,7 @@ void udp(uint32_t src, uint32_t dst, const uint8_t *u, size_t len)
     // Each destination a guest port first sends to, logged once (addresses only): a peer the game tries to reach shows
     // here, also on a port already open (3074 carries Xbox Live and the peers)
     static std::set<uint64_t> seen;
-    const bool first_to = !dns && seen.insert((uint64_t)sport << 48 | (uint64_t)dport << 32 | dst).second;
+    const bool first_to = !dns && seen.size() < kPeersLogged && seen.insert((uint64_t)sport << 48 | (uint64_t)dport << 32 | dst).second;
     if ((dst & 0xFFFFFF00) == NET && !dns) {
         if (first_to) logf("[net] UDP Xbox:%u -> %s:%u dropped: an address inside the virtual network", sport, ip_str(dst).c_str(), dport);
         return;
@@ -406,7 +407,7 @@ void drain(std::map<uint16_t, Flow> &table)
                 send_udp(f.dns_server, 53, g_guest_ip, f.guest_port, (const uint8_t *)buf.data(), n);
             } else {
                 static std::set<uint64_t> heard; // each source a guest port first hears from, once (a peer answering)
-                if (heard.insert((uint64_t)f.guest_port << 48 | (uint64_t)port << 32 | ip).second)
+                if (heard.size() < kPeersLogged && heard.insert((uint64_t)f.guest_port << 48 | (uint64_t)port << 32 | ip).second)
                     logf("[net] UDP %s:%u -> Xbox:%u (%s, %d bytes)", ip_str(ip).c_str(), port, f.guest_port,
                          f.received ? "new source" : "first reply", n);
                 if (port == 88) krb_error_log((const uint8_t *)buf.data(), n); // why Insignia refused a sign-in
@@ -704,7 +705,7 @@ void tcp_pump()
             c.fin_sent = true;
         }
         // not acknowledged within 0.7 s: again, from the first unacknowledged byte
-        if (now - c.last_send > 700) {
+        if (kclock_ms() - c.last_send > 700) { // (not now: last_send may be later than it, sent in this pass)
             if (!c.syn_acked) {
                 tcp_to_guest(c, c.iss, TCP_SYN | TCP_ACK, nullptr, 0, true);
             } else if (!c.unacked.empty()) {
