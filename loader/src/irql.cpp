@@ -70,7 +70,7 @@ DeviceInterrupt::DeviceInterrupt(uint8_t irql) : moved_(xthread_current()->devic
 DeviceInterrupt::~DeviceInterrupt()
 {
     xthread_lower_irql(old_);
-    if (moved_) game_cpu::step_aside();
+    if (moved_) game_cpu::step_aside(pass::g_aside_mask);
     else pass::check_game_cpu(xthread_current(), "after a device's routine");
 }
 

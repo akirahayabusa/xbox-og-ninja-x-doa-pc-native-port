@@ -21,6 +21,8 @@ namespace pass {
 extern bool g_on;                          // set once, before the first game thread
 extern volatile uint8_t g_switch_due; // another thread should take over at the next chance
 inline bool on() { return g_on; }
+extern DWORD_PTR g_aside_mask; // the CPUs beside the game's, for what is not the game's code (0: threads stay where they are)
+inline bool moves() { return g_on && g_aside_mask; }
 
 bool start(); // --pass-scheduler; false: not possible here (logged)
 

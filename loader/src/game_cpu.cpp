@@ -14,7 +14,7 @@ void bind_game_thread()
 void leave()
 {
     if (XThread *t = xthread_current_or_null()) t->off_game_cpu = true;
-    step_aside();
+    if (DWORD_PTR m = host_mask()) step_aside(m);
 }
 
 DWORD_PTR host_mask()
@@ -24,15 +24,8 @@ DWORD_PTR host_mask()
     return g_game_cpu ? proc & ~g_game_cpu : 0;
 }
 
-void step_aside()
-{
-    if (DWORD_PTR m = host_mask()) SetThreadAffinityMask(GetCurrentThread(), m);
-}
-
-void come_back()
-{
-    if (g_game_cpu) SetThreadAffinityMask(GetCurrentThread(), g_game_cpu);
-}
+void step_aside(DWORD_PTR mask) { SetThreadAffinityMask(GetCurrentThread(), mask); }
+void come_back() { SetThreadAffinityMask(GetCurrentThread(), g_game_cpu); }
 
 uint32_t thread_affinity(HANDLE h)
 {

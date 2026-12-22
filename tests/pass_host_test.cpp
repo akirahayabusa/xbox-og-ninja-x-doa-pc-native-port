@@ -1,7 +1,8 @@
 // The pass scheduler's host side (kernel/pass.cpp) with real threads and no game: a file's completion routine that comes
-// while its thread waits (docs/49 §12.6), also in a host wait beside the game's CPU (§12.14), the objects a program has
-// handles of (kernel/handles.h, §12.7), and a wait of an interrupt's stand-in while a game thread raises the IRQL (irql.cpp,
-// §12.13). Run by every build.
+// while its thread waits (docs/49 §12.6), the objects a program has handles of (kernel/handles.h, §12.7), a wait of an
+// interrupt's stand-in while a game thread raises the IRQL (irql.cpp, §12.13), and what goes on beside a thread that spins
+// at the top of the game's CPU (§12.14). Run by every build, also with --pass-game-levels, where nothing leaves that CPU:
+// the last part is not for that. CPU 0 is the game's here, CPU 1 the others'.
 //
 // Both threads are on one CPU, and the one that has the pass is Windows' higher one there: what is a rare moment in a game
 // (Windows has ended the wait for the routine, but its thread has no CPU yet, and the pass comes to it) is sure here.
@@ -14,6 +15,7 @@
 #include "kernel/pass.h"
 #include "xthread.h"
 
+#include <algorithm>
 #include <cstdarg>
 #include <cstdio>
 
@@ -34,11 +36,12 @@ XThread *xthread_from_handle(HANDLE h)
     return h == h_done ? &ended : nullptr;
 }
 std::vector<XThread *> xthread_all() { return g_threads; }
-bool in_xbe_image(uint32_t) { return false; }
+static uint32_t g_game_code; // the only code of a game's here (game_spin)
+bool in_xbe_image(uint32_t a) { return g_game_code && a - g_game_code < 9; }
 void game_cpu::leave() { SetThreadAffinityMask(GetCurrentThread(), 2); }
-static thread_local bool t_aside; // where the thread is: beside the game's CPU, or on it (these say so, and move nothing)
-void game_cpu::step_aside() { t_aside = true; }
-void game_cpu::come_back() { t_aside = false; }
+static thread_local bool t_aside; // where the thread is: beside the game's CPU, or on it
+void game_cpu::step_aside(DWORD_PTR mask) { t_aside = true, SetThreadAffinityMask(GetCurrentThread(), mask); }
+void game_cpu::come_back() { t_aside = false, SetThreadAffinityMask(GetCurrentThread(), 1); }
 DWORD_PTR game_cpu::host_mask() { return 2; }
 uint32_t game_cpu::thread_affinity(HANDLE) { return 0; } // (--pass-trace only: the host threads that may use the game's CPU)
 std::string game_cpu::thread_name(DWORD, bool *game)
@@ -101,13 +104,13 @@ void __stdcall routine_that_waits(void *, void *, uint32_t)
     Sleep(5);
 }
 
-void queue(void(__stdcall *r)(void *, void *, uint32_t)) // as Windows does when a read of the waiter's ends
+void queue(XThread *t, void(__stdcall *r)(void *, void *, uint32_t)) // as Windows does when a read of the thread's ends
 {
     void *context = nullptr;
     void *entry = pass::apc_routine((void *)r, context);
     static const auto to = (NTSTATUS(__stdcall *)(HANDLE, void *, void *, void *, void *))GetProcAddress(
         GetModuleHandleW(L"ntdll.dll"), "NtQueueApcThread");
-    to(g_waiter->host_handle, entry, context, nullptr, nullptr);
+    to(t->host_handle, entry, context, nullptr, nullptr);
 }
 
 void make_handles()
@@ -199,11 +202,31 @@ void holder_handles()
     pass::delay(false, &t);
 }
 
+// 3. A routine that comes in a host wait beside the game's CPU: it runs on it, and the rest of the wait is beside it
+void waiter_aside()
+{
+    check(!t_aside, "on the game's CPU with the pass");
+    {
+        pass::HostWait disk;
+        check(t_aside, "beside it in a host wait");
+        InterlockedExchange(&g_in_host_wait, 1);
+        check(SleepEx(5000, TRUE) == WAIT_IO_COMPLETION, "the routine came in the host wait");
+        check(g_routine_on_cpu, "the routine ran on the game's CPU");
+        check(t_aside, "beside it again after the routine, in its wait");
+    }
+    check(!t_aside, "back on the game's CPU after the host wait");
+}
+
 void waiter()
 {
     // 1. The routine and the signal both come before this thread has the CPU
+    // (beside the game's CPU it has one: the routine ends the wait, and the signal is there for the next)
     NTSTATUS s = pass::wait_object(&g_first, true, nullptr);
     check(g_routines == 1, "the routine has run once");
+    if (pass::moves()) {
+        check(s == XSTATUS_USER_APC, "the wait ended by the routine says so");
+        s = pass::wait_object(&g_first, false, nullptr);
+    }
     check(s == XSTATUS_SUCCESS, "the wait ended by the signal says so");
     LARGE_INTEGER left;
     left.QuadPart = -2000000; // 200 ms
@@ -215,41 +238,33 @@ void waiter()
     s = pass::wait_object(&g_third, true, nullptr);
     check(g_routines == 2, "the second routine has run");
     check(s == XSTATUS_USER_APC, "the wait still tells of the routine after it waited itself");
-    // 3. A routine that comes in a host wait beside the game's CPU: it runs on it, and the rest of the wait is beside it
-    check(!t_aside, "on the game's CPU with the pass");
-    {
-        pass::HostWait disk;
-        check(t_aside, "beside it in a host wait");
-        InterlockedExchange(&g_in_host_wait, 1);
-        check(SleepEx(5000, TRUE) == WAIT_IO_COMPLETION, "the routine came in the host wait");
-        check(g_routine_on_cpu, "the routine ran on the game's CPU");
-        check(t_aside, "beside it again after the routine, in its wait");
-    }
-    check(!t_aside, "back on the game's CPU after the host wait");
+    if (pass::moves()) waiter_aside();
     waiter_handles();
 }
 
 void holder()
 {
-    queue(&routine);
+    queue(g_waiter, &routine);
     spin(20);                       // Windows has woken the waiter for it, which has no CPU
     pass::set_event(&g_first, 0);   // the pass goes to it
     spin(100);                      // (it waits again: this thread goes on, alone)
     LARGE_INTEGER left;
     left.QuadPart = -4000000;
     pass::delay(false, &left);      // past the waiter's 200 ms
-    queue(&routine_that_waits);
+    queue(g_waiter, &routine_that_waits);
     left.QuadPart = -1000000;
     pass::delay(false, &left);
-    left.QuadPart = -10000;
-    while (!g_in_host_wait) pass::delay(false, &left);
-    queue(&routine_on_cpu);
-    left.QuadPart = -1000000;
-    pass::delay(false, &left);
+    if (pass::moves()) {
+        left.QuadPart = -10000;
+        while (!g_in_host_wait) pass::delay(false, &left);
+        queue(g_waiter, &routine_on_cpu);
+        left.QuadPart = -1000000;
+        pass::delay(false, &left);
+    }
     holder_handles();
 }
 
-// 4. Nobody waits with the IRQL lock (irql.cpp): an interrupt's stand-in (a thread of the port's, as the mixer running a
+// 5. Nobody waits with the IRQL lock (irql.cpp): an interrupt's stand-in (a thread of the port's, as the mixer running a
 // stream's callback) raised the IRQL, twice, and waits for an event (as Tenchu's callback for a critical section its game
 // thread owns); a game thread with the pass must raise the IRQL before it sets that event (as the owner can there).
 XKEVENT g_irq_event = event();
@@ -281,6 +296,128 @@ DWORD WINAPI raiser(void *p)
     return 0;
 }
 
+// 5. A thread with the pass spins in the game's code, at the top of the game's CPU for Windows, and makes no call. One
+// above it by the console's rules has the pass soon all the same: when its host wait ends (0), when a completion routine
+// comes in its wait (1), and when it is new (2)
+volatile LONG g_ask = -1, g_spinning, g_stop;
+int64_t g_from[3];          // when what the rules need to know happened
+volatile LONG g_took[3];    // ... and how long it took until the thread had the pass
+
+int64_t now()
+{
+    LARGE_INTEGER t;
+    QueryPerformanceCounter(&t);
+    return t.QuadPart;
+}
+
+void has_it(int i) // on the thread, with the pass
+{
+    check(!t_aside, "on the game's CPU once it has the pass");
+    g_took[i] = std::max(1L, (LONG)(now() - g_from[i]));
+    InterlockedExchange(&g_stop, 1);
+}
+
+__declspec(naked) void game_spin()
+{
+    __asm {
+        mov g_game_code, offset again
+        mov g_spinning, 1
+    again:
+        cmp g_stop, 0
+        je again
+        ret
+    }
+}
+
+DWORD WINAPI spinner(void *p)
+{
+    t_me = (XThread *)p;
+    pass::wait_first(t_me);
+    LARGE_INTEGER ms;
+    ms.QuadPart = -10000;
+    for (int i = 0; i < 3; i++) {
+        while (g_ask < i) pass::delay(false, &ms);
+        g_stop = 0;
+        game_spin();
+        g_spinning = 0;
+    }
+    pass::ended(t_me);
+    return 0;
+}
+
+void __stdcall routine_above(void *, void *, uint32_t) { has_it(1); }
+
+DWORD WINAPI above(void *p)
+{
+    t_me = (XThread *)p;
+    pass::wait_first(t_me);
+    LARGE_INTEGER ms;
+    ms.QuadPart = -10000;
+    {
+        pass::HostWait disk;
+        g_ask = 0;
+        while (!g_spinning) Sleep(1);
+        Sleep(5);
+        g_from[0] = now();
+    }
+    has_it(0);
+    while (g_spinning) pass::delay(false, &ms);
+    g_ask = 1;
+    pass::wait_object(&g_never, true, nullptr);
+    while (g_spinning) pass::delay(false, &ms);
+    g_ask = 2;
+    pass::ended(t_me);
+    return 0;
+}
+
+DWORD WINAPI new_one(void *p)
+{
+    t_me = (XThread *)p;
+    pass::wait_first(t_me);
+    has_it(2);
+    pass::ended(t_me);
+    return 0;
+}
+
+HANDLE game_thread(LPTHREAD_START_ROUTINE main, const char *name, int priority, int windows) // as kthread_create makes one
+{
+    auto *t = new XThread();
+    sprintf_s(t->name, "%s", name);
+    t->host_handle = CreateThread(nullptr, 0, main, t, CREATE_SUSPENDED, &t->host_tid);
+    SetThreadAffinityMask(t->host_handle, pass::starts_aside(t) ? pass::g_aside_mask : g_game_cpu);
+    SetThreadPriority(t->host_handle, windows);
+    g_threads.push_back(t);
+    pass::created(t, true);
+    pass::set_base_priority(t, priority);
+    return t->host_handle;
+}
+
+void beside_a_spinning_thread()
+{
+    static const char *const what[3] = {"its host wait's end", "a completion routine", "its start"};
+    LARGE_INTEGER f;
+    QueryPerformanceFrequency(&f);
+    HANDLE h[3] = {game_thread(spinner, "spinner", 0, THREAD_PRIORITY_TIME_CRITICAL), game_thread(above, "above", 1, 0),
+                   game_thread(new_one, "new", 2, 0)};
+    XThread *t[3];
+    std::copy(g_threads.end() - 3, g_threads.end(), t);
+    pass::resume(t[1], nullptr);
+    pass::resume(t[0], nullptr);
+    for (int i = 0; i < 3; i++) {
+        while (g_ask != i || !g_spinning) Sleep(1);
+        Sleep(20); // the one above is in its wait
+        if (i) g_from[i] = now();
+        if (i == 1) queue(t[1], &routine_above);
+        if (i == 2) pass::resume(t[2], nullptr);
+        for (int n = 0; n < 500 && !g_took[i]; n++) Sleep(1);
+        const double ms = g_took[i] * 1000.0 / f.QuadPart;
+        printf("  beside a spinning thread: the pass %.2f ms after %s\n", ms, what[i]);
+        check(ms > 0 && ms < 20, "it has the pass soon");
+        if (!g_took[i]) g_stop = 1; // the spinning one is let go here
+    }
+    check(WaitForMultipleObjects(3, h, TRUE, 5000) == WAIT_OBJECT_0, "these three end");
+}
+
 DWORD WINAPI thread_main(void *p)
 {
     t_me = (XThread *)p;
@@ -292,8 +429,9 @@ DWORD WINAPI thread_main(void *p)
 
 } // namespace
 
-int main()
+int main(int argc, char **argv)
 {
+    g_cfg.pass_game_levels = argc > 1 && !strcmp(argv[1], "--pass-game-levels");
     if (!pass::start()) return puts("pass host test: the scheduler did not start"), 1;
     HANDLE h[2];
     for (int i = 0; i < 2; i++) {
@@ -329,6 +467,7 @@ int main()
         fflush(stdout);
         ExitProcess(1); // (two threads stand still, one in the IRQL lock)
     }
-    printf("pass host test: %d wrong\n", g_wrong);
+    if (pass::moves()) beside_a_spinning_thread();
+    printf("pass host test%s: %d wrong\n", pass::moves() ? "" : " (--pass-game-levels)", g_wrong);
     return g_wrong != 0;
 }

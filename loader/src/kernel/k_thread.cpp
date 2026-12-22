@@ -174,9 +174,9 @@ void enter_interrupt_level() // (xthread.h)
 // above the game's threads, for each call of the game's routine (DeviceInterrupt). --pass-game-levels: as before.
 void device_interrupt_thread() // (xthread.h)
 {
-    if (!pass::on() || g_cfg.pass_game_levels) return;
+    if (!pass::moves()) return;
     xthread_current()->device_interrupts = true;
-    game_cpu::step_aside();
+    game_cpu::step_aside(pass::g_aside_mask);
     enter_interrupt_level();
 }
 
@@ -302,7 +302,7 @@ NTSTATUS kthread_create(HANDLE *out_handle, DWORD *out_tid, uint32_t stack_size,
     // Under the scheduler Windows' part of its start is beside the game's CPU: the game's first instruction comes after
     // pass::wait_first, which brings it there (kernel/pass.cpp aside)
     DWORD_PTR m = g_game_cpu ? g_game_cpu : g_game_threads_mask;
-    if (in_xbe_image(start_routine) && pass::starts_aside(t)) m = game_cpu::host_mask();
+    if (in_xbe_image(start_routine) && pass::starts_aside(t)) m = pass::g_aside_mask;
     if (m && !g_cfg.thread_resume_first) SetThreadAffinityMask(h, m);
     xthread_register(t);
     HANDLE dup = nullptr;

@@ -11,9 +11,9 @@ namespace game_cpu {
 void bind_game_thread();
 // The calling thread is host code (the sound mixer, input, the perf sampler): off the game's CPU.
 void leave();
-// For a while (a thread of the game's in the host's work, or one of the port's in a console interrupt's): off the game's
-// CPU, and back on it. What leave() decided stays.
-void step_aside();
+// For a while (kernel/pass.cpp aside, irql.cpp DeviceInterrupt): off the game's CPU, to those in `mask` (host_mask), and
+// back on it
+void step_aside(DWORD_PTR mask);
 void come_back();
 DWORD_PTR host_mask(); // the CPUs beside the game's (0: there are none, or no game's CPU)
 // A thread's affinity mask (0: unknown), and its name: a game thread's own, else its description or the module it started in

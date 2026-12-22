@@ -19,6 +19,7 @@ namespace pass {
 
 bool g_on;
 volatile uint8_t g_switch_due;
+DWORD_PTR g_aside_mask;
 
 namespace {
 
@@ -246,6 +247,29 @@ struct {
     uint32_t n, over[4];
 } g_clock_late;
 
+// Under the scheduler the game's CPU is for the thread that has the pass, which may spin there at the top as long as its code
+// does (docs/49 §12.14). A thread without it must never need that CPU to go on: it could neither do the host's work nor
+// tell the rules that it is ready again. So a thread steps aside, to the other CPUs, for the host's work (HostWait,
+// HostWork, Windows' part of its start and end) and for a wait Windows may end for a completion routine:
+// - before it gives up the pass: after that it would need the game's CPU for the call that gets it off;
+// - until it has the pass again: it takes g_lock, says that it is ready and waits aside, and comes back before any code
+//   of the game's.
+// pass_aside counts the nested ones, only the outermost moves. --pass-game-levels: they stay, as before.
+void aside(XThread *me)
+{
+    if (moves() && !me->pass_aside++) game_cpu::step_aside(g_aside_mask);
+}
+
+void back(XThread *me) // it has the pass
+{
+    if (!me->pass_aside || --me->pass_aside) return;
+    game_cpu::come_back();
+    check_game_cpu(me, "came back");
+}
+
+// Leaves g_lock and tells the threads that go on; `wait`: until this one has the pass. One in a plain wait here is asleep
+// on the game's CPU until then, but for a look at its state each second (below; the first 8 of 2 s without the pass are
+// logged there too, which takes the running thread's time)
 void finish(XThread *me, bool wait, bool alertable = false)
 {
     for (PassThread **g = &g_rules.granted; *g;) // one in a HostWork looks for itself at its end
@@ -277,21 +301,27 @@ void finish(XThread *me, bool wait, bool alertable = false)
     g_switch_due = g_rules.standby != nullptr;
     const bool interrupt = g_switch_due && !holds(me); // else its own call's end does it
     LeaveCriticalSection(&g_lock);
+    const bool away = wait && alertable && !me->pass.foreign && runs != &me->pass; // apc_entry needs a CPU to begin
+    if (away) aside(me);
+    const auto go = [&](PassThread *t) {
+        if (g_cfg.pass_trace) {
+            thread_of(t)->pass_given = now_100ns();
+            thread_of(t)->pass_given_by = me && !me->pass.foreign ? 1 : t_clock ? 2 : 0;
+        }
+        SetEvent(thread_of(t)->pass_go);
+    };
+    bool runs_goes = false;
     while (granted) {
         PassThread *next = granted->grant_next; // read before the thread goes on
         if (granted == (me ? &me->pass : nullptr)) wait = false;
-        else if (granted == runs && thaw) ResumeThread(thread_of(granted)->host_handle);
-        else {
-            if (g_cfg.pass_trace) {
-                thread_of(granted)->pass_given = now_100ns();
-                thread_of(granted)->pass_given_by = me && !me->pass.foreign ? 1 : t_clock ? 2 : 0;
-            }
-            check_game_cpu(thread_of(granted), "given the pass");
-            SetEvent(thread_of(granted)->pass_go);
-        }
+        else if (granted == runs) runs_goes = true;
+        else go(granted);
         granted = next;
     }
     if (interrupt) SetEvent(g_preempt_wake);
+    // The one that has the pass now last: on this CPU it may take over right here, and the others would wait for it
+    if (runs_goes && thaw) ResumeThread(thread_of(runs)->host_handle);
+    else if (runs_goes) go(runs);
     if (look_began_n) look_began(look_began_n);
     if (look_ended_n) {
         if (waited > 40000) look_ended(look_ended_n, waited, ready, holder);
@@ -316,7 +346,10 @@ void finish(XThread *me, bool wait, bool alertable = false)
                 me->pass_handoffs[by]++;
             }
         }
-        if (!me->pass_owed) return; // or apc_entry took it
+        if (!me->pass_owed) { // or apc_entry took it
+            if (away) back(me);
+            return;
+        }
         if (r != WAIT_TIMEOUT) continue;
         if (++seconds % 2) {
             if (me->pass.state == PassThread::kReady && g_late < 8) half = cpu_look();
@@ -627,10 +660,8 @@ void __stdcall apc_entry(void *context, void *iosb, uint32_t reserved)
     const Apc a = *(Apc *)context;
     delete (Apc *)context;
     XThread *me = xthread_current();
-    uint8_t aside_n = 0; // in a host wait beside the game's CPU (HostWait): the routine is the game's code
+    uint8_t aside_n = 0; // its wait is beside the game's CPU (aside): the routine is the game's code
     if (!me->pass.foreign) {
-        aside_n = std::exchange(me->pass_aside, (uint8_t)0);
-        if (aside_n) game_cpu::come_back();
         // In a wait of finish() the event is owed even where the rules gave it the pass already: Windows can end the wait
         // for this routine long before the thread has the CPU. Left set, it would end a later wait without the pass
         lock();
@@ -638,14 +669,17 @@ void __stdcall apc_entry(void *context, void *iosb, uint32_t reserved)
         me->pass_owed = false;
         if (me->pass.state == PassThread::kWaiting) g_rules.wake(&me->pass, XSTATUS_USER_APC, 0);
         finish(me, wait);
+        if ((aside_n = me->pass_aside) != 0) {
+            me->pass_aside = 1;
+            back(me);
+        }
         check(); // a switch that came due while it had the pass and not yet the CPU
-        check_game_cpu(me, "in a completion routine");
     }
     const int32_t status = me->pass.status; // the wait's, which the routine's own waits write too
     a.routine(a.context, iosb, reserved);
     me->pass.status = status;
-    if (aside_n) { // back to its host wait
-        game_cpu::step_aside();
+    if (aside_n) { // back to its wait
+        aside(me);
         me->pass_aside = aside_n;
     }
 }
@@ -673,25 +707,6 @@ __declspec(naked) void check_saved()
     }
 }
 void *const g_check_saved = (void *)&check_saved;
-
-// Under the scheduler a thread of the game's is on the game's CPU only while it has the pass or waits for it, so that the one
-// with the pass, at the top there, never keeps the host's work from going on (docs/49 §12.14): for that work (HostWait,
-// HostWork, Windows' part of its start and of its end) it steps aside. It does so first, while it still has the pass and
-// before it gives it up, never after: below the next one it would need the game's CPU for the call that gets it off. It
-// comes back before it waits for the pass, so it is given the pass there. pass_aside counts the nested ones: only the
-// outermost moves. --pass-game-levels: as before.
-DWORD_PTR g_aside_mask; // the CPUs beside the game's, where they move (0: they stay; start)
-bool moves() { return g_on && g_aside_mask; }
-
-void aside(XThread *me)
-{
-    if (moves() && !me->pass_aside++) game_cpu::step_aside();
-}
-
-void back(XThread *me)
-{
-    if (me->pass_aside && !--me->pass_aside) game_cpu::come_back();
-}
 
 } // namespace
 
@@ -746,10 +761,10 @@ void wait_first(XThread *t)
 {
     if (t->pass.foreign) return;
     t->pass_floor = (uint32_t)(uintptr_t)_AddressOfReturnAddress();
-    back(t);
     lock();
     // it may have been given the pass before it came here: the event says so
     finish(t, true);
+    back(t);
 }
 
 void ended(XThread *t) // (on t itself)
@@ -784,11 +799,11 @@ HostWork::HostWork() : me_(nullptr)
 HostWork::~HostWork()
 {
     if (!me_) return;
-    back(me_);
     lock();
     me_->pass_host_work = false;
     if (holds(me_)) finish_call(me_);
     else finish(me_, true);
+    back(me_);
 }
 
 HostWait::HostWait(int inc) : increment(inc), me_(nullptr)
@@ -806,11 +821,11 @@ HostWait::HostWait(int inc) : increment(inc), me_(nullptr)
 HostWait::~HostWait()
 {
     if (!me_) return;
-    back(me_);
     lock();
     const bool wait = !holds(me_); // a completion routine may have brought the pass back (apc_entry)
     if (wait) g_rules.wake(&me_->pass, 0, increment);
     finish(me_, wait);
+    back(me_);
 }
 
 NTSTATUS wait_objects(void *const *objects, size_t count, bool all, bool alertable, const LARGE_INTEGER *timeout)
@@ -1012,15 +1027,14 @@ void apc_not_queued(void *routine, void *context)
     if (routine == (void *)&apc_entry) delete (Apc *)context;
 }
 
-// --pass-check: the thread that has the pass is the only one of the game's on the game's CPU, so it must be there (a thread
-// of the game's steps aside only for the host's work, and comes back before it waits for the pass)
+// --pass-check: before the game's code goes on after the host's, its thread must be on the game's CPU (aside, back)
 void check_game_cpu(const XThread *t, const char *when)
 {
     static std::atomic<int> told;
     if (!g_cfg.pass_check || !g_on || !g_game_cpu || !t || t->pass.foreign || t->pass_aside || !t->host_handle) return;
     const uint32_t m = game_cpu::thread_affinity(t->host_handle);
     if (m && m != g_game_cpu && told++ < 20)
-        logf("[pass] check: '%s' %s off the game's CPU (affinity 0x%x, the game's 0x%x)", t->name, when, m,
+        logf("[pass] CHECK: '%s' %s off the game's CPU (affinity 0x%x, the game's 0x%x)", t->name, when, m,
              (unsigned)g_game_cpu);
 }
 
