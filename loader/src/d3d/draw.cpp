@@ -325,7 +325,7 @@ void apply_render_states(IDirect3DDevice9 *d)
     // them inline (FUN_001D45C0, FUN_001D5420). A unit is 1/2^24 of the 24-bit depth range. The slope term is
     // per pixel of the target (the largest depth change between neighbouring pixels): at k times the Xbox
     // resolution the slope is k times smaller, so the factor is scaled by the target scale to keep the same offset.
-    // Ninja Gaiden Black draws lightmap / decal layers coplanar over the rocks with ZBIAS (docs/04 搂3.8, 搂3.17).
+    // Ninja Gaiden Black draws lightmap / decal layers coplanar over the rocks with ZBIAS (docs/04 §3.8, §3.17).
     {
         const uint32_t *rs = render_state();
         float bias = 0.0f, slope = 0.0f;
@@ -384,7 +384,7 @@ void apply_render_states(IDirect3DDevice9 *d)
     // D3DBLEND_CONSTANTALPHA / INVCONSTANTALPHA (0x8003 / 0x8004) take the blend colour's alpha, replicated into
     // the host's BLENDFACTOR. Ninja Gaiden Black copies the back buffer with them (BLENDCOLOR 0xffffffff: a full
     // copy) and draws a fade overlay over the pickup dialog with 0x00ffffff (alpha 0: nothing); read as the colour
-    // modes, that overlay replaced the dialog with the snapshot (docs/04 搂3.8).
+    // modes, that overlay replaced the dialog with the snapshot (docs/04 §3.8).
     auto blend_factor = [&]() {
         const uint32_t *rs = render_state();
         uint32_t sb = rs[XRS_SRCBLEND], db = rs[XRS_DESTBLEND], bc = rs[XRS_BLENDCOLOR];
@@ -516,7 +516,7 @@ template <typename F> void ts_on_change(int s, int t, F apply)
 
 // A 1x1 opaque white texture for fixed-function stages that use D3DTA_TEXTURE without a texture bound: that reads
 // as (1,1,1,1) on the Xbox (Ninja Gaiden Black's nunchaku sweep modulates its alpha by an unset stage 1 and is
-// drawn alpha-tested; D3D9 samples an unbound stage as (0,0,0,0) and the sweep vanished, docs/04 搂3.9).
+// drawn alpha-tested; D3D9 samples an unbound stage as (0,0,0,0) and the sweep vanished, docs/04 §3.9).
 host3d::CpuTexture g_white;
 
 IDirect3DTexture9 *white_texture()
@@ -1273,7 +1273,7 @@ void apply_fvf_texture_scale(IDirect3DDevice9 *d, bool rhw)
             // NV2A, so the texel-to-0..1 scale has to follow the game's matrix: uv' = (uv * M) * S. Ninja Gaiden
             // Black keeps an identity TEXTURE0 transform set while it copies the back buffer (720x480 linear) into
             // its menu / dialog snapshot with texel coordinates 0..720 x 0..480; without the scale the whole quad
-            // sampled the clamped edge, one flat colour (docs/04 搂3.7).
+            // sampled the clamped edge, one flat colour (docs/04 §3.7).
             if (!scaled) {
                 // The game's matrix as it is: a previous draw may have left M * S or the texel scale on the host
                 // (docs/07 #1). Counted when the host held something else (--api-count log).
@@ -1383,7 +1383,7 @@ static void dump_bound_texture(int s, const Resource *r)
         if (FAILED(t->LockRect(0, &lr, nullptr, D3DLOCK_READONLY))) return;
         CreateDirectoryW(g_cfg.screenshot_dir.c_str(), nullptr);
         wchar_t name[96];
-        swprintf(name, 96, L"\tex_%08x_%ux%u.dxt%d", (uint32_t)(uintptr_t)r, desc.Width, desc.Height, desc.Format == D3DFMT_DXT1 ? 1 : desc.Format == D3DFMT_DXT3 ? 3 : 5);
+        swprintf(name, 96, L"\\tex_%08x_%ux%u.dxt%d", (uint32_t)(uintptr_t)r, desc.Width, desc.Height, desc.Format == D3DFMT_DXT1 ? 1 : desc.Format == D3DFMT_DXT3 ? 3 : 5);
         FILE *fp = _wfopen((g_cfg.screenshot_dir + name).c_str(), L"wb");
         if (fp) {
             uint32_t rows = (desc.Height + 3) / 4;
@@ -1976,7 +1976,7 @@ bool begin_draw(DrawCtx &ctx, uint32_t xprim)
     host3d::begin_scene();
     g_shader_later = false; // set by a shader this draw needs that compiles on the thread (compile_now_or_later)
     // Fixed-function draws get a generated stage shader too (d3d/ffp_ps.cpp); the host's own fixed-function pixel
-    // pipeline (D3D9On12) dropped alpha modulation on pass-through stages (docs/04 搂3.9). --host-ffp keeps it.
+    // pipeline (D3D9On12) dropped alpha modulation on pass-through stages (docs/04 §3.9). --host-ffp keeps it.
     uint32_t vsh = g_st.vertex_shader;
     bool fvf_vs = vs_is_fvf(vsh);
     // Point sprites (points drawn with POINTSPRITEENABLE; other primitives with it on are drawn as before): the stage
@@ -1985,7 +1985,7 @@ bool begin_draw(DrawCtx &ctx, uint32_t xprim)
     bool sprite_points = render_state()[XRS_POINTSPRITEENABLE] && xprim == XPT_POINTLIST;
     g_ffp_sprite_tc = sprite_points;
     g_sprite_tc = sprite_points && fvf_vs && vsh && !((vsh >> 8) & 0xF);
-    if (sprite_points && !fvf_vs) { // not seen in Ninja Gaiden Black so far: noted, to know if AMD needs more (docs/04 搂3.30)
+    if (sprite_points && !fvf_vs) { // not seen in Ninja Gaiden Black so far: noted, to know if AMD needs more (docs/04 §3.30)
         static bool noted;
         if (!noted) {
             noted = true;
@@ -2548,7 +2548,7 @@ const uint8_t *stream_data(uint32_t stream)
 // Ninja Gaiden 2004's HUD emblem onto its texture's transparent top row near the chapter-3 airship (the user,
 // 2026-11-02; run/r827). cfg:rhwtexmat:1 applies the game's matrix as before (comparison). Ninja Gaiden Black copies the back buffer
 // (720x480 linear) into its 512x512 snapshot and the depth buffer into its 256x256 glow source with XYZRHW quads
-// addressed 0..720 x 0..480; through the stage transform both came out as one flat colour (docs/04 搂3.8).
+// addressed 0..720 x 0..480; through the stage transform both came out as one flat colour (docs/04 §3.8).
 struct RhwTexScale {
     uint32_t off; // byte offset of the 2-float set in the vertex
     float m[6];   // u' = u*m0 + v*m1 + m2, v' = u*m3 + v*m4 + m5
@@ -3481,7 +3481,7 @@ const uint8_t *scale_rhw(const DrawCtx &ctx, const void *data, uint32_t first, u
 
 // Lines. The Xbox rasterizes its lines D3DRS_LINEWIDTH pixels wide at 720x480; a host line is one pixel at the
 // render scale, so Ninja Gaiden Black's sparks (2-vertex XYZ|DIFFUSE line strips, additive, FUN_00318410) came
-// out hair-thin (docs/04 搂3.9). Untextured line primitives are projected on the CPU with the game's matrices and
+// out hair-thin (docs/04 §3.9). Untextured line primitives are projected on the CPU with the game's matrices and
 // drawn as screen-space quads LINEWIDTH x the render scale wide; anything else falls through to the host line.
 bool draw_wide_lines(const DrawCtx &ctx, uint32_t xprim, uint32_t count, const void *data, uint32_t stride)
 {

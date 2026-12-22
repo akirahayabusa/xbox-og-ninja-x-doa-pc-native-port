@@ -887,7 +887,26 @@ const char *d3d_error_name(HRESULT hr)
     }
     return "an unlisted error";
 }
+
+const char kLessVideoMemoryZh[] = "显存不足。请关闭其他占用显卡的程序，或在启动器的「图形」页调低渲染倍数和抗锯齿后再试。\n";
+const char kLessVideoMemoryEn[] = "Out of video memory. Close other programs using the graphics card, or lower the render scale and "
+                                  "anti-aliasing on the launcher's Graphics page, and try again.\n";
 } // namespace
+
+std::string target_failure_text(unsigned w, unsigned h, HRESULT hr)
+{
+    char code[24], size[32];
+    snprintf(code, sizeof code, "0x%08lX", (unsigned long)hr);
+    snprintf(size, sizeof size, "%ux%u", w, h);
+    const std::string what = std::string(code) + " (" + d3d_error_name(hr) + ")";
+    const bool memory = hr == D3DERR_OUTOFVIDEOMEMORY || hr == E_OUTOFMEMORY;
+    return "显卡无法创建 " + std::string(size) + " 的画面缓冲，游戏不能继续。\n结果：" + what + "\n\n" +
+           (memory ? kLessVideoMemoryZh : "请重新启动游戏；若仍出现，请更新显卡驱动，或在启动器的「图形」页调低渲染倍数。\n") +
+           "\n日志：hayabusa.log\n\n---\n\nThe graphics card could not make a " + size + " picture buffer, so the game cannot go on.\nResult: " + what +
+           "\n\n" + (memory ? kLessVideoMemoryEn : "Start the game again; if it comes back, update the graphics driver or lower the render "
+                                                  "scale on the launcher's Graphics page.\n") +
+           "\nLog: hayabusa.log";
+}
 
 // The message for a player when the first device could not be made (Direct3D_CreateDevice then stops the game rather
 // than let it run on without one: a Wine without the 32-bit graphics libraries crashed at the first Clear, 2026-11-18).
@@ -955,9 +974,8 @@ std::string device_failure_text()
         en += "Windows' Direct3D 9 is not available. Reinstall or update the graphics driver; if this is a Remote Desktop session, "
               "run the game on the PC itself.\n";
     } else if ((unsigned long)f.hr_hw == 0x8876017Cul || (unsigned long)f.hr_sw == 0x8876017Cul) {
-        zh += "显存不足。请关闭其他占用显卡的程序，或在启动器的「图形」页调低渲染倍数和抗锯齿后再试。\n";
-        en += "Out of video memory. Close other programs using the graphics card, or lower the render scale and anti-aliasing "
-              "on the launcher's Graphics page, and try again.\n";
+        zh += kLessVideoMemoryZh;
+        en += kLessVideoMemoryEn;
     } else {
         zh += "请更新或重新安装显卡驱动（从显卡厂商官网下载）；笔记本请确认独立显卡没有被禁用；在远程桌面中运行时，请改在本机上运行。\n";
         en += "Update or reinstall the graphics driver (from the card maker's site); on a laptop, check that the graphics card is "

@@ -770,7 +770,9 @@ void error_box(const std::string &text)
     std::wstring title = L"XBOX OG NINJA x DOA";
     if (const StubProgram *p = this_program())
         if (p->exe) title = widen(std::string(p->exe).substr(0, std::string(p->exe).rfind('.'))); // the game's own name
-    MessageBoxW(nullptr, w.c_str(), title.c_str(), MB_OK | MB_ICONERROR);
+    // The game ends after it: its window goes first, or the message would lie behind it, unseen in fullscreen
+    if (HWND game = host3d::window()) ShowWindowAsync(game, SW_HIDE);
+    MessageBoxW(nullptr, w.c_str(), title.c_str(), MB_OK | MB_ICONERROR | MB_TOPMOST | MB_SETFOREGROUND);
 }
 
 bool player_chinese()

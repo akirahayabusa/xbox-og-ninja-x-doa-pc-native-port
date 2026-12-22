@@ -91,7 +91,8 @@ void destroy(Resource *r)
 
 // ---- creation ----
 
-// Fill Format/Size for a new pixel container and allocate its data. Returns the data size.
+// Fill Format/Size for a new pixel container and allocate its data. Returns the data size, 0 when there is no memory for it:
+// the creating function then returns no resource, and the library returns 0x8007000E, E_OUTOFMEMORY (Dead or Alive 3 US 0x1B4C07).
 static uint32_t init_pixel_container(PixelContainer *t, uint32_t Width, uint32_t Height, uint32_t Depth, uint32_t *Levels,
                                      uint32_t Format, bool cube, bool volume)
 {
@@ -115,8 +116,9 @@ static uint32_t init_pixel_container(PixelContainer *t, uint32_t Width, uint32_t
     uint32_t last = texture_level_offset(t, cube ? 5 : 0, *Levels - 1, &pitch, &w, &h);
     uint32_t bytes = last + pitch * (fi.compressed ? (h + 3) / 4 : h);
     if (volume) bytes = last + (bytes - last) * std::max(1u, Depth >> (*Levels - 1)); // last counts the other levels' depths
-    t->Data = xk::MmGetPhysicalAddress(alloc_data(bytes));
-    return bytes;
+    void *data = alloc_data(bytes);
+    t->Data = data ? xk::MmGetPhysicalAddress(data) : 0;
+    return data ? bytes : 0;
 }
 
 Resource *__stdcall D3DDevice_CreateTexture2(uint32_t Width, uint32_t Height, uint32_t Depth, uint32_t Levels, uint32_t Usage,
@@ -126,6 +128,10 @@ Resource *__stdcall D3DDevice_CreateTexture2(uint32_t Width, uint32_t Height, ui
     t->Common = 1 | (RTYPE_TEXTURE << COMMON_TYPE_SHIFT) | COMMON_D3DCREATED;
     uint32_t levels = Levels;
     uint32_t bytes = init_pixel_container(t, Width, Height, Depth, &levels, Format, ResourceType == 5, ResourceType == 4);
+    if (!bytes) {
+        xk::ExFreePool(t);
+        return nullptr;
+    }
     DTRACE("%ux%ux%u, levels %u, usage 0x%x, %s, type %u) -> %p (data 0x%x, 0x%x bytes", Width, Height, Depth, Levels, Usage,
            format_info(Format).name, ResourceType, t, t->Data, bytes);
     return t;
@@ -139,16 +145,22 @@ Surface *__stdcall D3D_CreateSurface2(uint32_t Width, uint32_t Height, uint32_t 
     s->Parent = nullptr;
     uint32_t levels = 1;
     uint32_t bytes = init_pixel_container(s, Width, Height, 1, &levels, Format, false, false);
+    if (!bytes) {
+        xk::ExFreePool(s);
+        return nullptr;
+    }
     DTRACE("%ux%u, usage 0x%x, %s) -> %p (data 0x%x, 0x%x bytes", Width, Height, Usage, format_info(Format).name, s, s->Data, bytes);
     return s;
 }
 
 Resource *__stdcall D3DDevice_CreateVertexBuffer2(uint32_t Length)
 {
+    void *data = alloc_data(Length);
+    if (!data) return nullptr;
     auto *vb = (Resource *)xk::ExAllocatePoolWithTag(sizeof(Resource), 'BVX');
     vb->Common = 1 | (RTYPE_VERTEXBUFFER << COMMON_TYPE_SHIFT) | COMMON_D3DCREATED;
     vb->Lock = 0;
-    vb->Data = xk::MmGetPhysicalAddress(alloc_data(Length));
+    vb->Data = xk::MmGetPhysicalAddress(data);
     DTRACE("%u) -> %p (", Length, vb);
     return vb;
 }
@@ -167,9 +179,11 @@ Resource *__stdcall D3DDevice_CreateIndexBuffer2(uint32_t Length)
 // 0x160530: Size 0..3 = 256, 128, 64, 32 colours, kept in the header's two top bits
 Resource *__stdcall D3DDevice_CreatePalette2(uint32_t Size)
 {
+    void *data = alloc_data(1024u >> (Size & 3));
+    if (!data) return nullptr;
     auto *pal = (Resource *)xk::ExAllocatePoolWithTag(sizeof(Resource), 'laPX');
     pal->Common = 1 | (RTYPE_PALETTE << COMMON_TYPE_SHIFT) | COMMON_D3DCREATED | Size << 30;
-    pal->Data = xk::MmGetPhysicalAddress(alloc_data(1024u >> (Size & 3)));
+    pal->Data = xk::MmGetPhysicalAddress(data);
     pal->Lock = 0;
     DTRACE("%u) -> %p (", Size, pal);
     return pal;

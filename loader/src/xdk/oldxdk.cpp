@@ -174,14 +174,14 @@ HRESULT __stdcall CreateTexture(uint32_t Width, uint32_t Height, uint32_t Levels
                                 Resource **ppTexture)
 {
     *ppTexture = D3DDevice_CreateTexture2(Width, Height, 1, Levels, Usage, Format, 3); // D3DRTYPE_TEXTURE
-    return D3D_OK;
+    return *ppTexture ? D3D_OK : E_OUTOFMEMORY;
 }
 
 HRESULT __stdcall CreateVolumeTexture(uint32_t Width, uint32_t Height, uint32_t Depth, uint32_t Levels, uint32_t Usage,
                                       uint32_t Format, uint32_t Pool, Resource **ppVolumeTexture)
 {
     *ppVolumeTexture = D3DDevice_CreateTexture2(Width, Height, Depth, Levels, Usage, Format, 4); // D3DRTYPE_VOLUMETEXTURE
-    return D3D_OK;
+    return *ppVolumeTexture ? D3D_OK : E_OUTOFMEMORY;
 }
 
 HRESULT __stdcall VertexBuffer_Lock(Resource *pThis, uint32_t OffsetToLock, uint32_t SizeToLock, uint8_t **ppbData, uint32_t Flags)

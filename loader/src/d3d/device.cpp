@@ -150,13 +150,19 @@ const DisplayMode kModes[] = {
     {720, 480, 60, 0x020, XFMT_LIN_X1R5G5B5},
 };
 
+// nullptr: the console's memory is used up
 Surface *make_surface(uint32_t width, uint32_t height, uint32_t xfmt)
 {
     const FormatInfo &fi = format_info(xfmt);
     uint32_t pitch = ((width * fi.bpp / 8) + 63) & ~63u;
-    auto *s = (Surface *)xk::ExAllocatePoolWithTag(sizeof(Surface), 'fruS');
-    memset(s, 0, sizeof *s);
     void *mem = xk::MmAllocateContiguousMemoryEx(pitch * height, 0, 0xFFFFFFFF, 0x1000, PAGE_READWRITE);
+    if (!mem) return nullptr;
+    auto *s = (Surface *)xk::ExAllocatePoolWithTag(sizeof(Surface), 'fruS');
+    if (!s) {
+        xk::MmFreeContiguousMemory(mem);
+        return nullptr;
+    }
+    memset(s, 0, sizeof *s);
     s->Common = 1 | (RTYPE_SURFACE << COMMON_TYPE_SHIFT) | COMMON_D3DCREATED | COMMON_VIDEOMEMORY;
     s->Data = xk::MmGetPhysicalAddress(mem);
     s->Format = 1 | (xfmt << FMT_FORMAT_SHIFT) | (2u << FMT_DIMENSION_SHIFT) | (1u << FMT_MIPMAP_SHIFT);
@@ -338,7 +344,13 @@ HostRT &host_rt_at(uint32_t data, uint32_t w, uint32_t h)
         w = (uint32_t)lroundf(w * rt.sx);
         h = (uint32_t)lroundf(h * rt.sy);
         int64_t t0 = perf::g_detail ? perf::det_now() : 0; // --hitch-detail: how long making it took
-        host3d::dev()->CreateTexture(w, h, 1, D3DUSAGE_RENDERTARGET, D3DFMT_A8R8G8B8, D3DPOOL_DEFAULT, &rt.tex, nullptr);
+        const HRESULT made = host3d::dev()->CreateTexture(w, h, 1, D3DUSAGE_RENDERTARGET, D3DFMT_A8R8G8B8, D3DPOOL_DEFAULT, &rt.tex, nullptr);
+        if (FAILED(made)) { // the game cannot draw without it (the null texture crashed it here without a reason given)
+            logf("[d3d] render target texture %ux%u for surface data 0x%08x: failed 0x%08lx", w, h, data, made);
+            error_box(host3d::target_failure_text(w, h, made));
+            request_exit(3, "a render target could not be made");
+            pass::stop_here();
+        }
         rt.w = w;
         rt.h = h;
         IDirect3DSurface9 *surf = nullptr;
@@ -2051,6 +2063,7 @@ HRESULT __stdcall Direct3D_CreateDevice(uint32_t Adapter, uint32_t DeviceType, u
         if (pp->EnableAutoDepthStencil)
             g_depthbuffer = make_surface(g_width, g_height, z_fmt);
         g_frontbuffer = make_surface(g_width, g_height, bb_fmt);
+        if (!g_backbuffer || !g_frontbuffer || (pp->EnableAutoDepthStencil && !g_depthbuffer)) return E_OUTOFMEMORY;
     }
     set_multisample(pp);
     dev_field<Surface *>(DEV_RENDERTARGET) = g_backbuffer;
@@ -4291,6 +4304,7 @@ HRESULT __stdcall D3DDevice_PersistDisplay()
     static Surface *kept;
     if (!g_frontbuffer) return 0x80004005; // E_FAIL, as the library without a picture
     if (!kept) kept = make_surface(g_width, g_height, XFMT_LIN_A8R8G8B8);
+    if (!kept) return E_OUTOFMEMORY;
     D3DDevice_CopyRects(g_frontbuffer, nullptr, 0, kept, nullptr);
     HostRT &h = host_rt(kept);
     IDirect3DTexture9 *small_rt = scratch_rt(g_width, g_height);

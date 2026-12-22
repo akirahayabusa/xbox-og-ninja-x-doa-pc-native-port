@@ -101,6 +101,11 @@ void take(const D3DPRESENTSTATS &st)
     }
     if (st.PresentCount == g.last_pc) return;
     const UINT ids = st.PresentCount - g.last_pc, refs = st.PresentRefreshCount - g.last_prc;
+    if (ids > kRing) { // a count that went back, or a gap longer than what is kept: from here on again
+        g.last_pc = st.PresentCount;
+        g.last_prc = st.PresentRefreshCount;
+        return;
+    }
     m.shown++;
     // A display without a fixed refresh (G-SYNC / FreeSync) does not count its refreshes as it shows frames: counted so,
     // 1400-2200 Presents a minute came out "never shown" on the RTX 3060 at 60 Hz with G-SYNC while a capture saw none lost
