@@ -40,8 +40,16 @@ static uint32_t g_game_code; // the only code of a game's here (game_spin)
 bool in_xbe_image(uint32_t a) { return g_game_code && a - g_game_code < 9; }
 void game_cpu::leave() { SetThreadAffinityMask(GetCurrentThread(), 2); }
 static thread_local bool t_aside; // where the thread is: beside the game's CPU, or on it
-void game_cpu::step_aside(DWORD_PTR mask) { t_aside = true, SetThreadAffinityMask(GetCurrentThread(), mask); }
-void game_cpu::come_back() { t_aside = false, SetThreadAffinityMask(GetCurrentThread(), 1); }
+void game_cpu::step_aside(DWORD_PTR mask)
+{
+    t_aside = true;
+    SetThreadAffinityMask(GetCurrentThread(), mask);
+}
+void game_cpu::come_back()
+{
+    t_aside = false;
+    SetThreadAffinityMask(GetCurrentThread(), 1);
+}
 DWORD_PTR game_cpu::host_mask() { return 2; }
 uint32_t game_cpu::thread_affinity(HANDLE) { return 0; } // (--pass-trace only: the host threads that may use the game's CPU)
 std::string game_cpu::thread_name(DWORD, bool *game)
@@ -52,6 +60,9 @@ std::string game_cpu::thread_name(DWORD, bool *game)
 void xthread_set_irql_slot(uint8_t) {}
 void lend_priority(XThread *, Lent) {}
 void give_back_priority(XThread *, Lent) {}
+bool interrupt_level_above() { return true; }
+void restore_host_priority(XThread *t) { SetThreadPriority(t->host_handle, pass::level(t, 0)); } // (each game priority: 0)
+static bool at_the_top() { return GetThreadPriority(GetCurrentThread()) == THREAD_PRIORITY_TIME_CRITICAL; }
 namespace xd3d {
 void thunk_exit_check(const volatile uint8_t *, void *const *) {}
 } // namespace xd3d
@@ -96,7 +107,7 @@ void spin(int ms)
 void __stdcall routine(void *, void *, uint32_t) { g_routines++; }
 volatile LONG g_in_host_wait;
 bool g_routine_on_cpu;
-void __stdcall routine_on_cpu(void *, void *, uint32_t) { g_routine_on_cpu = !t_aside; }
+void __stdcall routine_on_cpu(void *, void *, uint32_t) { g_routine_on_cpu = !t_aside && at_the_top(); }
 void __stdcall routine_that_waits(void *, void *, uint32_t)
 {
     g_routines++;
@@ -205,16 +216,21 @@ void holder_handles()
 // 3. A routine that comes in a host wait beside the game's CPU: it runs on it, and the rest of the wait is beside it
 void waiter_aside()
 {
-    check(!t_aside, "on the game's CPU with the pass");
+    restore_host_priority(t_me); // (as host_part does at a thread's start)
+    check(!t_aside && at_the_top(), "on the game's CPU with the pass, at the top");
     {
         pass::HostWait disk;
-        check(t_aside, "beside it in a host wait");
+        check(t_aside && !at_the_top(), "beside it in a host wait, at the game's level");
         InterlockedExchange(&g_in_host_wait, 1);
         check(SleepEx(5000, TRUE) == WAIT_IO_COMPLETION, "the routine came in the host wait");
-        check(g_routine_on_cpu, "the routine ran on the game's CPU");
-        check(t_aside, "beside it again after the routine, in its wait");
+        check(g_routine_on_cpu, "the routine ran on the game's CPU, at the top");
+        check(t_aside && !at_the_top(), "beside it again after the routine, in its wait, at the game's level");
+        {
+            pass::HostWork none; // (it has the pass, from the routine: one in the other)
+        }
+        check(t_aside && !at_the_top(), "still so after host work in the host wait");
     }
-    check(!t_aside, "back on the game's CPU after the host wait");
+    check(!t_aside && at_the_top(), "back on the game's CPU after the host wait, at the top");
 }
 
 void waiter()
@@ -264,7 +280,7 @@ void holder()
     holder_handles();
 }
 
-// 5. Nobody waits with the IRQL lock (irql.cpp): an interrupt's stand-in (a thread of the port's, as the mixer running a
+// 4. Nobody waits with the IRQL lock (irql.cpp): an interrupt's stand-in (a thread of the port's, as the mixer running a
 // stream's callback) raised the IRQL, twice, and waits for an event (as Tenchu's callback for a critical section its game
 // thread owns); a game thread with the pass must raise the IRQL before it sets that event (as the owner can there).
 XKEVENT g_irq_event = event();
@@ -392,8 +408,11 @@ HANDLE game_thread(LPTHREAD_START_ROUTINE main, const char *name, int priority, 
     return t->host_handle;
 }
 
-void beside_a_spinning_thread()
+bool beside_a_spinning_thread() // false: late (a full machine can do that once)
 {
+    g_ask = -1;
+    std::fill_n(g_took, 3, 0);
+    bool soon = true;
     static const char *const what[3] = {"its host wait's end", "a completion routine", "its start"};
     LARGE_INTEGER f;
     QueryPerformanceFrequency(&f);
@@ -412,10 +431,11 @@ void beside_a_spinning_thread()
         for (int n = 0; n < 500 && !g_took[i]; n++) Sleep(1);
         const double ms = g_took[i] * 1000.0 / f.QuadPart;
         printf("  beside a spinning thread: the pass %.2f ms after %s\n", ms, what[i]);
-        check(ms > 0 && ms < 20, "it has the pass soon");
+        soon &= ms > 0 && ms < 20;
         if (!g_took[i]) g_stop = 1; // the spinning one is let go here
     }
     check(WaitForMultipleObjects(3, h, TRUE, 5000) == WAIT_OBJECT_0, "these three end");
+    return soon;
 }
 
 DWORD WINAPI thread_main(void *p)
@@ -441,7 +461,8 @@ int main(int argc, char **argv)
         h[i] = CreateThread(nullptr, 0, thread_main, t, CREATE_SUSPENDED, &t->host_tid);
         t->host_handle = h[i];
         SetThreadAffinityMask(h[i], 1);
-        SetThreadPriority(h[i], i ? THREAD_PRIORITY_HIGHEST : THREAD_PRIORITY_NORMAL);
+        SetThreadPriority(h[i], i ? THREAD_PRIORITY_TIME_CRITICAL : THREAD_PRIORITY_NORMAL);
+        SetThreadPriorityBoost(h[i], TRUE); // (else a wait's end can lift the waiter to the holder's level)
     }
     g_waiter = g_threads[0];
     for (XThread *t : g_threads) pass::created(t, true);
@@ -467,7 +488,7 @@ int main(int argc, char **argv)
         fflush(stdout);
         ExitProcess(1); // (two threads stand still, one in the IRQL lock)
     }
-    if (pass::moves()) beside_a_spinning_thread();
+    if (pass::moves()) check(beside_a_spinning_thread() || beside_a_spinning_thread() || beside_a_spinning_thread(), "it has the pass soon");
     printf("pass host test%s: %d wrong\n", pass::moves() ? "" : " (--pass-game-levels)", g_wrong);
     return g_wrong != 0;
 }

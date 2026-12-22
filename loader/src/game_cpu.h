@@ -18,5 +18,6 @@ void come_back();
 DWORD_PTR host_mask(); // the CPUs beside the game's (0: there are none, or no game's CPU)
 // A thread's affinity mask (0: unknown), and its name: a game thread's own, else its description or the module it started in
 uint32_t thread_affinity(HANDLE thread);
+int thread_priority(HANDLE thread); // the one Windows runs it at now, 1 to 31 (0: unknown)
 std::string thread_name(DWORD tid, bool *game);
 } // namespace game_cpu

@@ -20,6 +20,8 @@ namespace pass {
 bool g_on;
 volatile uint8_t g_switch_due;
 DWORD_PTR g_aside_mask;
+std::atomic<uint32_t> g_moves[kMoves];
+static int g_top_level; // Windows' level for the thread on the game's CPU (0: each keeps the game's; start)
 
 namespace {
 
@@ -217,9 +219,20 @@ DWORD WINAPI host_threads_thread(void *) // --pass-trace
 {
     game_cpu::leave();
     std::vector<DWORD> seen;
-    for (;;) {
+    uint32_t before[kMoves] = {}, most[kMoves] = {}, sum[kMoves] = {};
+    for (uint32_t n = 1;; n++) {
         find_host_threads(seen);
         Sleep(250);
+        if (n % 4) continue;
+        for (int i = 0; i < kMoves; i++) { // in this second
+            const uint32_t all = g_moves[i], now = all - std::exchange(before[i], all);
+            most[i] = std::max(most[i], now), sum[i] += now;
+        }
+        if (n % 40) continue;
+        logf("[pass] off the game's CPU a second, on average (at most) over 10 s: host waits %u (%u), host work %u (%u), alertable "
+             "waits %u (%u), device interrupts %u (%u)", sum[0] / 10, most[0], sum[1] / 10, most[1], sum[2] / 10, most[2], sum[3] / 10, most[3]);
+        std::fill_n(most, (int)kMoves, 0u);
+        std::fill_n(sum, (int)kMoves, 0u);
     }
 }
 
@@ -255,9 +268,23 @@ struct {
 // - until it has the pass again: it takes g_lock, says that it is ready and waits aside, and comes back before any code
 //   of the game's.
 // pass_aside counts the nested ones, only the outermost moves. --pass-game-levels: they stay, as before.
-void aside(XThread *me)
+void aside(XThread *me, Move why)
 {
-    if (moves() && !me->pass_aside++) game_cpu::step_aside(g_aside_mask);
+    if (!moves() || me->pass_aside++) return;
+    count_move(why);
+    game_cpu::step_aside(g_aside_mask);
+}
+
+// On the game's CPU a thread of the game's is at the top, where no other program's normal work and no thread of the port's
+// but the interrupts' keeps it from running: the rules chose it. All others of the game's are asleep there, stopped, or
+// aside. Beside it, once the pass is given up, it has the level the game gave it, as without the scheduler: the host's work
+// must not press the port's other threads. It is at the top again before it says that it is ready, so that it is not
+// late for the pass on a full machine. Each thread sets its own level, never in g_lock.
+void set_low(XThread *me, bool low)
+{
+    if (!g_top_level || me->pass_low == low || me->pass_aside > 1) return; // (> 1: the outer one's work goes on)
+    me->pass_low = low;
+    restore_host_priority(me);
 }
 
 void back(XThread *me) // it has the pass
@@ -301,8 +328,9 @@ void finish(XThread *me, bool wait, bool alertable = false)
     g_switch_due = g_rules.standby != nullptr;
     const bool interrupt = g_switch_due && !holds(me); // else its own call's end does it
     LeaveCriticalSection(&g_lock);
-    const bool away = wait && alertable && !me->pass.foreign && runs != &me->pass; // apc_entry needs a CPU to begin
-    if (away) aside(me);
+    // apc_entry needs a CPU to begin. (Such a wait does last: only the one that runs is let go below, and this one does not)
+    const bool away = wait && alertable && !me->pass.foreign && runs != &me->pass;
+    if (away) aside(me, kMoveAlertable);
     const auto go = [&](PassThread *t) {
         if (g_cfg.pass_trace) {
             thread_of(t)->pass_given = now_100ns();
@@ -661,7 +689,9 @@ void __stdcall apc_entry(void *context, void *iosb, uint32_t reserved)
     delete (Apc *)context;
     XThread *me = xthread_current();
     uint8_t aside_n = 0; // its wait is beside the game's CPU (aside): the routine is the game's code
+    const bool low = me->pass_low;
     if (!me->pass.foreign) {
+        if (low) set_low(me, false);
         // In a wait of finish() the event is owed even where the rules gave it the pass already: Windows can end the wait
         // for this routine long before the thread has the CPU. Left set, it would end a later wait without the pass
         lock();
@@ -679,7 +709,8 @@ void __stdcall apc_entry(void *context, void *iosb, uint32_t reserved)
     a.routine(a.context, iosb, reserved);
     me->pass.status = status;
     if (aside_n) { // back to its wait
-        aside(me);
+        aside(me, kMoveAlertable);
+        if (low) set_low(me, true);
         me->pass_aside = aside_n;
     }
 }
@@ -727,6 +758,9 @@ bool start()
     }
     if (g_cfg.pass_trace) g_rules.clock = now_100ns;
     if (!g_cfg.pass_game_levels) g_aside_mask = game_cpu::host_mask();
+    // Under the interrupts' level, which is over TIME_CRITICAL only with the multimedia scheduler (enter_interrupt_level).
+    // Without it (Wine) they are at TIME_CRITICAL, 15, and HIGHEST is below: 10, or 12 "ahead of other programs"
+    if (g_aside_mask) g_top_level = interrupt_level_above() ? THREAD_PRIORITY_TIME_CRITICAL : THREAD_PRIORITY_HIGHEST;
     g_charged = now_100ns();
     g_on = true;
     xd3d::thunk_exit_check(&g_switch_due, &g_check_saved);
@@ -736,9 +770,14 @@ bool start()
     CloseHandle(p);
     if (g_cfg.pass_check) CloseHandle(CreateThread(nullptr, 0, check_thread, nullptr, 0, nullptr));
     if (g_cfg.pass_trace) CloseHandle(CreateThread(nullptr, 0, host_threads_thread, nullptr, 0, nullptr));
-    logf("[pass] the game's threads run by the console's rules, one at a time (--pass-scheduler)");
+    logf("[pass] the game's threads run by the console's rules, one at a time (--pass-scheduler), %s",
+         !g_top_level ? "at the game's levels"
+         : g_top_level == THREAD_PRIORITY_TIME_CRITICAL ? "the one that runs at the top, below the interrupts"
+                                                        : "the one that runs at HIGHEST (no level above TIME_CRITICAL here)");
     return true;
 }
+
+int level(const XThread *t, int games) { return g_top_level && !t->pass.foreign && !t->pass_low ? g_top_level : games; }
 
 bool starts_aside(XThread *t)
 {
@@ -751,6 +790,7 @@ void created(XThread *t, bool suspended)
 {
     XThread *me = xthread_current_or_null();
     go_event(t);
+    if (g_top_level) SetThreadPriorityBoost(t->host_handle, TRUE); // Windows' boosts could lift it to the interrupts' level
     enter(me);
     g_rules.create(&t->pass, suspended);
     ResumeThread(t->host_handle); // before the creator can lose the pass to it: Windows' part of its start, then wait_first
@@ -769,7 +809,7 @@ void wait_first(XThread *t)
 
 void ended(XThread *t) // (on t itself)
 {
-    aside(t); // for Windows' part of its end, for good
+    aside(t, kMoveEnd); // for Windows' part of its end, for good
     lock();
     if (holds(t)) g_rules.end();
     finish(nullptr, false);
@@ -789,16 +829,18 @@ HostWork::HostWork() : me_(nullptr)
     XThread *me = xthread_current_or_null();
     if (!holds(me) || me->irql >= 2 || me->pass_host_work) return;
     me_ = me;
-    aside(me);
+    aside(me, kMoveWork);
     lock();
     me->pass_host_work = true;
     g_rules.dispatch();
     finish(nullptr, false);
+    set_low(me, true);
 }
 
 HostWork::~HostWork()
 {
     if (!me_) return;
+    set_low(me_, false);
     lock();
     me_->pass_host_work = false;
     if (holds(me_)) finish_call(me_);
@@ -812,15 +854,17 @@ HostWait::HostWait(int inc) : increment(inc), me_(nullptr)
     XThread *me = xthread_current_or_null();
     if (!holds(me) || me->irql >= 2) return;
     me_ = me;
-    aside(me);
+    aside(me, kMoveWait);
     lock();
     g_rules.wait_host();
     finish(nullptr, false);
+    set_low(me, true);
 }
 
 HostWait::~HostWait()
 {
     if (!me_) return;
+    set_low(me_, false);
     lock();
     const bool wait = !holds(me_); // a completion routine may have brought the pass back (apc_entry)
     if (wait) g_rules.wake(&me_->pass, 0, increment);

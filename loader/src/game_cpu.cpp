@@ -27,19 +27,28 @@ DWORD_PTR host_mask()
 void step_aside(DWORD_PTR mask) { SetThreadAffinityMask(GetCurrentThread(), mask); }
 void come_back() { SetThreadAffinityMask(GetCurrentThread(), g_game_cpu); }
 
-uint32_t thread_affinity(HANDLE h)
+namespace {
+
+struct Tbi { // THREAD_BASIC_INFORMATION
+    LONG exit_status;
+    void *teb;
+    void *pid, *tid;
+    ULONG_PTR affinity;
+    LONG priority, base_priority;
+};
+
+Tbi basic_information(HANDLE h) // zeros: unknown
 {
-    struct Tbi {
-        LONG exit_status;
-        void *teb;
-        void *pid, *tid;
-        ULONG_PTR affinity;
-        LONG priority, base_priority;
-    } tbi = {};
+    Tbi tbi = {};
     using Query = LONG(NTAPI *)(HANDLE, int, void *, ULONG, ULONG *);
     static auto query = (Query)GetProcAddress(GetModuleHandleW(L"ntdll.dll"), "NtQueryInformationThread");
-    return query && query(h, 0 /* ThreadBasicInformation */, &tbi, sizeof tbi, nullptr) >= 0 ? (uint32_t)tbi.affinity : 0;
+    return query && query(h, 0 /* ThreadBasicInformation */, &tbi, sizeof tbi, nullptr) >= 0 ? tbi : Tbi();
 }
+
+} // namespace
+
+uint32_t thread_affinity(HANDLE h) { return (uint32_t)basic_information(h).affinity; }
+int thread_priority(HANDLE h) { return basic_information(h).priority; }
 
 std::string thread_name(DWORD tid, bool *game)
 {

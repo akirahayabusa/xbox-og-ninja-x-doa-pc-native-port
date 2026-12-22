@@ -63,7 +63,10 @@ void xthread_lower_irql(uint8_t new_irql)
 // its stream (voice.cpp obj_flush), which only raises and lowers the IRQL here, on the game's CPU as before
 DeviceInterrupt::DeviceInterrupt(uint8_t irql) : moved_(xthread_current()->device_interrupts)
 {
-    if (moved_) game_cpu::come_back(); // first: the routine runs on the game's CPU, as the console's does between its threads
+    if (moved_) { // first: the routine runs on the game's CPU, as the console's does between its threads
+        pass::count_move(pass::kMoveInterrupt);
+        game_cpu::come_back();
+    }
     old_ = xthread_raise_irql(irql);
 }
 

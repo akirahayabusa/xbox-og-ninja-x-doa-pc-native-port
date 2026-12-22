@@ -12,6 +12,7 @@
 
 #include "kernel/xboxkrnl.h"
 
+#include <atomic>
 #include <vector>
 
 struct XThread;
@@ -23,6 +24,10 @@ extern volatile uint8_t g_switch_due; // another thread should take over at the 
 inline bool on() { return g_on; }
 extern DWORD_PTR g_aside_mask; // the CPUs beside the game's, for what is not the game's code (0: threads stay where they are)
 inline bool moves() { return g_on && g_aside_mask; }
+enum Move { kMoveWait, kMoveWork, kMoveAlertable, kMoveInterrupt, kMoveEnd, kMoves };
+extern std::atomic<uint32_t> g_moves[kMoves]; // --pass-trace: the times a thread left the game's CPU, by what for
+inline void count_move(Move why) { g_moves[why].fetch_add(1, std::memory_order_relaxed); }
+int level(const XThread *t, int games); // Windows' level for the thread; `games`: the one the game's priority gives it
 
 bool start(); // --pass-scheduler; false: not possible here (logged)
 

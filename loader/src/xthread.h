@@ -67,6 +67,7 @@ struct XThread {
     bool pass_owed = false;   // it waits for pass_go: each time it gets the pass then, the event is set once, and taken once
     bool pass_frozen = false; // it lost the pass in the middle of the game's code: suspended there until it has it again
     bool pass_host_work = false; // in a pass::HostWork (under the scheduler's lock): it may lose the pass and work on
+    std::atomic<bool> pass_low{false}; // there, and has given up the pass: at the level the game gave it (pass::level)
     uint8_t pass_aside = 0;   // beside the game's CPU for the host's work: how many of those it is in (kernel/pass.cpp aside)
     uint32_t pass_floor = 0;  // its stack where the game's code began (--pass-check)
     // Its waits so far, and whether a read it started is done and waits for one of them to be told (kernel/k_file.cpp
@@ -95,6 +96,7 @@ bool strict_thread_order(); // the game relies on the console's thread order and
 int host_priority(int32_t xbox_increment); // the host's level for an Xbox base priority increment (kernel/k_thread.cpp)
 void restore_host_priority(XThread *t);    // the host's level it should have now
 void enter_interrupt_level();              // the calling thread does a console interrupt's work: above every game thread
+bool interrupt_level_above();              // can that be above THREAD_PRIORITY_TIME_CRITICAL here (tried out)
 void device_interrupt_thread();            // the calling thread of the port's calls a device's interrupt routines
 // A lock of the port's own (the console has none there) held by a game thread of a low priority: waiting for it must not
 // let the threads between the two run. The waiter calls lend_priority(holder) before it sleeps and give_back_priority of the

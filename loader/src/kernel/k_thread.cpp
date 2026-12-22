@@ -167,6 +167,25 @@ void enter_interrupt_level() // (xthread.h)
              xthread_current()->name, GetLastError());
 }
 
+// The registration raises a thread at once: from 15 to 24, measured on Windows 11 26300 (docs/49 §12.15)
+bool interrupt_level_above() // (xthread.h)
+{
+    const auto look = [](void *) -> DWORD {
+        DWORD task = 0;
+        HANDLE mm = AvSetMmThreadCharacteristicsW(L"Pro Audio", &task);
+        const int priority = game_cpu::thread_priority(GetCurrentThread());
+        if (mm) AvRevertMmThreadCharacteristics(mm);
+        return priority > 15; // THREAD_PRIORITY_TIME_CRITICAL in every class but the real-time one
+    };
+    DWORD above = 0;
+    if (HANDLE h = CreateThread(nullptr, 0, look, nullptr, 0, nullptr)) { // on one of its own: this one keeps its level
+        WaitForSingleObject(h, INFINITE);
+        GetExitCodeThread(h, &above);
+        CloseHandle(h);
+    }
+    return above != 0;
+}
+
 // The port's threads that stand in for a device's interrupt (the network controller, USB, the display registers, the
 // communicator): as before they run on the game's CPU at a level of their own. Under the scheduler the one with the pass is
 // above every game thread there and spins as long as its code does, so these would wait for it: they are off the game's
@@ -181,10 +200,10 @@ void device_interrupt_thread() // (xthread.h)
 }
 
 // The level a thread should have now: the top while it starts or ends (host_part) and while a thread at the top waits for a
-// lock it holds (lend_priority), else the game's
+// lock it holds (lend_priority), else the game's; under the scheduler by where it is (pass::level)
 static int host_level(const XThread *t)
 {
-    return t->in_host || t->lent.load() ? THREAD_PRIORITY_TIME_CRITICAL : host_priority(t->base_priority);
+    return t->in_host || t->lent.load() ? THREAD_PRIORITY_TIME_CRITICAL : pass::level(t, host_priority(t->base_priority));
 }
 
 void restore_host_priority(XThread *t) // (xthread.h)
@@ -397,7 +416,7 @@ uint32_t __stdcall KeSetDisableBoostThread(void *Thread, BOOLEAN Disable)
     if (old != t->boost_disabled)
         logf("[k] thread '%s' (base priority %d): priority boosts %s, from %08x", t->name, t->base_priority,
              t->boost_disabled ? "off" : "on", (uint32_t)(uintptr_t)_ReturnAddress());
-    if (t->host_handle && g_cfg.honour_boost_off) SetThreadPriorityBoost(t->host_handle, t->boost_disabled);
+    if (t->host_handle && g_cfg.honour_boost_off && !pass::moves()) SetThreadPriorityBoost(t->host_handle, t->boost_disabled);
     return old;
 }
 
