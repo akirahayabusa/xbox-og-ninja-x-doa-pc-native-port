@@ -226,13 +226,30 @@ void waiter_aside()
         InterlockedExchange(&g_in_host_wait, 1);
         check(SleepEx(5000, TRUE) == WAIT_IO_COMPLETION, "the routine came in the host wait");
         check(g_routine_on_cpu, "the routine ran on the game's CPU, at the top");
-        check(t_aside && !at_the_top(), "beside it again after the routine, in its wait, at the game's level");
+        check(t_aside && at_the_top(), "beside it again after the routine, still at the top: it has the pass");
         {
-            pass::HostWork none; // (it has the pass, from the routine: one in the other)
+            pass::HostWork work; // (one in the other)
+            check(t_aside && !at_the_top(), "in host work in the host wait: at the game's level");
         }
-        check(t_aside && !at_the_top(), "still so after host work in the host wait");
+        check(t_aside && at_the_top(), "after that work it has the pass again, at the top");
     }
     check(!t_aside && at_the_top(), "back on the game's CPU after the host wait, at the top");
+    { // the same one level deeper
+        pass::HostWork work;
+        pass::HostWait disk;
+        g_routine_on_cpu = false;
+        // (from a thread of the host's: in host work this one keeps its turn, and the holder, a lower one, does not run)
+        CloseHandle(CreateThread(nullptr, 0, [](void *) -> DWORD {
+            Sleep(20);
+            queue(g_waiter, &routine_on_cpu);
+            return 0;
+        }, nullptr, 0, nullptr));
+        check(SleepEx(5000, TRUE) == WAIT_IO_COMPLETION, "the routine came in the host wait in host work");
+        check(g_routine_on_cpu, "that routine ran on the game's CPU, at the top");
+        check(t_aside && !at_the_top(), "beside it again after that routine, at the game's level: in host work");
+    }
+    check(!t_aside && at_the_top(), "back on the game's CPU after both, at the top");
+    InterlockedExchange(&g_in_host_wait, 1); // the holder may go on
 }
 
 void waiter()
@@ -272,10 +289,10 @@ void holder()
     queue(g_waiter, &routine_that_waits);
     left.QuadPart = -1000000;
     pass::delay(false, &left);
-    if (pass::moves()) {
+    for (int i = 0; i < 2 && pass::moves(); i++) { // the first host wait of waiter_aside, and its end
         left.QuadPart = -10000;
-        while (!g_in_host_wait) pass::delay(false, &left);
-        queue(g_waiter, &routine_on_cpu);
+        while (!InterlockedExchange(&g_in_host_wait, 0)) pass::delay(false, &left);
+        if (i == 0) queue(g_waiter, &routine_on_cpu);
         left.QuadPart = -1000000;
         pass::delay(false, &left);
     }
@@ -440,6 +457,72 @@ bool beside_a_spinning_thread() // false: late (a full machine can do that once)
     return soon;
 }
 
+// 6. A completion routine that comes in host work: its thread has the pass (0), another one took over (1), or that one is
+// chosen in the same moment (2). The routine is the game's code: with the pass, and never beside the other
+XKEVENT g_over = event();
+volatile LONG g_work_n, g_over_n, g_over_runs, g_work_routines;
+constexpr int kWorks = 300;
+
+void __stdcall routine_in_work(void *, void *, uint32_t)
+{
+    g_work_routines++;
+    check(!g_over_runs, "a routine in host work does not run beside the thread that took over");
+    check(t_me->pass.state == PassThread::kRunning && (!pass::moves() || (at_the_top() && !t_aside)), "it has the pass, on the game's CPU");
+}
+
+DWORD WINAPI works(void *p)
+{
+    t_me = (XThread *)p;
+    pass::wait_first(t_me);
+    for (int i = 0; i < kWorks; i++) {
+        {
+            pass::HostWork work;
+            InterlockedIncrement(&g_work_n);
+            check(SleepEx(5000, TRUE) == WAIT_IO_COMPLETION, "the routine came in the host work");
+            check(!pass::moves() || (t_aside && !at_the_top()), "after it the host's work goes on aside, at the game's level");
+            LARGE_INTEGER short_time;
+            short_time.QuadPart = -100;
+            if (i % 50 == 0) check(!pass::delay(false, &short_time), "a wait of the game's in host work ends");
+        }
+        check(!g_over_runs && t_me->pass.state == PassThread::kRunning, "the pass after the host work");
+    }
+    pass::ended(t_me);
+    return 0;
+}
+
+DWORD WINAPI takes_over(void *p)
+{
+    t_me = (XThread *)p;
+    pass::wait_first(t_me);
+    for (int i = 0; i < kWorks / 3 * 2; i++) {
+        pass::wait_object(&g_over, false, nullptr);
+        g_over_runs = 1;
+        InterlockedIncrement(&g_over_n);
+        spin(1);
+        g_over_runs = 0;
+    }
+    pass::ended(t_me);
+    return 0;
+}
+
+void routines_in_host_work()
+{
+    HANDLE h[2] = {game_thread(takes_over, "takes over", 1, 0), game_thread(works, "works", 0, 0)};
+    XThread *const over = *(g_threads.end() - 2), *const worker = g_threads.back();
+    pass::resume(over, nullptr);
+    pass::resume(worker, nullptr);
+    for (int i = 0; i < kWorks; i++) {
+        for (int n = 0; g_work_n != i + 1 && n < 3000; n++) Sleep(1);
+        while (over->pass.state != PassThread::kWaiting && over->pass.state != PassThread::kEnded) Sleep(0);
+        const LONG before = g_over_n;
+        if (i % 3) pass::set_event(&g_over, 0);
+        for (const uint64_t from = GetTickCount64(); i % 3 == 1 && g_over_n == before && GetTickCount64() - from < 3000;) YieldProcessor();
+        queue(worker, &routine_in_work);
+    }
+    check(WaitForMultipleObjects(2, h, TRUE, 5000) == WAIT_OBJECT_0, "the one at work and the one that takes over end");
+    check(g_work_routines == kWorks, "each routine ran once");
+}
+
 DWORD WINAPI thread_main(void *p)
 {
     t_me = (XThread *)p;
@@ -490,6 +573,7 @@ int main(int argc, char **argv)
         fflush(stdout);
         ExitProcess(1); // (two threads stand still, one in the IRQL lock)
     }
+    routines_in_host_work();
     if (pass::moves()) check(beside_a_spinning_thread() || beside_a_spinning_thread() || beside_a_spinning_thread(), "it has the pass soon");
     printf("pass host test%s: %d wrong\n", pass::moves() ? "" : " (--pass-game-levels)", g_wrong);
     return g_wrong != 0;

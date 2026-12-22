@@ -312,8 +312,6 @@ void look_ended(uint32_t n, int64_t waited, const XThread *ready, const XThread 
          holder ? holder->name : "?", cpu_text(g_look, l).c_str());
 }
 
-// The end of every change: the lock is left, the threads that may go on are told, and `me` waits if it is none of them.
-// Alertable: a file's completion routine may run meanwhile (apc_entry).
 thread_local bool t_clock; // --pass-trace: this is the pass's clock
 struct {
     int64_t time, longest;
@@ -337,12 +335,13 @@ void aside(XThread *me, Move why)
 
 // On the game's CPU a thread of the game's is at the top, where no other program's normal work and no thread of the port's
 // but the interrupts' keeps it from running: the rules chose it. All others of the game's are asleep there, stopped, or
-// aside. Beside it, once the pass is given up, it has the level the game gave it, as without the scheduler: the host's work
-// must not press the port's other threads. It is at the top again before it says that it is ready, so that it is not
-// late for the pass on a full machine. Each thread sets its own level, never in g_lock.
+// aside. Beside it, once the pass is given up, it has the level the game gave it, as without the scheduler, so that the
+// host's work does not press the port's other threads; but none below the normal one (level), as it may hold a lock of the
+// host's there that the one with the pass needs. It is at the top again before it takes g_lock to say that it is ready.
+// So whoever has g_lock, or the pass for the game's code, is at the top. Each thread sets its own level, never in g_lock.
 void set_low(XThread *me, bool low)
 {
-    if (!g_top_level || me->pass_low == low || me->pass_aside > 1) return; // (> 1: the outer one's work goes on)
+    if (!g_top_level || me->pass_low == low) return;
     me->pass_low = low;
     restore_host_priority(me);
 }
@@ -354,11 +353,14 @@ void back(XThread *me) // it has the pass
     check_game_cpu(me, "came back");
 }
 
-// Leaves g_lock and tells the threads that go on; `wait`: until this one has the pass. One in a plain wait here is asleep
-// on the game's CPU until then, but for a look at its state each second (below; the first 8 of 2 s without the pass are
-// logged there too, which takes the running thread's time)
+// The end of every change: leaves g_lock and tells the threads that go on; `wait`: until this one has the pass (alertable: a
+// file's completion routine may run meanwhile, apc_entry). One in a plain wait here is asleep on the game's CPU until then,
+// but for a look at its state each second (below; the first 8 of 2 s without the pass are logged there too, which takes the
+// running thread's time)
 void finish(XThread *me, bool wait, bool alertable = false)
 {
+    // A call that waits in the middle of a HostWork: until it has the pass it is none, or its grant would be left out here
+    const bool work = wait && std::exchange(me->pass_host_work, false);
     for (PassThread **g = &g_rules.granted; *g;) // one in a HostWork looks for itself at its end
         if (thread_of(*g)->pass_host_work) *g = (*g)->grant_next;
         else g = &(*g)->grant_next;
@@ -386,7 +388,8 @@ void finish(XThread *me, bool wait, bool alertable = false)
         if (g_cfg.pass_trace) g_standby_holder = runs, look_began_n = ++g_standbys;
     }
     g_switch_due = g_rules.standby != nullptr;
-    const bool interrupt = g_switch_due && !holds(me); // else its own call's end does it
+    // Whoever it came from: one that has the pass and is not at IRQL 2 did it already, where its call ends (finish_call)
+    const bool interrupt = g_switch_due && !(holds(me) && me->irql >= 2); // (there xthread_lower_irql does it)
     LeaveCriticalSection(&g_lock);
     // apc_entry needs a CPU to begin. (Such a wait does last: only the one that runs is let go below, and this one does not)
     const bool away = wait && alertable && !me->pass.foreign && runs != &me->pass;
@@ -415,7 +418,10 @@ void finish(XThread *me, bool wait, bool alertable = false)
         if (waited > 40000) look_ended(look_ended_n, waited, ready, holder);
         else logf("[pass] slow: '%s' was ready for %.2f ms beside '%s'", ready->name, waited / 10000.0, holder ? holder->name : "?");
     }
-    if (!wait) return;
+    if (!wait) {
+        if (work) me->pass_host_work = true;
+        return;
+    }
     me->pass_owed = true;
     // The 2 s line: did others run in those 2 s (a look without the lock), and where the game's CPU went in the second one
     // (looked at when the first timed out: nothing is done while nothing waits so long)
@@ -436,6 +442,7 @@ void finish(XThread *me, bool wait, bool alertable = false)
         }
         if (!me->pass_owed) { // or apc_entry took it
             if (away) back(me);
+            if (work) me->pass_host_work = true;
             return;
         }
         if (r != WAIT_TIMEOUT) continue;
@@ -477,11 +484,9 @@ void enter(XThread *me)
     }
 }
 
-bool wait_allowed(const XThread *me)
+void note_wait_at_irql(const XThread *me)
 {
-    if (me->irql < 2) return true;
-    KNOTE_ONCE("[pass] thread '%s' waits at IRQL %u, where the console's kernel stops", me->name, me->irql);
-    return true;
+    if (me->irql >= 2) KNOTE_ONCE("[pass] thread '%s' waits at IRQL %u, where the console's kernel stops", me->name, me->irql);
 }
 
 // The due time of a wait, 0: none; false: it is over already
@@ -592,8 +597,6 @@ void check_stack(const XThread *t, const CONTEXT &c)
     }
 }
 
-// Interrupts the thread that has the pass when another should run and no call of its own ends soon. It waits for the thread
-// to stand (tens of microseconds; milliseconds on a full machine) with no lock held, so nothing else waits for that.
 // --pass-check: what keeps a thread that should take over waiting: the call the game made, read off the suspended thread's
 // stack into `text` (logged once the thread goes on: it may hold the log's lock)
 void describe_call(const XThread *t, const CONTEXT &c, char (&text)[256])
@@ -626,6 +629,8 @@ void preempt_at(const char *at)
     g_preempt.since = now_100ns();
 }
 
+// Interrupts the thread that has the pass when another should run and no call of its own ends soon. It waits for the thread
+// to stand (tens of microseconds; milliseconds on a full machine) with no lock held, so nothing else waits for that.
 DWORD WINAPI preempt_thread(void *)
 {
     if (!g_on) return 0; // (start failed)
@@ -744,6 +749,15 @@ DWORD WINAPI check_thread(void *)
     }
 }
 
+// Into the host's work, in g_lock, which it leaves: whoever should run now does
+void go_to_work(XThread *me)
+{
+    me->pass_host_work = true;
+    if (holds(me)) g_rules.dispatch();
+    finish(nullptr, false);
+    set_low(me, true);
+}
+
 struct Apc {
     void(__stdcall *routine)(void *, void *, uint32_t);
     void *context;
@@ -755,14 +769,17 @@ void __stdcall apc_entry(void *context, void *iosb, uint32_t reserved)
     delete (Apc *)context;
     XThread *me = xthread_current();
     uint8_t aside_n = 0; // its wait is beside the game's CPU (aside): the routine is the game's code
-    const bool low = me->pass_low;
+    bool work = false;   // it is in a HostWork, which needs no pass; the routine does
     if (!me->pass.foreign) {
-        if (low) set_low(me, false);
+        set_low(me, false);
         // In a wait of finish() the event is owed even where the rules gave it the pass already: Windows can end the wait
         // for this routine long before the thread has the CPU. Left set, it would end a later wait without the pass
         lock();
         const bool wait = me->pass_owed || !holds(me);
         me->pass_owed = false;
+        // In a HostWork it still has the pass (nobody took over, or one is chosen and does at check, below), or it is ready
+        // or chosen again and waits for its grant, which finish() leaves out only for one in a HostWork
+        work = std::exchange(me->pass_host_work, false);
         if (me->pass.state == PassThread::kWaiting) g_rules.wake(&me->pass, XSTATUS_USER_APC, 0);
         finish(me, wait);
         if ((aside_n = me->pass_aside) != 0) {
@@ -774,10 +791,13 @@ void __stdcall apc_entry(void *context, void *iosb, uint32_t reserved)
     const int32_t status = me->pass.status; // the wait's, which the routine's own waits write too
     a.routine(a.context, iosb, reserved);
     me->pass.status = status;
-    if (aside_n) { // back to its wait
+    if (aside_n) { // back to its wait, which is over (a routine ends it): it keeps the pass, and with it the level
         aside(me, kMoveAlertable);
-        if (low) set_low(me, true);
         me->pass_aside = aside_n;
+    }
+    if (work) {
+        lock();
+        go_to_work(me);
     }
 }
 
@@ -848,7 +868,11 @@ bool start()
     return true;
 }
 
-int level(const XThread *t, int games) { return g_top_level && !t->pass.foreign && !t->pass_low ? g_top_level : games; }
+int level(const XThread *t, int games)
+{
+    if (!g_top_level || t->pass.foreign) return games;
+    return t->pass_low ? std::max(games, THREAD_PRIORITY_NORMAL) : g_top_level; // (set_low)
+}
 
 bool starts_aside(XThread *t)
 {
@@ -861,7 +885,7 @@ void created(XThread *t, bool suspended)
 {
     XThread *me = xthread_current_or_null();
     go_event(t);
-    if (g_top_level) SetThreadPriorityBoost(t->host_handle, TRUE); // Windows' boosts could lift it to the interrupts' level
+    if (g_top_level == THREAD_PRIORITY_HIGHEST) SetThreadPriorityBoost(t->host_handle, TRUE); // else up to the interrupts' level
     enter(me);
     g_rules.create(&t->pass, suspended);
     ResumeThread(t->host_handle); // before the creator can lose the pass to it: Windows' part of its start, then wait_first
@@ -872,6 +896,7 @@ void wait_first(XThread *t)
 {
     if (t->pass.foreign) return;
     t->pass_floor = (uint32_t)(uintptr_t)_AddressOfReturnAddress();
+    if (g_top_level) restore_host_priority(t); // (with --thread-start-own-level nothing has yet: host_part)
     lock();
     // it may have been given the pass before it came here: the event says so
     finish(t, true);
@@ -902,10 +927,7 @@ HostWork::HostWork() : me_(nullptr)
     me_ = me;
     aside(me, kMoveWork);
     lock();
-    me->pass_host_work = true;
-    g_rules.dispatch();
-    finish(nullptr, false);
-    set_low(me, true);
+    go_to_work(me);
 }
 
 HostWork::~HostWork()
@@ -923,7 +945,7 @@ HostWait::HostWait(int inc) : increment(inc), me_(nullptr)
 {
     if (!g_on) return;
     XThread *me = xthread_current_or_null();
-    if (!holds(me) || me->irql >= 2) return;
+    if (!holds(me) || me->irql >= 2 || me->pass_host_work) return; // (in a HostWork: a part of that)
     me_ = me;
     aside(me, kMoveWait);
     lock();
@@ -937,9 +959,10 @@ HostWait::~HostWait()
     if (!me_) return;
     set_low(me_, false);
     lock();
-    const bool wait = !holds(me_); // a completion routine may have brought the pass back (apc_entry)
-    if (wait) g_rules.wake(&me_->pass, 0, increment);
-    finish(me_, wait);
+    const bool has = holds(me_); // a completion routine may have brought the pass back (apc_entry)
+    if (!has) g_rules.wake(&me_->pass, 0, increment);
+    if (has) finish_call(me_);
+    else finish(me_, true);
     back(me_);
 }
 
@@ -948,7 +971,8 @@ NTSTATUS wait_objects(void *const *objects, size_t count, bool all, bool alertab
     XThread *me = xthread_current();
     if (alertable && SleepEx(0, TRUE) == WAIT_IO_COMPLETION) return XSTATUS_USER_APC;
     int64_t due;
-    const bool may_wait = due_time(timeout, due) && wait_allowed(me);
+    const bool may_wait = due_time(timeout, due);
+    if (may_wait) note_wait_at_irql(me);
     go_event(me);
     enter(me);
     const bool mine = holds(me);
@@ -974,7 +998,7 @@ void wait_satisfied()
     XThread *me = xthread_current_or_null();
     if (!holds(me)) return;
     enter(me);
-    g_rules.wait_done();
+    if (holds(me)) g_rules.wait_done();
     finish_call(me);
 }
 
@@ -983,7 +1007,8 @@ NTSTATUS delay(bool alertable, const LARGE_INTEGER *interval)
     XThread *me = xthread_current();
     if (alertable && SleepEx(0, TRUE) == WAIT_IO_COMPLETION) return XSTATUS_USER_APC;
     int64_t due;
-    const bool may_wait = due_time(interval, due) && wait_allowed(me);
+    const bool may_wait = due_time(interval, due);
+    if (may_wait) note_wait_at_irql(me);
     go_event(me);
     enter(me);
     const bool mine = holds(me);
