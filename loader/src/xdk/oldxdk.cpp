@@ -329,7 +329,7 @@ HRESULT __stdcall EndStateBlock(StateBlock **pToken)
     }
     capture(*b);
     *pToken = b;
-    logf("[d3d] EndStateBlock: %zu states -> %p", b->items.size(), b);
+    DTRACE("%p) -> %p, %zu states (", pToken, b, b->items.size()); // (Dead or Alive 3 makes about 120 a second)
     return D3D_OK;
 }
 
