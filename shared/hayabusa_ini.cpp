@@ -23,7 +23,7 @@ const char *const kGlobal[] = {
     "online_eeprom",  "online_hdd",        "online_dns",      "online_dns_mode",    // the online console, its DNS
     "online_insigniadns", "online_lan",    "online_lan_ip",   "online_upnp",        // and this PC's network
     "voice_microphone", "voice_speaker",                                            // the voice devices
-    "multicore",      "timer_vblank",                                               // the CPU cores, the fixed clock
+    "multicore",      "timer_vblank",      "pass_scheduler",                        // the CPU cores, the fixed clock, the thread order
     "music_dir",                                       // the player's music as the console's soundtracks (2026-12-15)
 };
 
