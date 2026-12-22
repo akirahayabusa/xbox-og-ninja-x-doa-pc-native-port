@@ -7,7 +7,7 @@ namespace launcher {
 void Painter::graphics_page()
 {
     D2D1_RECT_F c;
-    float y = settings_page(Str::NavGraphics, Str::Rendering, game().move_flash ? 15 : 14, &c); // rows (+1: the move glow, 2.2.36)
+    float y = settings_page(Str::NavGraphics, Str::Rendering, game().move_flash ? 14 : 13, &c); // rows (+1: the move glow, 2.2.36)
     const float lx = c.left + 26, cx = c.left + 210;
     auto label = [&](Str s) { setting_label(s, lx, y, cx); };
     label(Str::Resolution);

@@ -447,7 +447,7 @@ int32_t __stdcall KeSetBasePriorityThread(void *Thread, int32_t Increment)
             QueryPerformanceCounter(&chance);
             skip = (int)((uint32_t)chance.QuadPart * 2654435761u >> 28);
             // As a wait of the host's own there, which the console does not have. Not Sleep(3): up to 15.6 ms at the start
-            static thread_local HANDLE timer = CreateWaitableTimerExW(nullptr, nullptr, 2 /* high resolution */, TIMER_ALL_ACCESS);
+            static thread_local HANDLE timer = precise_timer();
             LARGE_INTEGER left;
             left.QuadPart = -30000;
             SetWaitableTimer(timer, &left, 0, nullptr, nullptr, FALSE);
