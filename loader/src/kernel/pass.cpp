@@ -972,6 +972,7 @@ void apc_not_queued(void *routine, void *context)
 
 void stop_here()
 {
+    DispatchAside aside; // (stopped at DISPATCH_LEVEL: the others still go on to the exit)
     HostWait wait;
     for (;;) Sleep(INFINITE);
 }

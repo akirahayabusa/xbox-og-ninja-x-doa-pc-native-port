@@ -68,7 +68,10 @@ void xthread_lower_irql(uint8_t new_irql)
 DispatchAside::DispatchAside()
 {
     XThread *t = pass::on() && !g_cfg.pass_dispatch_held ? xthread_current_or_null() : nullptr;
-    if (t && t->holds_dispatch_lock) me_ = t, leave(t);
+    if (t && t->holds_dispatch_lock) {
+        me_ = t;
+        leave(t);
+    }
 }
 
 DispatchAside::~DispatchAside()
