@@ -68,7 +68,9 @@ TAIL = 40
 # a menu over a picture taken once: name, program, game, keys into it, the second it is open
 STILL = [
     ('doax-bag', 'Dead or Alive Xtreme Beach Volleyball.exe', r'doax\default.xbe',  # a new vacation, its talk, the shop, the map, the bag
-     '28s:start,34s:a,43s:start,48s:a,59s:a,64s:a,69s:a,77s:a,' + ','.join('%ds:a' % t for t in range(83, 150, 3)) + ',156s:b,166s:x', 180),
+     # The shop's stock and talk are dealt at random: what timing moves (1.2.6 tells reads later) changes them, and one B
+     # can fall in a line of talk and be used up there; three leave the shop whatever it said (2026-12-22)
+     '28s:start,34s:a,43s:start,48s:a,59s:a,64s:a,69s:a,77s:a,' + ','.join('%ds:a' % t for t in range(83, 150, 3)) + ',156s:b,160s:b,164s:b,170s:x', 180),
 ]
 STILL_STEPS = [(0, 'shot:0_open'), (3, 'reset'), (8, 'shot:1_reset')]
 STILL_MOST = 15  # of 255, the mean difference: what moves in the menu made 1.5 at most, a black background 70 to 133
