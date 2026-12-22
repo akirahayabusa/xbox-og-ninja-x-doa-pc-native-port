@@ -295,6 +295,13 @@ target_compile_definitions(games_match_test PRIVATE WIN32_LEAN_AND_MEAN NOMINMAX
 target_compile_options(games_match_test PRIVATE /W3 /utf-8 /EHsc)
 add_custom_command(TARGET games_match_test POST_BUILD COMMAND games_match_test COMMENT "games match test")
 add_dependencies(launcher games_match_test)
+# Every launcher text as each game shows it, for comparing before and after a change to the text (tests/strings_dump.cpp;
+# docs/48 P36). Built with the launcher, not run by the build, not packed.
+add_executable(strings_dump ../tests/strings_dump.cpp ../launcher/src/strings.cpp ../launcher/src/games.cpp)
+target_include_directories(strings_dump PRIVATE ../shared ../launcher/src)
+target_compile_definitions(strings_dump PRIVATE WIN32_LEAN_AND_MEAN NOMINMAX _CRT_SECURE_NO_WARNINGS UNICODE _UNICODE)
+target_compile_options(strings_dump PRIVATE /W3 /utf-8 /EHsc)
+add_dependencies(launcher strings_dump)
 # What the games can reach of the hooked libraries against this build's HLE tables (tests/reach_test.cpp; docs/41 §9):
 # the tables and the games' registration as the loader has them, the lists generated from the programs (tests/reach/)
 # The modules' installs, which reach_test does not link the games' code for: empty, one for each game.cmake's

@@ -602,7 +602,7 @@ void Painter::ask_panel()
     if (g.ask == kAskMigrate) title = Str::MigrateCard;
     if (g.ask == kAskCloseInstalling)
         title = g.moving_games ? Str::AskCloseMoveTitle : Str::AskCloseInstallTitle, body = g.moving_games ? Str::AskCloseMove : Str::AskCloseInstall;
-    std::wstring body_text = S(body);
+    std::wstring body_text = S_game(body, game());
     if (g.ask == kAskCopy && can_copy(g.page, g.copy_from)) {
         std::wstring skipped;
         for (Str s : copy_settings(g.page, g.copy_from, false)) skipped += (skipped.empty() ? L"" : S(Str::ListComma)) + std::wstring(S(s));
@@ -734,7 +734,8 @@ void Painter::help_panel()
         fmt->SetLineSpacing(DWRITE_LINE_SPACING_METHOD_UNIFORM, 23, 18);
         // laid out to its full height; what does not fit scrolls with the wheel (a thin bar at the panel's edge)
         if (g.help != g.help_for) g.help_for = g.help, g.help_scroll = g.help_target = 0;
-        const wchar_t *s = S(body_text);
+        const std::wstring shown = S_game(body_text, game());
+        const wchar_t *s = shown.c_str();
         IDWriteTextLayout *layout = nullptr;
         ID2D1SolidColorBrush *b = nullptr;
         rt->CreateSolidColorBrush(rgb(kBone, 0.92f), &b);

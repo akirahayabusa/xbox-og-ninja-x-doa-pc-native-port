@@ -18,3 +18,8 @@ enum class Str {
 
 const wchar_t *S(Str s);
 std::wstring S_with(Str s, const std::wstring &what); // S(s) with its "%ls" replaced, however long what is (a path)
+// S(s) as a game shows it: with what follows from the game's features (two keyboard players, a port for each pad, UPnP,
+// voice chat) joined here, the same for every game, so no series writes its own copy of the rest (docs/48 P36).
+// g_text_series must be the game's series (as it is for the shown game).
+namespace launcher { struct GameInfo; }
+std::wstring S_game(Str s, const launcher::GameInfo &game);
