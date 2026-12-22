@@ -117,6 +117,7 @@ template <class F> static NTSTATUS host_wait(LARGE_INTEGER *timeout, F wait)
         pass::wait_satisfied();
         return s;
     }
+    DispatchAside aside; // (taken again after the pass)
     pass::HostWait given_up;
     s = wait(timeout);
     if (s == XSTATUS_TIMEOUT) given_up.increment = 0;

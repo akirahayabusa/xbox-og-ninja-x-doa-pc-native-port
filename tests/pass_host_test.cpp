@@ -1,6 +1,6 @@
 // The pass scheduler's host side (kernel/pass.cpp) with real threads and no game: a file's completion routine that comes
-// while its thread waits (docs/49 §12.6), and the objects a program has handles of (kernel/handles.h, §12.7). Run by every
-// build.
+// while its thread waits (docs/49 §12.6), the objects a program has handles of (kernel/handles.h, §12.7), and a wait of an
+// interrupt's stand-in while a game thread raises the IRQL (irql.cpp, §12.13). Run by every build.
 //
 // Both threads are on one CPU, and the one that has the pass is Windows' higher one there: what is a rare moment in a game
 // (Windows has ended the wait for the routine, but its thread has no CPU yet, and the pass comes to it) is sure here.
@@ -41,6 +41,9 @@ std::string game_cpu::thread_name(DWORD, bool *game)
     *game = false;
     return "host thread";
 }
+void xthread_set_irql_slot(uint8_t) {}
+void lend_priority(XThread *, Lent) {}
+void give_back_priority(XThread *, Lent) {}
 namespace xd3d {
 void thunk_exit_check(const volatile uint8_t *, void *const *) {}
 } // namespace xd3d
@@ -222,6 +225,38 @@ void holder()
     holder_handles();
 }
 
+// 3. Nobody waits with the IRQL lock (irql.cpp): an interrupt's stand-in (a thread of the port's, as the mixer running a
+// stream's callback) raised the IRQL, twice, and waits for an event (as Tenchu's callback for a critical section its game
+// thread owns); a game thread with the pass must raise the IRQL before it sets that event (as the owner can there).
+XKEVENT g_irq_event = event();
+volatile LONG g_stand_in_raised;
+
+DWORD WINAPI stand_in(void *p)
+{
+    t_me = (XThread *)p;
+    const uint8_t old = xthread_raise_irql(2), mid = xthread_raise_irql(26);
+    InterlockedExchange(&g_stand_in_raised, 1);
+    check(pass::wait_object(&g_irq_event, false, nullptr) == XSTATUS_SUCCESS, "the stand-in's wait ends");
+    check(t_me->holds_dispatch_lock && t_me->irql == 26, "the stand-in has the IRQL lock again, at its IRQL");
+    xthread_lower_irql(mid);
+    check(t_me->holds_dispatch_lock && t_me->irql == 2, "still at 2: the lock is held once however far it raised");
+    xthread_lower_irql(old);
+    check(!t_me->holds_dispatch_lock && t_me->irql == 0, "and leaves it at 0");
+    return 0;
+}
+
+DWORD WINAPI raiser(void *p)
+{
+    t_me = (XThread *)p;
+    pass::wait_first(t_me);
+    while (!g_stand_in_raised) Sleep(1);
+    const uint8_t old = xthread_raise_irql(2); // the stand-in has raised: it waits for the lock, keeping the pass
+    pass::set_event(&g_irq_event, 0);
+    xthread_lower_irql(old);
+    pass::ended(t_me);
+    return 0;
+}
+
 DWORD WINAPI thread_main(void *p)
 {
     t_me = (XThread *)p;
@@ -253,6 +288,23 @@ int main()
     while (g_waiter->pass.state != PassThread::kWaiting) Sleep(1);
     pass::resume(g_threads[1], nullptr);
     check(WaitForMultipleObjects(2, h, TRUE, 10000) == WAIT_OBJECT_0, "both threads end");
+    auto *game = new XThread(), *irq = new XThread(); // (irq: not made by the game, a stand-in)
+    sprintf_s(game->name, "raiser");
+    sprintf_s(irq->name, "stand-in");
+    g_threads.push_back(game);
+    HANDLE r[2] = {CreateThread(nullptr, 0, raiser, game, CREATE_SUSPENDED, &game->host_tid),
+                   CreateThread(nullptr, 0, stand_in, irq, CREATE_SUSPENDED, &irq->host_tid)};
+    game->host_handle = r[0], irq->host_handle = r[1];
+    for (HANDLE x : r) SetThreadAffinityMask(x, 1);
+    pass::created(game, true);
+    ResumeThread(r[1]);
+    pass::resume(game, nullptr);
+    if (WaitForMultipleObjects(2, r, TRUE, 5000) != WAIT_OBJECT_0) {
+        check(false, "the stand-in and the game thread that raises both go on (they stood still)");
+        printf("pass host test: %d wrong\n", g_wrong);
+        fflush(stdout);
+        ExitProcess(1); // (two threads stand still, one in the IRQL lock)
+    }
     printf("pass host test: %d wrong\n", g_wrong);
     return g_wrong != 0;
 }

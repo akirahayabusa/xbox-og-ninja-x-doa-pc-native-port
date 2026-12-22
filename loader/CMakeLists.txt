@@ -350,7 +350,7 @@ add_custom_command(TARGET pass_rules_test POST_BUILD COMMAND pass_rules_test COM
 add_dependencies(hayabusa pass_rules_test)
 # ... and with real threads: completion routines that come in a wait, the objects behind handles (tests/pass_host_test.cpp)
 add_executable(pass_host_test ../tests/pass_host_test.cpp src/kernel/pass.cpp src/kernel/pass_rules.cpp
-               src/kernel/handles.cpp)
+               src/kernel/handles.cpp src/irql.cpp)
 target_include_directories(pass_host_test PRIVATE src ../shared)
 target_compile_definitions(pass_host_test PRIVATE NOMINMAX WIN32_LEAN_AND_MEAN _CRT_SECURE_NO_WARNINGS)
 target_compile_options(pass_host_test PRIVATE /W3 /utf-8 /EHsc)

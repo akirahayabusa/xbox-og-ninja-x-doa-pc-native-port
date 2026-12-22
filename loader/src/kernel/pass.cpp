@@ -302,6 +302,7 @@ void finish(XThread *me, bool wait, bool alertable = false)
     // (looked at when the first timed out: nothing is done while nothing waits so long)
     uint32_t runs_before = g_rules.runs, seconds = 0;
     CpuLook half;
+    DispatchAside aside; // (an interrupt's stand-in at its IRQL, irql.cpp)
     for (;;) {
         const DWORD r = WaitForSingleObjectEx(me->pass_go, 1000, alertable);
         if (r == WAIT_OBJECT_0) {

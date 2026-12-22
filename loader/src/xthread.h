@@ -107,6 +107,17 @@ inline void *xthread_kthread(XThread *t) { return t->ethread; }
 // mutual exclusion that code written for the single-CPU Xbox gets from raising IRQL.
 uint8_t xthread_raise_irql(uint8_t new_irql);
 void xthread_lower_irql(uint8_t new_irql);
+// Around a wait that blocks: under the pass scheduler a thread at DISPATCH_LEVEL or above does not wait holding that lock
+class DispatchAside {
+public:
+    DispatchAside();
+    ~DispatchAside();
+
+private:
+    XThread *me_ = nullptr;
+    DispatchAside(const DispatchAside &) = delete;
+    DispatchAside &operator=(const DispatchAside &) = delete;
+};
 
 // Rewrite fs:[disp32] accesses in the mapped image's code sections. Returns the number patched.
 int patch_fs_accesses(const Xbe &xbe);

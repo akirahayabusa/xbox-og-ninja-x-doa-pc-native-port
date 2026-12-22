@@ -204,6 +204,8 @@ struct Config {
                                // until its creator waits (kernel/k_thread.cpp hold_for_creator)
     bool pass_trace = false;     // --pass-trace (tests): the pass scheduler's timings to the log (kernel/pass.cpp dump)
     bool pass_check = false;     // --pass-check (diagnosis): threads that run without the pass, host code under one it interrupts
+    bool pass_dispatch_held = false; // --pass-dispatch-held (comparison): with the scheduler, a wait at DISPATCH_LEVEL keeps the
+                                     // IRQL lock, as before (irql.cpp DispatchAside)
     int stall_test = 0;          // --stall-test N (tests): a thread above 0 sleeps 3 ms in the host in a change of its priority, at most every N ms
     bool pass_scheduler = false; // hayabusa.ini pass_scheduler / --pass-scheduler: which game thread runs is the console's rules' choice (kernel/pass.h)
     bool file_attr_mask = true; // --no-file-attr-mask (comparison): a file's attributes go to Windows as the game gave them
