@@ -138,12 +138,14 @@ void __cdecl cri_unlock(void *)
     xk::KeSetBasePriorityThread(xthread_kthread(xthread_current()), priority);
     // --cri-unlock-stall-test: what a thread does right after it left the lock may then come after a sound server's pass.
     // On the console the main thread can lose the CPU there too (a server woken by the vblank), but a read it started is
-    // not done for milliseconds (docs/50)
+    // not done for milliseconds (docs/50). With the pass scheduler the stall gives up the pass (a host Sleep keeps it, and
+    // no other game thread would run meanwhile: the window stayed shut, 2026-12-22, 7 runs of 2048 stalls)
     static const uint32_t started = GetTickCount();
     if (g_cfg.cri_unlock_stall && priority <= 0 && GetTickCount() - started >= (uint32_t)g_cfg.cri_unlock_stall_from * 1000) {
         static std::atomic<uint32_t> last{0}, count{0};
         uint32_t was = last, now = GetTickCount();
         if (now - was >= (uint32_t)g_cfg.cri_unlock_stall && last.compare_exchange_strong(was, now)) {
+            pass::HostWait away(0); // (nothing without the scheduler)
             Sleep(g_cfg.cri_unlock_stall_ms);
             if (const uint32_t n = ++count; n <= 20 || !(n & (n - 1))) logf("[k] note: CRI unlock stall test: stall %u", n);
         }
