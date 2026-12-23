@@ -776,6 +776,9 @@ void draw_quad(IDirect3DDevice9 *d, const RECT &pic, Panel &panel, bool bottom)
         d->SetRenderState(D3DRS_BLENDOP, D3DBLENDOP_ADD);
         d->SetRenderState(D3DRS_SRCBLEND, D3DBLEND_ONE);
         d->SetRenderState(D3DRS_DESTBLEND, D3DBLEND_INVSRCALPHA);
+        d->SetTextureStageState(0, D3DTSS_TEXCOORDINDEX, 0); // (as fullscreen_pass, d3d/device.cpp)
+        d->SetTextureStageState(0, D3DTSS_TEXTURETRANSFORMFLAGS, D3DTTFF_DISABLE);
+        d->SetRenderState(D3DRS_POINTSPRITEENABLE, FALSE);
     };
     if (!g_saved) { // a state block of exactly these states (recording does not change the device)
         d->BeginStateBlock();

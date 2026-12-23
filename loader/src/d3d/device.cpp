@@ -437,6 +437,14 @@ void fullscreen_pass(IDirect3DPixelShader9 *ps, IDirect3DBaseTexture9 *src, IDir
     if (c0) d->SetPixelShaderConstantF(0, c0, 1);
     if (c1) d->SetPixelShaderConstantF(1, c1, 1);
     d->SetFVF(D3DFVF_XYZRHW | D3DFVF_TEX1);
+    // The quad's own texture coordinates. The last draw's state is still set here, and Dead or Alive 2 Ultimate's burning
+    // opera ends a frame with its heat haze: generated coordinates, projected. Vertices already transformed should
+    // ignore that, but a driver need not (docs/04 section 15: one colour over the whole window on a UHD Graphics 770).
+    for (DWORD i = 0; i < 2; i++) {
+        d->SetTextureStageState(i, D3DTSS_TEXCOORDINDEX, 0);
+        d->SetTextureStageState(i, D3DTSS_TEXTURETRANSFORMFLAGS, D3DTTFF_DISABLE);
+    }
+    d->SetRenderState(D3DRS_POINTSPRITEENABLE, FALSE);
     d->SetTexture(0, src);
     d->SetSamplerState(0, D3DSAMP_MINFILTER, linear ? D3DTEXF_LINEAR : D3DTEXF_POINT);
     d->SetSamplerState(0, D3DSAMP_MAGFILTER, linear ? D3DTEXF_LINEAR : D3DTEXF_POINT);
