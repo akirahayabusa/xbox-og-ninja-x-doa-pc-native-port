@@ -2709,8 +2709,11 @@ void drop_targets(uint32_t frame)
     for (auto &kv : g_zs)
         if (!g_rts.count(kv.first)) look(kv.first, kv.second.used, kv.second.bytes);
     if (gone) {
-        g_targets_log.dropped_bytes += target_objects(gone, true);
+        const uint64_t b = target_objects(gone, true);
+        g_targets_log.dropped_bytes += b;
         g_targets_log.dropped++;
+        logf("[d3d] frame %u: the target %ux%u for surface data 0x%08x let go, %.1f MB", frame, (uint32_t)(gone >> 12) & 0xFFF,
+             (uint32_t)gone & 0xFFF, (uint32_t)(gone >> 24), b / 1048576.0);
     }
     if (!report) return;
     uint32_t pages[3] = {};
