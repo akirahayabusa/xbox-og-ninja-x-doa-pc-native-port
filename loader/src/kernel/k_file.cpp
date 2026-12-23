@@ -570,8 +570,11 @@ NTSTATUS __stdcall NtDuplicateObject(HANDLE SourceHandle, HANDLE *TargetHandle, 
 // console's disc takes longer). Again by their own running time, never the clock's: a limit of 100 ms let the error through
 // each time Windows held the main thread longer (2026-12-23). If that thread is held up while others run, 5 ms of theirs
 // end it. --reads-own-wait: without this side, as 1.3.0.
-// --reads-as-host: as before both. Left as they were: reads with an APC routine (none seen), without an event (Windows then
-// signals the file object, which the game may wait for), on synchronous handles (done in the call).
+// A read with a completion routine (ReadFileEx: all of Dead or Alive 3's sound server's) has it queued when it is told. Dead or
+// Alive 3 has the same hole: its main thread, off its CPU for 3 ms, saw a directory's first read as the whole
+// directory's, the library then refused the next one, and the game waited for that for ever at a black screen.
+// --reads-as-host: as before both. Left as they were: reads with neither event nor routine (Windows then signals the file
+// object, which the game may wait for), on synchronous handles (done in the call).
 namespace {
 constexpr double kTellAnywayMs = 5;
 constexpr int kWentOnPart = 10; // of that: the 0.5 ms a ready thread has to run
@@ -599,6 +602,8 @@ struct LateRead {
     // scheduler the program's own object (handles.h), which is set as the scheduler's
     HANDLE event;
     std::shared_ptr<handles::Object> object;
+    // ... and its completion routine (ReadFileEx), queued to the thread that asked
+    void *routine = nullptr, *context = nullptr;
     std::vector<Ready> ready;
     bool finished = false;    // Windows is done (read_worker saw it, or it was done in the call)
     int64_t finished_at = 0;  // ktime_now_100ns, then
@@ -695,10 +700,14 @@ void note_long_held(const LateRead *r, int64_t now)
          "is told when it does (please report this log)", r->issuer->name, (now - r->began) / 10000.0);
 }
 
-// The events of told reads, set once g_late_mu is left: setting the scheduler's may hand the pass over and wait there
+// The events of told reads, set once g_late_mu is left: setting the scheduler's may hand the pass over and wait there.
+// Then their completion routines, as Windows does it
 struct Told {
     HANDLE event;
     std::shared_ptr<handles::Object> object;
+    void *routine, *context;
+    XIO_STATUS_BLOCK *iosb;
+    XThread *issuer;
 };
 using ToldList = std::vector<Told>;
 
@@ -710,6 +719,9 @@ void set_told(ToldList &told)
             SetEvent(t.event);
             CloseHandle(t.event);
         }
+    for (Told &t : told) // (a thread that has ended takes none)
+        if (t.routine && !NT_OK(host::NtQueueApcThread(t.issuer->host_handle, t.routine, t.context, t.iosb, nullptr)))
+            pass::apc_not_queued(t.routine, t.context);
     told.clear();
 }
 
@@ -733,7 +745,7 @@ void tell_locked(LateRead *r, int64_t now, ToldList &told)
              st.held ? st.held_sum / 10000.0 / st.held : 0.0, st.by_time);
     r->iosb->Information = (uint32_t)r->io.Information;
     r->iosb->Status = r->io.Status;
-    told.push_back({r->event, std::move(r->object)});
+    told.push_back({r->event, std::move(r->object), r->routine, r->context, r->iosb, r->issuer});
     g_late_events.push_back(r->done);
     g_late.erase(std::remove(g_late.begin(), g_late.end(), r), g_late.end());
     delete r;
@@ -743,15 +755,17 @@ void tell_locked(LateRead *r, int64_t now, ToldList &told)
 bool tell_due_locked(bool worker, int64_t now, ToldList &told)
 {
     bool left = false;
-    for (size_t i = g_late.size(); i-- > 0;) {
-        if (i >= g_late.size()) continue;
+    for (size_t i = 0; i < g_late.size();) { // the first begun first: their completion routines run in this order
         LateRead *r = g_late[i];
-        if (!r->finished) continue;
-        if (may_tell(r)) tell_locked(r, now, told);
-        else {
+        if (r->finished && may_tell(r)) {
+            tell_locked(r, now, told); // (r leaves g_late)
+            continue;
+        }
+        if (r->finished) {
             left = true;
             if (worker) note_long_held(r, now);
         }
+        i++;
     }
     g_late_left = left;
     return left;
@@ -819,11 +833,12 @@ bool synchronous_handle(HANDLE h)
 }
 
 // The read as Windows does it, its end told later (above); false: not one for that, nothing done
-bool read_told_late(HANDLE file, HANDLE event, XIO_STATUS_BLOCK *iosb, void *buffer, uint32_t length, LARGE_INTEGER *offset,
-                    NTSTATUS &result)
+bool read_told_late(HANDLE file, HANDLE event, void *routine, void *context, XIO_STATUS_BLOCK *iosb, void *buffer,
+                    uint32_t length, LARGE_INTEGER *offset, NTSTATUS &result)
 {
     XThread *t = xthread_current_or_null();
-    if (!g_cfg.read_after_wait || !t || !iosb || !event || synchronous_handle(file)) return false;
+    if (!g_cfg.read_after_wait || !t || !iosb || (!event && !routine) || synchronous_handle(file)) return false;
+    if (routine && (!g_cfg.read_after_others || !t->host_handle)) return false;
     static const bool worker = [] {
         LARGE_INTEGER f, a, b; // the time stamp counter's rate, over 10 ms
         QueryPerformanceFrequency(&f);
@@ -864,7 +879,7 @@ bool read_told_late(HANDLE file, HANDLE event, XIO_STATUS_BLOCK *iosb, void *buf
     if (!worker) return false;
     std::shared_ptr<handles::Object> object = handles::file_event(event); // (cleared, as the call's start)
     HANDLE copy = nullptr;
-    if (!object) {
+    if (event && !object) {
         if (!DuplicateHandle(GetCurrentProcess(), event, GetCurrentProcess(), &copy, 0, FALSE, DUPLICATE_SAME_ACCESS))
             return false; // (not an event of Windows': the read fails as before)
         ResetEvent(event); // as the console's NtReadFile does at its start (0x80016DCD)
@@ -875,6 +890,8 @@ bool read_told_late(HANDLE file, HANDLE event, XIO_STATUS_BLOCK *iosb, void *buf
     r->iosb = iosb;
     r->event = copy;
     r->object = std::move(object);
+    r->context = context;
+    r->routine = pass::apc_routine(routine, r->context);
     r->ready = ready_threads(t);
     {
         std::lock_guard<std::mutex> lk(g_late_mu);
@@ -892,6 +909,7 @@ bool read_told_late(HANDLE file, HANDLE event, XIO_STATUS_BLOCK *iosb, void *buf
         }
         g_late_events.push_back(r->done);
         if (copy) CloseHandle(copy);
+        pass::apc_not_queued(r->routine, r->context);
         object = std::move(r->object); // let go after the lock, below
         delete r;
         result = s;
@@ -941,9 +959,9 @@ NTSTATUS __stdcall NtReadFile(HANDLE FileHandle, HANDLE Event, void *ApcRoutine,
     xd3d::texture_note_write(Buffer, Length); // the texture cache re-checks textures in this memory (d3d/texture.cpp)
     xd3d::flash_note_read(Length);
     perf::add_file_read(Length); // [hitch] lines count the frame's reads
-    // An asynchronous read with an event is told late (read_told_late, above); the rest as Windows does it
+    // An asynchronous read is told late (read_told_late, above); the rest as Windows does it
     NTSTATUS s;
-    if (ApcRoutine || !read_told_late(FileHandle, Event, IoStatusBlock, Buffer, Length, ByteOffset, s)) {
+    if (!read_told_late(FileHandle, Event, ApcRoutine, ApcContext, IoStatusBlock, Buffer, Length, ByteOffset, s)) {
         void *const routine = pass::apc_routine(ApcRoutine, ApcContext);
         handles::IoEvent done(Event);
         s = disk_call(known && hi.sync, [&] {

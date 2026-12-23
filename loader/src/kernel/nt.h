@@ -50,6 +50,7 @@ __declspec(dllimport) NTSTATUS NTAPI NtClose(HANDLE);
 __declspec(dllimport) NTSTATUS NTAPI NtCreateFile(PHANDLE, ACCESS_MASK, OBJECT_ATTRIBUTES *, IO_STATUS_BLOCK *, PLARGE_INTEGER,
                                                   ULONG, ULONG, ULONG, ULONG, PVOID, ULONG);
 __declspec(dllimport) NTSTATUS NTAPI NtOpenFile(PHANDLE, ACCESS_MASK, OBJECT_ATTRIBUTES *, IO_STATUS_BLOCK *, ULONG, ULONG);
+__declspec(dllimport) NTSTATUS NTAPI NtQueueApcThread(HANDLE, PVOID routine, PVOID, PVOID, PVOID);
 __declspec(dllimport) NTSTATUS NTAPI NtReadFile(HANDLE, HANDLE, PVOID, PVOID, IO_STATUS_BLOCK *, PVOID, ULONG, PLARGE_INTEGER,
                                                 PULONG);
 __declspec(dllimport) NTSTATUS NTAPI NtWriteFile(HANDLE, HANDLE, PVOID, PVOID, IO_STATUS_BLOCK *, PVOID, ULONG, PLARGE_INTEGER,
