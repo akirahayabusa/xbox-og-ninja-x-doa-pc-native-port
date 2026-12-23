@@ -89,7 +89,7 @@ void usage()
            "  --honour-boost-off a game turning its threads' priority boosts off does it on the host too (default: not)\n"
            "  --cri-idle-as-game the CRI idle thread keeps a raise that came too late (as before)\n"
            "  --cri-idle-late-test (tests) that late raise forced once, after the first stop it served\n"
-           "  --texture-budget MB  copies of textures kept before those unused for a minute go (default 128 MB; 0: all stay, as\n"
+           "  --texture-budget MB  copies of textures kept before those unused for a minute go (default 256 MB; 0: all stay, as\n"
            "                    before 1.3.2; test: none, half a second after their last use)\n"
            "  --target-frames N  a render target not used for N frames goes once the game has written over all of its memory\n"
            "                    (default 3600; 0: all stay, as before 1.3.2)\n"

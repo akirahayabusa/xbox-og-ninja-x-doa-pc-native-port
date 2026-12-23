@@ -190,9 +190,26 @@ uint64_t fnv(const void *p, size_t n, uint64_t h = 0xCBF29CE484222325ull)
     return h;
 }
 
+constexpr int index_of(D3DRENDERSTATETYPE s)
+{
+    int i = 0;
+    while (kRs[i] != s) i++;
+    return i;
+}
+
+// What makes two records the same draw state: everything but the depth bias. A bias is a number, not a kind of state:
+// Dead or Alive 1 works one out from the camera's distance for parts of its fighters (0x6FF16), a new one whenever the
+// camera moves, and half an hour of its fights left 18,711 records of 3 states, all drawn again at the next start
+// (docs/48 P45). The first bias met stays in the record. In the seeds only that game's records differed by the bias alone.
+uint64_t id_of(Rec r)
+{
+    r.rs[index_of(D3DRS_DEPTHBIAS)] = 0;
+    return fnv(&r, sizeof r);
+}
+
 std::mutex g_lock;
 std::vector<Rec> g_recs;                 // seed + learned + new, in that order
-std::unordered_set<uint64_t> g_have;     // their hashes
+std::unordered_set<uint64_t> g_have;     // their id_of
 std::vector<Rec> g_learned;              // the learned file's + this run's new ones
 // Signatures read already: an open-addressed table of the 64-bit signatures themselves (already hashes; 0 = empty,
 // a signature of 0 is taken as 1), looked up at every draw. std::unordered_set's lookup was ~225 TSC ticks a draw
@@ -274,17 +291,24 @@ void load()
     // the seed of another version is used too (its records whose shaders this one lacks are left out at replay)
     bool seed_ok = read_file(seed_path(), seed, &sv, false);
     bool learned_ok = read_file(learned_path(), g_learned, &lv, true);
-    for (std::vector<Rec> *v : {&seed, &g_learned})
+    const size_t seed_read = seed.size(), learned_read = g_learned.size();
+    for (std::vector<Rec> *v : {&seed, &g_learned}) { // files written before canonical_xf or id_of: their repeats go
+        size_t kept = 0;
         for (Rec &r : *v) {
-            canonical_xf(r); // a file written before canonical_xf: its records per view and world pattern become one
-            if (g_have.insert(fnv(&r, sizeof r)).second) g_recs.push_back(r);
+            canonical_xf(r);
+            if (!g_have.insert(id_of(r)).second) continue;
+            g_recs.push_back(r);
+            (*v)[kept++] = r;
         }
+        v->resize(kept);
+    }
+    g_dirty = g_learned.size() != learned_read; // the smaller file is saved
     char note[96] = "";
     if (!learned_ok && lv.s[0] && memcmp(lv.s, mine.s, sizeof mine.s))
         snprintf(note, sizeof note, " (those of %s dropped: learned again by %s)", lv.s, mine.s);
-    logf("[warm] draw states: %zu from the seed%s%s%s, %zu learned%s%s; %zu in all", seed.size(), seed_ok ? "" : " (none)",
+    logf("[warm] draw states: %zu from the seed%s%s%s, %zu learned%s%s; %zu in all without repeats", seed_read, seed_ok ? "" : " (none)",
          seed_ok && memcmp(sv.s, mine.s, sizeof mine.s) ? ", made by " : "", seed_ok && memcmp(sv.s, mine.s, sizeof mine.s) ? sv.s : "",
-         g_learned.size(), learned_ok || note[0] ? "" : " (none)", note, g_recs.size());
+         learned_read, learned_ok || note[0] ? "" : " (none)", note, g_recs.size());
 }
 
 void save_learned()
@@ -545,12 +569,12 @@ int drawwarm_status(IDirect3DDevice9 *d, D3DPRIMITIVETYPE prim)
     std::lock_guard<std::mutex> g(g_lock);
     load();
     if (at_start.empty()) // the records the replay drew: those read at start (seed and learned file)
-        for (size_t i = 0; i < g_recs.size() - g_new; i++) at_start.insert(fnv(&g_recs[i], sizeof g_recs[i]));
+        for (size_t i = 0; i < g_recs.size() - g_new; i++) at_start.insert(id_of(g_recs[i]));
     int best = 0;
     for (int p = prim ? prim : 1; p <= (prim ? prim : 6); p++) {
         Rec r;
         if (!capture(d, (D3DPRIMITIVETYPE)p, r)) continue;
-        uint64_t h = fnv(&r, sizeof r);
+        uint64_t h = id_of(r);
         if (at_start.count(h)) return 2;
         if (g_have.count(h)) best = 1;
     }
@@ -567,7 +591,7 @@ void drawwarm_note(IDirect3DDevice9 *d, D3DPRIMITIVETYPE prim, uint64_t sig)
     if (!capture(d, prim, r)) return;
     std::lock_guard<std::mutex> g(g_lock);
     load();
-    if (!g_have.insert(fnv(&r, sizeof r)).second) return;
+    if (!g_have.insert(id_of(r)).second) return;
     g_recs.push_back(r);
     g_learned.push_back(r);
     g_dirty = true;

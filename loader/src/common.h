@@ -62,7 +62,7 @@ struct Config {
     bool verbose = false;      // --verbose: the whole log on the console too (default: only logc lines)
     bool log_sounds = false;   // --log-sounds: log every sound buffer Play (default: the first 60)
     bool tex_pool = true;      // --no-tex-pool: no textures made ahead (d3d/texture.cpp texture pool; comparisons, a way out)
-    int texture_budget_mb = 128; // --texture-budget MB: host copies of textures kept before unused ones go (d3d/texture.cpp).
+    int texture_budget_mb = 256; // --texture-budget MB: host copies of textures kept before unused ones go (d3d/texture.cpp).
                                  // 0: all stay, as before 1.3.2. "test", here -1: none, half a second after their last use
     int target_frames = 3600; // --target-frames N: a render target not used for N frames goes once the game has written over all of
                               // its memory (d3d/device.cpp drop_targets). 0: all stay, as before 1.3.2
@@ -263,6 +263,7 @@ struct Config {
                           // 2 the host's depth bias, slope per Xbox pixel taken on the smaller render-scale axis, no pull;
                           // 1 per pixel in the pixel shader as the NV2A does (2.1.2: about 2 ms more on the iGPU at 4K,
                           // it loses early depth rejection); 0 as before 2.1.2 (larger axis + the pull). cfg:zoffset:N
+    bool bias_round = true;   // press-file "cfg:biasround:0": the game's depth bias goes to the host as it is (d3d/draw.cpp host_bias_steps)
     int shadow_pull = 1;       // press-file "cfg:shadowpull:N": Ryu's shadow pass pulled toward the camera, N steps (d3d/draw.cpp)
     bool vs_snap = false;      // vertex-program positions snapped to 1/8 Xbox pixel (d3d/nv2a_vsh.cpp): BLACK only
                                // (main.cpp, its destructible walls); press-file "cfg:vsnap:0/1"
