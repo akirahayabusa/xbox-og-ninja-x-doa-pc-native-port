@@ -568,8 +568,11 @@ NTSTATUS __stdcall NtDuplicateObject(HANDLE SourceHandle, HANDLE *TargetHandle, 
 // code than that one counts on it (docs/50). So a read is told only when the game's threads that were ready as it began
 // have gone on too: of those that have not waited since, the one of the highest priority has run 0.5 ms (a read of the
 // console's disc takes longer). Again by their own running time, never the clock's: a limit of 100 ms let the error through
-// each time Windows held the main thread longer (2026-12-23). If that thread is held up while others run, 5 ms of theirs
-// end it. --reads-own-wait: without this side, as 1.3.0.
+// each time Windows held the main thread longer (2026-12-23). That thread may be kept from running by the game itself: on the
+// console only by threads at its priority or above, and the disc is read meanwhile. So 5 ms of those together end it,
+// those that waited as the read began too: 1.3.1 left them out, and Dead or Alive 1's first read was held up to 1.8 s for
+// CRI's idle thread (-2) while the main thread went on (2026-12-24). A lower thread's time does not count: it runs
+// only because Windows holds the other one up. --reads-own-wait: without this side, as 1.3.0.
 // A read with a completion routine (ReadFileEx: all of Dead or Alive 3's sound server's) has it queued when it is told. Dead or
 // Alive 3 has the same hole: its main thread, off its CPU for 3 ms, saw a directory's first read as the whole
 // directory's, the library then refused the next one, and the game waited for that for ever at a black screen.
@@ -582,10 +585,11 @@ constexpr int64_t kGiveUp = 5 * 10000000; // 5 s: nobody runs and nobody waits (
 uint64_t g_tell_anyway_cycles; // kTellAnywayMs of a thread's cycles (QueryThreadCycleTime counts the time stamp counter's);
                                // 0: the thread's cycles cannot be read rightly (Wine?), the clock's 5 ms instead
 
-// A game thread that was ready to run as a read began
-struct Ready {
+// A game thread as a read of another's began
+struct Other {
     XThread *thread;
     uint32_t away;   // XThread::away, then
+    bool ready;      // it was ready to run, then
     uint64_t cycles; // its running time, then
 };
 
@@ -604,7 +608,7 @@ struct LateRead {
     std::shared_ptr<handles::Object> object;
     // ... and its completion routine (ReadFileEx), queued to the thread that asked
     void *routine = nullptr, *context = nullptr;
-    std::vector<Ready> ready;
+    std::vector<Other> others; // all of them; empty if none was ready
     bool finished = false;    // Windows is done (read_worker saw it, or it was done in the call)
     int64_t finished_at = 0;  // ktime_now_100ns, then
     bool noted = false;       // note_long_held
@@ -634,39 +638,52 @@ HANDLE late_event()
 
 bool thread_ended(const XThread *t) { return t->ethread[KTHREAD_HAS_TERMINATED] != 0; }
 
-std::vector<Ready> ready_threads(const XThread *but)
+std::vector<Other> other_threads(const XThread *but)
 {
-    std::vector<Ready> v;
+    std::vector<Other> v;
     if (!g_cfg.read_after_others || !g_tell_anyway_cycles) return v;
+    bool any = false;
     for (XThread *t = xthread_first(); t; t = t->next) {
         const uint32_t away = t->away.load();
-        if (t == but || !in_xbe_image(t->start_routine) || !t->host_handle || (away & 1) || t->suspended.load() || t->held_by ||
-            t->off_game_cpu || thread_ended(t))
-            continue;
+        if (t == but || !in_xbe_image(t->start_routine) || !t->host_handle || t->off_game_cpu || thread_ended(t)) continue;
+        const bool ready = !(away & 1) && !t->suspended.load() && !t->held_by;
         uint64_t c = 0;
-        if (QueryThreadCycleTime(t->host_handle, &c)) v.push_back({t, away, c});
+        if (!QueryThreadCycleTime(t->host_handle, &c)) continue;
+        v.push_back({t, away, ready, c});
+        any |= ready;
     }
+    if (!any) v.clear();
     return v;
 }
 
-// The threads that were ready as it began went on (`ran`: the issuer's running time since)
+// The threads that were ready as it began went on (`ran`: the issuer's running time since). Priorities are read now, not as
+// it began: CRI raises its threads for a moment, and it is now that one keeps another from running. A thread made since is
+// left out: it can only make this end later
 bool others_went_on(const LateRead *r, uint64_t ran)
 {
+    auto since = [](const Other &o) {
+        uint64_t c = 0; // (not read any more, which is not known to happen: nothing is held for it)
+        return QueryThreadCycleTime(o.thread->host_handle, &c) ? c - o.cycles : g_tell_anyway_cycles;
+    };
     const XThread *first = nullptr;
     uint64_t first_ran = 0;
-    for (const Ready &o : r->ready) {
-        uint64_t c = 0;
-        if (!QueryThreadCycleTime(o.thread->host_handle, &c)) continue;
-        c -= o.cycles;
-        ran += c;
-        if (o.thread->away.load() != o.away || o.thread->suspended.load() || thread_ended(o.thread)) continue;
-        if (!first || o.thread->base_priority > first->base_priority ||
-            (o.thread->base_priority == first->base_priority && c > first_ran)) {
+    int level = 0; // first's
+    for (const Other &o : r->others) {
+        if (!o.ready || o.thread->away.load() != o.away || o.thread->suspended.load() || thread_ended(o.thread)) continue;
+        const int p = o.thread->base_priority;
+        if (first && p < level) continue;
+        const uint64_t c = since(o);
+        if (!first || p > level || c > first_ran) {
             first = o.thread;
             first_ran = c;
+            level = p;
         }
     }
-    if (!first || first_ran >= g_tell_anyway_cycles / kWentOnPart || ran >= g_tell_anyway_cycles) return true;
+    if (!first || first_ran >= g_tell_anyway_cycles / kWentOnPart) return true;
+    if (r->issuer->base_priority < level) ran = 0;
+    for (const Other &o : r->others) // (one that has ended since ran too)
+        if (ran < g_tell_anyway_cycles && o.thread->base_priority >= level) ran += since(o);
+    if (ran >= g_tell_anyway_cycles) return true;
     if (ktime_now_100ns() - r->began < kGiveUp) return false;
     KNOTE_ONCE("a file read held 5 s: thread '%s' has neither waited nor run since (please report this log)", first->name);
     return true;
@@ -677,7 +694,7 @@ bool may_tell(const LateRead *r)
     const bool waited = r->issuer->waits.load() != r->waits;
     if (!g_tell_anyway_cycles || !r->issuer->host_handle) // (a thread the kernel did not make has no handle here)
         return waited || ktime_now_100ns() - r->began >= (int64_t)(kTellAnywayMs * 10000);
-    if (waited && r->ready.empty()) return true;
+    if (waited && r->others.empty()) return true;
     uint64_t c = 0;
     if (!QueryThreadCycleTime(r->issuer->host_handle, &c)) return waited;
     c -= r->cycles;
@@ -892,7 +909,7 @@ bool read_told_late(HANDLE file, HANDLE event, void *routine, void *context, XIO
     r->object = std::move(object);
     r->context = context;
     r->routine = pass::apc_routine(routine, r->context);
-    r->ready = ready_threads(t);
+    r->others = other_threads(t);
     {
         std::lock_guard<std::mutex> lk(g_late_mu);
         r->done = late_event();
