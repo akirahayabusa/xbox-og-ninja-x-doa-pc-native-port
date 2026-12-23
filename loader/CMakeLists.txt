@@ -346,6 +346,13 @@ target_compile_options(status_dos_test PRIVATE /W3 /utf-8 /EHsc)
 add_custom_command(TARGET status_dos_test POST_BUILD COMMAND status_dos_test COMMENT "status_dos test")
 add_dependencies(hayabusa status_dos_test)
 
+# The released sound buffers' objects (audio/retired.h), alone (tests/retired_test.cpp; docs/48 P38)
+add_executable(retired_test ../tests/retired_test.cpp)
+target_include_directories(retired_test PRIVATE src)
+target_compile_options(retired_test PRIVATE /W3 /utf-8 /EHsc)
+add_custom_command(TARGET retired_test POST_BUILD COMMAND retired_test COMMENT "retired sound objects test")
+add_dependencies(hayabusa retired_test)
+
 # The console's rules for which thread runs (kernel/pass_rules.cpp), alone (tests/pass_rules_test.cpp; docs/49)
 add_executable(pass_rules_test ../tests/pass_rules_test.cpp src/kernel/pass_rules.cpp)
 target_include_directories(pass_rules_test PRIVATE src)

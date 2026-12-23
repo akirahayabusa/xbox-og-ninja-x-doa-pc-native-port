@@ -9,6 +9,7 @@
 #include "games/games.h"
 #include "audio/gp_effects.h"
 #include "audio/hrtf.h"
+#include "audio/retired.h"
 #include "audio/reverb.h"
 #include "audio/output.h"
 #include "build_profile.h"
@@ -282,6 +283,7 @@ VoiceLock g_mutex;
 uint64_t g_hold_ticks, g_hold_max; // the mixer's time holding it (mix_block)
 uint64_t g_gp_ticks, g_gp_max, g_gp_blocks; // the GP effects' time (mix_block)
 std::vector<Buffer *> g_buffers;
+Retired<Buffer> g_retired;
 std::vector<Stream *> g_streams;
 std::deque<Completion> g_done; // the mixer's, not yet told
 Object g_dsound;
@@ -1241,7 +1243,11 @@ HRESULT __stdcall IDirectSound_CreateSoundStream(Object *pThis, StreamDesc *pdss
 
 HRESULT __stdcall IDirectSound_CreateSoundBuffer(Object *pThis, BufferDesc *pdsbd, Buffer **ppBuffer, void *pUnk)
 {
-    auto *b = new Buffer();
+    Buffer *b;
+    {
+        std::lock_guard<VoiceLock> g(g_mutex);
+        b = g_retired.make();
+    }
     MaskBins mask;
     init_voice(*b, 2, pdsbd->lpwfxFormat, pdsbd->dwFlags, program_bins(pdsbd->lpMixBins, mask));
     b->vtbl = kPlainVtbl;
@@ -1250,7 +1256,8 @@ HRESULT __stdcall IDirectSound_CreateSoundBuffer(Object *pThis, BufferDesc *pdsb
         b->data = b->own = (uint8_t *)xk::MmAllocateContiguousMemoryEx(b->bytes, 0, 0xFFFFFFFF, 0, PAGE_READWRITE);
         if (!b->data) { // as the library (x2.1 0x37CA71; the same in every version of the seven games): no buffer, *ppBuffer as it was
             logf("[dsound] CreateSoundBuffer: no contiguous memory for %u bytes: refused", b->bytes);
-            delete b;
+            std::lock_guard<VoiceLock> g(g_mutex);
+            g_retired.retire(b);
             return (HRESULT)0x8007000E; // E_OUTOFMEMORY
         }
         memset(b->data, 0, b->bytes);
@@ -1611,14 +1618,14 @@ uint32_t __stdcall IDirectSoundBuffer_Release(void *p)
     Buffer *b = as_buffer(p);
     if (!b) return 0;
     std::lock_guard<VoiceLock> g(g_mutex);
-    if (b->refs && --b->refs == 0) {
+    if (g_retired.release(b)) {
         g_buffers.erase(std::remove(g_buffers.begin(), g_buffers.end(), b), g_buffers.end());
-        b->magic = 0;
         // The memory the library allocated goes back (out of the mixer's list, under its lock: nothing reads it now).
         // It never did before: a long session ran the 64 MB of contiguous memory out and the next buffer's memset
         // wrote to null (a player's crash after 89 minutes, 2.1.3).
         if (b->own) xk::MmFreeContiguousMemory(b->own);
         b->own = b->data = nullptr;
+        b->notes = decltype(b->notes)(); // (its memory too)
         return 0;
     }
     return b->refs;
