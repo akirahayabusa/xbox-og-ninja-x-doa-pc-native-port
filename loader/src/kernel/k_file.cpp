@@ -63,7 +63,7 @@ struct HandleInfo {
     std::string xbox_path;
     const Mount *mount;
     bool raw_volume;
-    bool sync; // opened for synchronous use: its reads and writes wait for the disk
+    bool sync = false; // opened for synchronous use: its reads and writes wait for the disk
     bool changed; // written to since its directory entry was, or to be deleted: its close waits for the disk (FileCall)
 };
 
@@ -239,10 +239,10 @@ private:
 };
 
 // A read or write of a file: one opened for synchronous use waits for the disk
-template <class F> NTSTATUS disk_call(HANDLE file, F call)
+template <class F> NTSTATUS disk_call(bool sync, F call)
 {
-    HandleInfo hi;
-    if (!pass::on() || !handle_info(file, hi) || !hi.sync) return call();
+    if (!sync) return call();
+    ThreadAway away;
     pass::HostWait disk;
     return call();
 }
@@ -562,12 +562,29 @@ NTSTATUS __stdcall NtDuplicateObject(HANDLE SourceHandle, HANDLE *TargetHandle, 
 // Who tells: that thread at its waits, and the reads' own thread (read_worker) when Windows is done and the thread has
 // waited since, or has run its 5 ms. Not Windows' thread pool: the process is on one CPU, where the game's threads are above
 // it, and a game thread that kept the CPU kept every read untold.
-// --reads-as-host: as before. Left as they were: reads with an APC routine (none seen), without an event (Windows then
+// That is one side: the thread that asked for the read may be another (Xtreme's main thread; the sound server starts it). On
+// the console it goes on as soon as the server waits, long before the read is done. Here Windows can keep it off its CPU
+// for a frame and more (other programs), and the server saw the read done at its next pass, with the same end; and more
+// code than that one counts on it (docs/50). So a read is told only when the game's threads that were ready as it began
+// have gone on too: of those that have not waited since, the one of the highest priority has run 0.5 ms (a read of the
+// console's disc takes longer). Again by their own running time, never the clock's: a limit of 100 ms let the error through
+// each time Windows held the main thread longer (2026-12-23). If that thread is held up while others run, 5 ms of theirs
+// end it. --reads-own-wait: without this side, as 1.3.0.
+// --reads-as-host: as before both. Left as they were: reads with an APC routine (none seen), without an event (Windows then
 // signals the file object, which the game may wait for), on synchronous handles (done in the call).
 namespace {
 constexpr double kTellAnywayMs = 5;
+constexpr int kWentOnPart = 10; // of that: the 0.5 ms a ready thread has to run
+constexpr int64_t kGiveUp = 5 * 10000000; // 5 s: nobody runs and nobody waits (none seen; logged)
 uint64_t g_tell_anyway_cycles; // kTellAnywayMs of a thread's cycles (QueryThreadCycleTime counts the time stamp counter's);
                                // 0: the thread's cycles cannot be read rightly (Wine?), the clock's 5 ms instead
+
+// A game thread that was ready to run as a read began
+struct Ready {
+    XThread *thread;
+    uint32_t away;   // XThread::away, then
+    uint64_t cycles; // its running time, then
+};
 
 struct LateRead {
     XThread *issuer;
@@ -582,6 +599,7 @@ struct LateRead {
     // scheduler the program's own object (handles.h), which is set as the scheduler's
     HANDLE event;
     std::shared_ptr<handles::Object> object;
+    std::vector<Ready> ready;
     bool finished = false;    // Windows is done (read_worker saw it, or it was done in the call)
     int64_t finished_at = 0;  // ktime_now_100ns, then
     bool noted = false;       // note_long_held
@@ -591,6 +609,7 @@ std::mutex g_late_mu;
 std::vector<LateRead *> g_late;    // begun, not yet told
 std::vector<HANDLE> g_late_events; // free ones
 HANDLE g_late_wake;                // a read was added (read_worker)
+std::atomic<bool> g_late_left;     // a read Windows has done is not yet told
 struct {
     uint32_t reads, held, by_time;   // told; of them held after Windows was done (their thread had not waited); by the 5 ms
     int64_t windows, told, held_sum; // 100 ns units: begun to done by Windows, begun to told, done to told (the held ones)
@@ -608,20 +627,63 @@ HANDLE late_event()
     return CreateEventW(nullptr, TRUE, FALSE, nullptr);
 }
 
+bool thread_ended(const XThread *t) { return t->ethread[KTHREAD_HAS_TERMINATED] != 0; }
+
+std::vector<Ready> ready_threads(const XThread *but)
+{
+    std::vector<Ready> v;
+    if (!g_cfg.read_after_others || !g_tell_anyway_cycles) return v;
+    for (XThread *t = xthread_first(); t; t = t->next) {
+        const uint32_t away = t->away.load();
+        if (t == but || !in_xbe_image(t->start_routine) || !t->host_handle || (away & 1) || t->suspended.load() || t->held_by ||
+            t->off_game_cpu || thread_ended(t))
+            continue;
+        uint64_t c = 0;
+        if (QueryThreadCycleTime(t->host_handle, &c)) v.push_back({t, away, c});
+    }
+    return v;
+}
+
+// The threads that were ready as it began went on (`ran`: the issuer's running time since)
+bool others_went_on(const LateRead *r, uint64_t ran)
+{
+    const XThread *first = nullptr;
+    uint64_t first_ran = 0;
+    for (const Ready &o : r->ready) {
+        uint64_t c = 0;
+        if (!QueryThreadCycleTime(o.thread->host_handle, &c)) continue;
+        c -= o.cycles;
+        ran += c;
+        if (o.thread->away.load() != o.away || o.thread->suspended.load() || thread_ended(o.thread)) continue;
+        if (!first || o.thread->base_priority > first->base_priority ||
+            (o.thread->base_priority == first->base_priority && c > first_ran)) {
+            first = o.thread;
+            first_ran = c;
+        }
+    }
+    if (!first || first_ran >= g_tell_anyway_cycles / kWentOnPart || ran >= g_tell_anyway_cycles) return true;
+    if (ktime_now_100ns() - r->began < kGiveUp) return false;
+    KNOTE_ONCE("a file read held 5 s: thread '%s' has neither waited nor run since (please report this log)", first->name);
+    return true;
+}
+
 bool may_tell(const LateRead *r)
 {
-    if (r->issuer->waits.load() != r->waits) return true;
+    const bool waited = r->issuer->waits.load() != r->waits;
     if (!g_tell_anyway_cycles || !r->issuer->host_handle) // (a thread the kernel did not make has no handle here)
-        return ktime_now_100ns() - r->began >= (int64_t)(kTellAnywayMs * 10000);
+        return waited || ktime_now_100ns() - r->began >= (int64_t)(kTellAnywayMs * 10000);
+    if (waited && r->ready.empty()) return true;
     uint64_t c = 0;
-    return QueryThreadCycleTime(r->issuer->host_handle, &c) && c - r->cycles >= g_tell_anyway_cycles;
+    if (!QueryThreadCycleTime(r->issuer->host_handle, &c)) return waited;
+    c -= r->cycles;
+    return c >= g_tell_anyway_cycles || (waited && others_went_on(r, c));
 }
 
 // A finished read held 50 ms while its thread neither waited nor ran: the thread blocks somewhere that is not counted as a
 // wait (host code standing for a console wait). Logged once a thread, with its name.
 void note_long_held(const LateRead *r, int64_t now)
 {
-    if (r->noted || now - r->finished_at < 500000) return;
+    if (r->noted || now - r->finished_at < 500000 || r->issuer->waits.load() != r->waits) return; // (others_went_on notes its own)
     const_cast<LateRead *>(r)->noted = true;
     uint64_t c = 0;
     if (r->issuer->host_handle) QueryThreadCycleTime(r->issuer->host_handle, &c);
@@ -666,7 +728,7 @@ void tell_locked(LateRead *r, int64_t now, ToldList &told)
     if (r->issuer->waits.load() == r->waits) st.by_time++;
     if (const uint32_t n = st.reads; n == 1 || (!(n & (n - 1)) && n >= 1024))
         logf("[k] file reads told once their thread waited: %u, Windows done %.2f ms after they began and told %.2f ms after "
-             "(longest %.2f) on average; %u held for their thread (%.2f ms on average), %u of them told as it ran 5 ms", n,
+             "(longest %.2f) on average; %u held for the game's threads (%.2f ms on average), %u of them told as it ran 5 ms", n,
              st.windows / 10000.0 / n, st.told / 10000.0 / n, st.told_max / 10000.0, st.held,
              st.held ? st.held_sum / 10000.0 / st.held : 0.0, st.by_time);
     r->iosb->Information = (uint32_t)r->io.Information;
@@ -677,20 +739,21 @@ void tell_locked(LateRead *r, int64_t now, ToldList &told)
     delete r;
 }
 
-// Under g_late_mu: tells what may be told; `issuer`: only its reads (at its wait). Returns whether a finished read is left.
-bool tell_due_locked(XThread *issuer, int64_t now, ToldList &told)
+// Under g_late_mu: tells what may be told; `worker`: the reads' own thread. Returns whether a finished read is left.
+bool tell_due_locked(bool worker, int64_t now, ToldList &told)
 {
     bool left = false;
     for (size_t i = g_late.size(); i-- > 0;) {
         if (i >= g_late.size()) continue;
         LateRead *r = g_late[i];
-        if (!r->finished || (issuer && r->issuer != issuer)) continue;
+        if (!r->finished) continue;
         if (may_tell(r)) tell_locked(r, now, told);
         else {
             left = true;
-            if (!issuer) note_long_held(r, now);
+            if (worker) note_long_held(r, now);
         }
     }
+    g_late_left = left;
     return left;
 }
 
@@ -715,7 +778,7 @@ DWORD WINAPI read_worker(void *)
                     r->finished_at = now;
                     r->issuer->reads_to_tell = true;
                 }
-            if (tell_due_locked(nullptr, now, told)) timeout = 1;
+            if (tell_due_locked(true, now, told)) timeout = 1;
             for (LateRead *r : g_late)
                 if (!r->finished) {
                     if (n < MAXIMUM_WAIT_OBJECTS) wait[n++] = r->done;
@@ -735,14 +798,12 @@ void kfile_thread_waits() // (xboxkrnl.h)
     XThread *t = xthread_current_or_null();
     if (!t) return;
     t->waits++;
-    if (!t->reads_to_tell.load()) return;
+    if (!t->reads_to_tell.load() && !xk::g_late_left.load()) return; // (another's read may wait for this thread)
     xk::ToldList told;
     {
         std::lock_guard<std::mutex> lk(xk::g_late_mu);
         t->reads_to_tell = false;
-        xk::tell_due_locked(t, ktime_now_100ns(), told);
-        for (const xk::LateRead *r : xk::g_late)
-            if (r->issuer == t && r->finished) t->reads_to_tell = true; // (none: all its finished ones were told)
+        xk::tell_due_locked(false, ktime_now_100ns(), told); // (one left is in g_late_left)
     }
     xk::set_told(told);
 }
@@ -773,19 +834,25 @@ bool read_told_late(HANDLE file, HANDLE event, XIO_STATUS_BLOCK *iosb, void *buf
         QueryPerformanceCounter(&b);
         g_tell_anyway_cycles = (uint64_t)((double)(c1 - c0) * kTellAnywayMs * (double)f.QuadPart / 1000.0 /
                                           (double)(b.QuadPart - a.QuadPart));
-        // Does the thread's count follow the time stamp counter? About 1 ms of spinning on this thread, read through its
-        // handle as read_worker will. Under Wine it may not be there or count otherwise: then the clock's 5 ms
-        uint64_t t0 = 0, t1 = 0;
+        // Does the thread's count follow the time stamp counter? Up to ten spins of 0.2 ms on this thread, read through its
+        // handle as read_worker will. Under Wine it may not be there or count otherwise: then the clock's 5 ms. One spin that
+        // agrees is enough: if Windows gives the CPU away in the middle of one, the thread's count falls short of it (one
+        // spin of 1 ms on a busy machine read 0.05, and that whole run went by the clock, 2026-12-23)
         const HANDLE self = xthread_current()->host_handle ? xthread_current()->host_handle : GetCurrentThread();
-        const bool got = QueryThreadCycleTime(self, &t0);
-        const uint64_t r0 = __rdtsc();
-        while (__rdtsc() - r0 < g_tell_anyway_cycles / 5) YieldProcessor();
-        const uint64_t r1 = __rdtsc();
-        const bool got1 = QueryThreadCycleTime(self, &t1);
-        const double ratio = r1 > r0 ? (double)(t1 - t0) / (double)(r1 - r0) : 0;
-        if (!got || !got1 || ratio < 0.5 || ratio > 2) {
+        bool got = true;
+        double ratio = 0;
+        for (int i = 0; i < 10 && got && !(ratio >= 0.5 && ratio <= 2); i++) {
+            uint64_t t0 = 0, t1 = 0;
+            got = QueryThreadCycleTime(self, &t0);
+            const uint64_t r0 = __rdtsc();
+            while (__rdtsc() - r0 < g_tell_anyway_cycles / 25) YieldProcessor();
+            const uint64_t r1 = __rdtsc();
+            got = got && QueryThreadCycleTime(self, &t1);
+            ratio = r1 > r0 ? (double)(t1 - t0) / (double)(r1 - r0) : 0;
+        }
+        if (!got || ratio < 0.5 || ratio > 2) {
             logf("[k] note: a thread's cycles cannot be read rightly (%s, %.2f of the counter's): file reads are told by the "
-                 "clock's 5 ms when their thread does not wait", got && got1 ? "read" : "not read", ratio);
+                 "clock's 5 ms when their thread does not wait", got ? "read" : "not read", ratio);
             g_tell_anyway_cycles = 0;
         }
         g_late_wake = CreateEventW(nullptr, FALSE, FALSE, nullptr);
@@ -808,6 +875,7 @@ bool read_told_late(HANDLE file, HANDLE event, XIO_STATUS_BLOCK *iosb, void *buf
     r->iosb = iosb;
     r->event = copy;
     r->object = std::move(object);
+    r->ready = ready_threads(t);
     {
         std::lock_guard<std::mutex> lk(g_late_mu);
         r->done = late_event();
@@ -846,13 +914,15 @@ NTSTATUS __stdcall NtReadFile(HANDLE FileHandle, HANDLE Event, void *ApcRoutine,
 {
     kthread_creator_waits();
     HandleInfo hi;
-    if (handle_info(FileHandle, hi) && hi.raw_volume && hi.mount->partition >= 0) {
+    const bool known = handle_info(FileHandle, hi) != nullptr;
+    if (known && hi.raw_volume && hi.mount->partition >= 0) {
         // Raw disk: unwritten sectors read as zeros, the full length is always returned.
         memset(Buffer, 0, Length);
         xd3d::texture_note_write(Buffer, Length);
         host::IO_STATUS_BLOCK hio{};
         NTSTATUS s;
         {
+            ThreadAway away;
             pass::HostWait disk;
             s = host::NtReadFile(FileHandle, nullptr, nullptr, nullptr, &hio, Buffer, Length, ByteOffset, nullptr);
             if (s == XSTATUS_PENDING) {
@@ -876,7 +946,7 @@ NTSTATUS __stdcall NtReadFile(HANDLE FileHandle, HANDLE Event, void *ApcRoutine,
     if (ApcRoutine || !read_told_late(FileHandle, Event, IoStatusBlock, Buffer, Length, ByteOffset, s)) {
         void *const routine = pass::apc_routine(ApcRoutine, ApcContext);
         handles::IoEvent done(Event);
-        s = disk_call(FileHandle, [&] {
+        s = disk_call(known && hi.sync, [&] {
             return host::NtReadFile(FileHandle, done.host, routine, ApcContext, (host::IO_STATUS_BLOCK *)IoStatusBlock, Buffer,
                                     Length, ByteOffset, nullptr);
         });
@@ -899,14 +969,15 @@ NTSTATUS __stdcall NtWriteFile(HANDLE FileHandle, HANDLE Event, void *ApcRoutine
 {
     kthread_creator_waits();
     HandleInfo hi; // online play: the registered disk's config sectors stay in memory (net/online.cpp)
-    if (ByteOffset && handle_info(FileHandle, hi) && hi.raw_volume && hi.mount->partition == 0 &&
+    const bool known = handle_info(FileHandle, hi) != nullptr;
+    if (ByteOffset && known && hi.raw_volume && hi.mount->partition == 0 &&
         online_partition0_write(ByteOffset->QuadPart, (const uint8_t *)Buffer, Length)) {
         complete(IoStatusBlock, XSTATUS_SUCCESS, Length, Event);
         return XSTATUS_SUCCESS;
     }
     void *const routine = pass::apc_routine(ApcRoutine, ApcContext);
     handles::IoEvent done(Event);
-    NTSTATUS s = disk_call(FileHandle, [&] {
+    NTSTATUS s = disk_call(known && hi.sync, [&] {
         return host::NtWriteFile(FileHandle, done.host, routine, ApcContext, (host::IO_STATUS_BLOCK *)IoStatusBlock, Buffer, Length,
                                  ByteOffset, nullptr);
     });

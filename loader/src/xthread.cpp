@@ -111,6 +111,7 @@ void xthread_bind(XThread *t)
 }
 
 XThread *xthread_current_or_null() { return t_current; }
+XThread *xthread_first() { return g_all.load(); }
 
 std::vector<XThread *> xthread_all()
 {

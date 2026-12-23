@@ -199,7 +199,7 @@ HANDLE proxy_handle(const void *object)
 
 NTSTATUS ksync_wait_object(void *object, bool alertable, const LARGE_INTEGER *timeout)
 {
-    kthread_waits();
+    KernelWait waits;
     auto *h = (XDISPATCHER_HEADER *)object;
     auto wait_handle = [&](HANDLE handle) {
         return host_wait((LARGE_INTEGER *)timeout, [&](LARGE_INTEGER *t) { return wait_result(WaitForSingleObjectEx(handle, ktimeout_ms(t), alertable)); });
@@ -374,7 +374,7 @@ NTSTATUS __stdcall NtReleaseSemaphore(HANDLE SemaphoreHandle, int32_t ReleaseCou
 NTSTATUS __stdcall NtWaitForSingleObject(HANDLE Handle, BOOLEAN Alertable, LARGE_INTEGER *Timeout)
 {
     KTRACE("%p, %u, %lld", Handle, Alertable, Timeout ? Timeout->QuadPart : -1LL);
-    kthread_waits();
+    KernelWait waits;
     NTSTATUS s;
     if (pass::on() && handles::wait(&Handle, 1, false, Alertable != 0, Timeout, s)) return s;
     return host_wait(Timeout, [&](LARGE_INTEGER *t) { return host::NtWaitForSingleObject(Handle, Alertable, t); });
@@ -383,7 +383,7 @@ NTSTATUS __stdcall NtWaitForSingleObject(HANDLE Handle, BOOLEAN Alertable, LARGE
 NTSTATUS __stdcall NtWaitForSingleObjectEx(HANDLE Handle, uint8_t WaitMode, BOOLEAN Alertable, LARGE_INTEGER *Timeout)
 {
     KTRACE("%p, %u, %u, %lld", Handle, WaitMode, Alertable, Timeout ? Timeout->QuadPart : -1LL);
-    kthread_waits();
+    KernelWait waits;
     NTSTATUS s;
     if (pass::on() && handles::wait(&Handle, 1, false, Alertable != 0, Timeout, s)) return s;
     return host_wait(Timeout, [&](LARGE_INTEGER *t) { return host::NtWaitForSingleObject(Handle, Alertable, t); });
@@ -395,7 +395,7 @@ NTSTATUS __stdcall NtWaitForMultipleObjectsEx(uint32_t Count, HANDLE *Handles, u
                                              LARGE_INTEGER *Timeout)
 {
     KTRACE("%u, %p, %u, %u, %u, %lld", Count, Handles, WaitType, WaitMode, Alertable, Timeout ? Timeout->QuadPart : -1LL);
-    kthread_waits();
+    KernelWait waits;
     if (pass::on()) {
         if (!Count || Count > 64 || WaitType > 1) return XSTATUS_INVALID_PARAMETER; // 0x8002123D
         NTSTATUS s;
@@ -549,7 +549,7 @@ void __stdcall RtlEnterCriticalSection(XRTL_CRITICAL_SECTION *cs)
         cs->RecursionCount++;
         return;
     }
-    kthread_waits();
+    KernelWait waits;
     if (pass::on()) pass::wait_object(&cs->Synchronization, false, nullptr); // the console's own way (0x80023410 on)
     else WaitForSingleObject(cs_event(cs), INFINITE);
     cs->OwningThread = me;

@@ -91,6 +91,7 @@ void usage()
            "  --cri-idle-late-test (tests) that late raise forced once, after the first stop it served\n"
            "  --reads-as-host   (comparison) a file read started without waiting is told done as soon as Windows has it, not\n"
            "                    once its thread has waited or run 5 ms (as before)\n"
+           "  --reads-own-wait  (comparison) ... once that thread has, whether or not the other game threads went on (as 1.3.0)\n"
            "  --cri-unlock-stall-test N[@S][/D] (tests) a thread at priority 0 or below leaving the CRI lock sleeps D ms (3), at\n"
            "                    most every N ms (from S s after a thread first left it)\n"
            "  --no-starve-guard  a game thread at the highest priority may keep the game's CPU for good (as before)\n"
@@ -282,6 +283,7 @@ bool parse_args()
         else if (a == L"--cri-idle-as-game") g_cfg.cri_idle_lowered = false;
         else if (a == L"--cri-idle-late-test") g_cfg.cri_idle_late_test = true;
         else if (a == L"--reads-as-host") g_cfg.read_after_wait = false;
+        else if (a == L"--reads-own-wait") g_cfg.read_after_others = false;
         else if (a == L"--cri-unlock-stall-test") {
             std::wstring v;
             if (!next(v)) return false;

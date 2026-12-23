@@ -4,6 +4,7 @@
 #pragma once
 
 #include "common.h"
+#include "xthread.h"
 
 #pragma pack(push, 4)
 
@@ -195,7 +196,15 @@ void kthread_creator_waits();
 // The same, and the reads it started that are done are told (k_file.cpp read_after_wait): at every wait of the kernel's
 // that may block (not at the file calls, which call kthread_creator_waits)
 void kthread_waits();
-// Files (k_file.cpp): the current thread waits; its reads that are done are told
+// Around a wait of the kernel's: the above, and the thread is away until it ends (xthread.h)
+class KernelWait {
+public:
+    KernelWait() { kthread_waits(); }
+
+private:
+    ThreadAway away_; // (made before kthread_waits is called: this thread's own part in other reads' ends)
+};
+// Files (k_file.cpp): the current thread waits; reads that are done and waited for that are told
 void kfile_thread_waits();
 // When a file of the saves' partition (UDATA, TDATA) was last changed: GetTickCount64, 0 for never
 uint64_t kfile_save_changed();

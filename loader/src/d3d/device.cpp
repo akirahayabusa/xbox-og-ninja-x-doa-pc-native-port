@@ -2222,6 +2222,14 @@ HRESULT __stdcall D3DDevice_Clear(uint32_t Count, const D3DRECT *pRects, uint32_
     return D3D_OK;
 }
 
+// As a wait of the game's thread: the reads it ends are told (kernel/k_file.cpp)
+void vblank_wait(uint32_t target)
+{
+    ThreadAway away;
+    kfile_thread_waits();
+    wait_vblank_count(target);
+}
+
 // The Xbox flips at a vblank: D3DRS_PRESENTATIONINTERVAL ONE/TWO/THREE/FOUR = flip after that many
 // vblanks since the last flip; the _OR_IMMEDIATE variants (bit 31) flip at once when the frame is late,
 // the plain ones wait for the next vblank; IMMEDIATE alone does not wait.
@@ -2266,8 +2274,7 @@ void pace_swap()
             }();
             texture_pool_refill(host3d::dev(), q + (int64_t)((target - c) * frame_clock::tick_period() * freq));
         }
-        if (g_vblank_count.load() < target) kfile_thread_waits(); // the console's Swap waits in the kernel (kernel/k_file.cpp)
-        wait_vblank_count(target);
+        if (g_vblank_count.load() < target) vblank_wait(target); // the console's Swap waits in the kernel
     }
     uint32_t now_vb = g_vblank_count.load();
     perf::pace_end(now_vb - last_vb, n ? n : 1);
@@ -2372,9 +2379,7 @@ void gpu_frame_marks(uint32_t frame, int what)
 // thousands of iterations a second on that (docs/04).
 void wait_next_vblank()
 {
-    kfile_thread_waits(); // a wait as any other: its reads that are done are told (kernel/k_file.cpp)
-    uint32_t target = g_vblank_count.load() + 1;
-    wait_vblank_count(target);
+    vblank_wait(g_vblank_count.load() + 1);
 }
 
 // Debug (--memdump "[*]ADDR:SIZE:F1,F2"): save SIZE bytes at ADDR (or at the pointer stored at ADDR) at the
@@ -3071,6 +3076,7 @@ uint32_t __stdcall D3DDevice_Swap(uint32_t Flags)
         frame_clock::before_present(tick, early);
         {
             perf::DetScope ds(perf::kDetPresent);
+            ThreadAway away;       // for the GPU, as the console's Swap
             pass::HostWait gpu(0); // the call's end: the device's state is whole, other threads may draw
             presented = host3d::present();
         }
@@ -3597,6 +3603,7 @@ void vis_write(const VisTest &t)
     DWORD pixels = 0;
     HRESULT hr = t.query ? t.query->GetData(&pixels, sizeof pixels, D3DGETDATA_FLUSH) : S_OK;
     if (hr == S_FALSE) { // the GPU may lag a frame or two behind
+        ThreadAway away;
         pass::HostWait gpu(0);
         for (int i = 1; hr == S_FALSE && i < 100000; i++) {
             Sleep(0);

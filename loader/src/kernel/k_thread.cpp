@@ -9,6 +9,7 @@
 #include "xbe.h"
 #include "xthread.h"
 
+#include <optional>
 #include <algorithm>
 #include <avrt.h>
 #include <intrin.h>
@@ -117,7 +118,7 @@ DWORD WINAPI xbox_thread_main(void *param)
         pass::ended(t);
     }
     logf("thread '%s' returned", t->name);
-    kthread_waits();
+    KernelWait waits;
     xthread_mark_terminated(t, 0);
     return 0;
 }
@@ -354,6 +355,7 @@ NTSTATUS __stdcall PsCreateSystemThreadEx(HANDLE *ThreadHandle, uint32_t ThreadE
                                 (uint32_t)(uintptr_t)StartContext, (uint32_t)(uintptr_t)SystemRoutine,
                                 CreateSuspended != 0 || !resume_first || pass::on(), nullptr);
     if (ThreadId) *ThreadId = tid;
+    if (XThread *t = NT_OK(s) && CreateSuspended ? xthread_by_tid(tid) : nullptr) t->suspended = true;
     logf("[k] PsCreateSystemThreadEx(ext 0x%x, stack 0x%x, tls 0x%x, start %s, ctx %p, suspended %u, system %s) -> 0x%08x tid %lu "
          "handle %p",
          ThreadExtensionSize, KernelStackSize, TlsDataSize, sym_name((uint32_t)(uintptr_t)StartRoutine).c_str(), StartContext,
@@ -382,7 +384,7 @@ void __stdcall PsTerminateSystemThread(NTSTATUS ExitStatus)
     host_part(t, true);
     logf("[k] PsTerminateSystemThread(0x%08x) thread '%s'", ExitStatus, t->name);
     if (t->holds_dispatch_lock) xthread_lower_irql(0);
-    kthread_waits();
+    KernelWait waits;
     xthread_mark_terminated(t, ExitStatus);
     if (pass::on()) pass::ended(t);
     ExitThread((DWORD)ExitStatus);
@@ -470,7 +472,7 @@ int32_t __stdcall KeSetBasePriorityThread(void *Thread, int32_t Increment)
 NTSTATUS __stdcall KeDelayExecutionThread(uint8_t WaitMode, BOOLEAN Alertable, LARGE_INTEGER *Interval)
 {
     KTRACE("%u, %u, %lld", WaitMode, Alertable, Interval ? Interval->QuadPart : 0LL);
-    kthread_waits();
+    KernelWait waits;
     if (g_cfg.pass_trace && Interval && Interval->QuadPart < 0) { // --pass-trace: how much longer than asked a delay took
         LARGE_INTEGER f, a, z;
         QueryPerformanceFrequency(&f);
@@ -512,12 +514,17 @@ static XThread *passed_thread(HANDLE h)
 NTSTATUS __stdcall NtResumeThread(HANDLE ThreadHandle, uint32_t *PreviousSuspendCount)
 {
     KTRACE("%p", ThreadHandle);
+    XThread *const target = xthread_from_handle(ThreadHandle);
+    uint32_t count = 0;
     if (XThread *t = passed_thread(ThreadHandle)) {
-        pass::resume(t, PreviousSuspendCount);
+        pass::resume(t, &count);
+        if (count <= 1) t->suspended = false;
+        if (PreviousSuspendCount) *PreviousSuspendCount = count;
         return XSTATUS_SUCCESS;
     }
     ULONG prev = 0;
     NTSTATUS s = host::NtResumeThread(ThreadHandle, &prev);
+    if (target && NT_OK(s) && prev <= 1) target->suspended = false;
     if (PreviousSuspendCount) *PreviousSuspendCount = prev;
     return s;
 }
@@ -548,13 +555,23 @@ static bool safe_to_hold(HANDLE thread)
 NTSTATUS __stdcall NtSuspendThread(HANDLE ThreadHandle, uint32_t *PreviousSuspendCount)
 {
     KTRACE("%p", ThreadHandle);
-    if (ThreadHandle == (HANDLE)(LONG_PTR)-2 || GetThreadId(ThreadHandle) == GetCurrentThreadId())
+    std::optional<ThreadAway> away;
+    XThread *const other = [&]() -> XThread * {
+        XThread *t = xthread_from_handle(ThreadHandle);
+        return t == xthread_current_or_null() ? nullptr : t;
+    }();
+    if (ThreadHandle == (HANDLE)(LONG_PTR)-2 || GetThreadId(ThreadHandle) == GetCurrentThreadId()) {
+        away.emplace();
         kfile_thread_waits(); // suspending itself, it waits: its reads that are done are told (CRI's idle thread, 0x189E3D)
+    }
     if (g_cfg.cri_idle_late_test && GetThreadId(ThreadHandle) == GetCurrentThreadId() && cri_idle_late_test(true, 0)) {
         if (PreviousSuspendCount) *PreviousSuspendCount = 0;
         return XSTATUS_SUCCESS;
     }
-    if (XThread *t = passed_thread(ThreadHandle)) return pass::suspend(t, PreviousSuspendCount);
+    if (XThread *t = passed_thread(ThreadHandle)) {
+        if (other) other->suspended = true;
+        return pass::suspend(t, PreviousSuspendCount);
+    }
     ULONG prev = 0;
     NTSTATUS s = host::NtSuspendThread(ThreadHandle, &prev);
     if (NT_OK(s) && prev == 0 && GetThreadId(ThreadHandle) != GetCurrentThreadId()) {
@@ -572,6 +589,7 @@ NTSTATUS __stdcall NtSuspendThread(HANDLE ThreadHandle, uint32_t *PreviousSuspen
         }
         if (tries) KNOTE_ONCE("NtSuspendThread: the thread was in host code, held after %d more tries", tries);
     }
+    if (other && NT_OK(s)) other->suspended = true;
     if (PreviousSuspendCount) *PreviousSuspendCount = prev;
     return s;
 }
@@ -579,7 +597,7 @@ NTSTATUS __stdcall NtSuspendThread(HANDLE ThreadHandle, uint32_t *PreviousSuspen
 NTSTATUS __stdcall NtYieldExecution()
 {
     KTRACE("");
-    kthread_waits(); // its threads were behind it in the ready list
+    KernelWait waits; // its threads were behind it in the ready list
     if (pass::on()) return pass::yield();
     return host::NtYieldExecution();
 }

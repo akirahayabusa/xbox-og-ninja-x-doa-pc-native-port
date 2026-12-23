@@ -74,6 +74,9 @@ struct XThread {
     // read_after_wait)
     std::atomic<uint32_t> waits{0};
     std::atomic<bool> reads_to_tell{false};
+    std::atomic<uint32_t> away{0};       // odd: it waits (ThreadAway, below); any change: it waited meanwhile
+    uint8_t away_depth = 0;              // its own: ThreadAways inside one another
+    std::atomic<bool> suspended{false};  // by the game, another thread's doing (kernel/k_thread.cpp)
     uint32_t start_routine = 0, start_context = 0, system_routine = 0;
     char name[32] = {};
 };
@@ -87,6 +90,7 @@ XThread *xthread_create_context(uint32_t tls_size);
 void xthread_bind(XThread *t);             // make t the current thread's Xbox context
 XThread *xthread_current();                // current context, creating one for stray threads
 XThread *xthread_current_or_null();
+XThread *xthread_first();                  // all contexts ever made, by XThread::next (never freed)
 XThread *xthread_from_kthread(const void *kthread);
 XThread *xthread_from_handle(HANDLE h);
 XThread *xthread_by_tid(DWORD host_tid);
@@ -107,6 +111,26 @@ void give_back_priority(XThread *holder, Lent lock);
 void xthread_set_dpc_active(bool active);
 void xthread_set_irql_slot(uint8_t irql); // the KPCR.Irql the game reads through fs:
 inline void *xthread_kthread(XThread *t) { return t->ethread; }
+
+// The current thread waits, as it would on the console: it leaves the CPU to the others of its own will. What only holds it
+// up here (the log's file, a lock of the port's, Windows giving its CPU to another program) is no such wait. For the reads'
+// ends (kernel/k_file.cpp read_told_late), with and without the pass scheduler.
+class ThreadAway {
+public:
+    ThreadAway() : me_(xthread_current_or_null())
+    {
+        if (me_ && !me_->away_depth++) me_->away++;
+    }
+    ~ThreadAway()
+    {
+        if (me_ && !--me_->away_depth) me_->away++;
+    }
+
+private:
+    XThread *me_;
+    ThreadAway(const ThreadAway &) = delete;
+    ThreadAway &operator=(const ThreadAway &) = delete;
+};
 
 // IRQL emulation (irql.cpp). Raising to DISPATCH_LEVEL (2) or above takes a global lock, which gives the
 // mutual exclusion that code written for the single-CPU Xbox gets from raising IRQL.
