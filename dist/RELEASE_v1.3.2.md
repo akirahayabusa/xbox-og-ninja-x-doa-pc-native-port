@@ -1,6 +1,6 @@
 初代 Xbox《忍者龙剑传》《死或生》《天诛》三个系列共七作的非官方 Windows 原生移植，一个启动器、一个包。**1.3.2**。
 
-## 1.3.2：修正 1.3.1 读文件有时等得太久
+## 1.3.2：修正 1.3.1 读文件有时等得太久，死或生系列少占内存
 
 从 1.3.1 或更早升级：解压覆盖原文件夹即可。存档、设置、已转换的音乐缓存都不受影响。用 1.3.1 的建议更新。
 
@@ -22,7 +22,12 @@
 
 ### 内存
 
-- **死或生 2、3 玩得越久占用越多**：游戏每换一场就用一批新贴图，移植程序一直留着旧的。现在留着的贴图超过 128 MB 时，会放掉一分钟没有用过的；再用到时重新做一次。七作都用这条规则。自带演示连放 25 分钟：【待填：死或生 2、3 修正前后的占用；有没有因此卡顿】
+- **死或生 2、3 玩得越久占用越多**：游戏每换一场就用一批新贴图，有的场次还把影子画到新的地方，移植程序一直留着旧的。现在：
+  - 留着的贴图超过 256 MB 时，放掉一分钟没有用过的，再用到时重新做一次。
+  - 影子之类的画面，一分钟没有用过、游戏又已经把那块内存改作别用的，也放掉。
+- **死或生 1 有些人物上场就涨**（英特尔核显上量到）：游戏随镜头距离不断换一个深度数值，显卡驱动把每个数值都另存一份。现在相近的数值合成一个。用 Jann Lee 打两分半钟，这部分内存从多占 33 MB 变成多占 9 MB。暂停在同一画面对比，每张约 69 万像素里最多 37 个有很浅的差别。RTX 3060 上没有量到这种上涨。
+- **死或生 1 玩过以后启动变慢**：同一个原因让启动时要预先画的记录越积越多。拿玩了半小时留下的记录启动，第一次显示从约 1.8 秒变成约 1.1 秒（英特尔核显）。旧记录会自动合并，不用自己删。
+- 前两条的规则七作都用。自带演示连放 25 分钟：【待填：用发布的程序量，死或生 1、2、3 和沙滩排球修正前后的占用】。死或生 3 贴图上限 256 MB 与不设上限各跑 15 分钟，帧时间看不出差别（集显，渲染 4 倍，各向异性 16，各一次）。
 
 ### 更正
 
@@ -60,7 +65,7 @@
 
 Unofficial native Windows port of seven original Xbox games from three series (Ninja Gaiden, Dead or Alive, Tenchu): one launcher, one package. **1.3.2**.
 
-## 1.3.2: file reads that 1.3.1 sometimes held too long
+## 1.3.2: file reads that 1.3.1 sometimes held too long; less memory in the Dead or Alive games
 
 Upgrading from 1.3.1 or earlier: unzip over the old folder. Saves, settings and the converted music cache stay as they are. If you use 1.3.1, we recommend updating.
 
@@ -82,7 +87,12 @@ Upgrading from 1.3.1 or earlier: unzip over the old folder. Saves, settings and 
 
 ### Memory
 
-- **Dead or Alive 2 and 3 took more memory the longer they ran**: each new fight brings new textures, and the port kept all the old ones. Now, when the textures kept come to more than 128 MB, those unused for a minute are let go, and made again if the game needs them. The rule is the same for all seven games. After 25 minutes of their own demos: 【TO FILL: Dead or Alive 2 and 3 before and after; any hitches from it】
+- **Dead or Alive 2 and 3 took more memory the longer they ran**: each new fight brings new textures, some also draw their shadows in a new place, and the port kept all the old ones. Now:
+  - when the textures kept come to more than 256 MB, those unused for a minute are let go, and made again if the game needs them;
+  - shadows and similar pictures go too, once they are unused for a minute and the game has put something else in their memory.
+- **Dead or Alive 1 grew whenever certain fighters were on screen** (measured on Intel integrated graphics): the game keeps changing a depth value with the camera's distance, and the graphics driver stored something for every value. Values close together are now made one. In two and a half minutes of fights with Jann Lee, this memory grew by 9 MB, before by 33 MB. Compared on the same paused picture, at most 37 of about 690,000 pixels differed, all slightly. On an RTX 3060 we measured no such growth.
+- **Dead or Alive 1 started more slowly after it had been played**: for the same reason, the records drawn ahead at start piled up. With the records half an hour had left, the first picture now comes after about 1.1 s, before after about 1.8 s (Intel integrated graphics). Old records are merged by themselves; there is nothing to delete.
+- The rules of the first two points are the same for all seven games. After 25 minutes of their own demos: 【TO FILL: with the released programs, Dead or Alive 1, 2, 3 and Xtreme before and after】. Dead or Alive 3 ran 15 minutes each with the 256 MB limit and with none, and the frame times showed no difference (integrated GPU, render scale 4, anisotropic filtering 16, one run each).
 
 ### Correction
 
