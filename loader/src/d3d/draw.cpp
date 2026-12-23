@@ -3337,8 +3337,14 @@ void quad_snap_shader(const QuadSnap &q, const RhwTexScale *ts, int nts)
         if (k < 0) continue;
         // the host texture bound to the stage (apply_texture_stages) and its size, asked of Direct3D once per texture
         IDirect3DBaseTexture9 *bt = g_tex_sent[s];
-        // (keyed by the Xbox header's format and size too: a texture made again may come back at the same address)
+        // (keyed by the Xbox header's format and size too: a texture made again may come back at the same address; so may
+        // anything else once one was let go)
         static IDirect3DBaseTexture9 *size_of[4];
+        static uint32_t released;
+        if (released != g_textures_released) {
+            released = g_textures_released;
+            for (IDirect3DBaseTexture9 *&t : size_of) t = nullptr;
+        }
         static uint32_t shape_of[4][2];
         static D3DSURFACE_DESC desc_of[4];
         if (!bt) continue;

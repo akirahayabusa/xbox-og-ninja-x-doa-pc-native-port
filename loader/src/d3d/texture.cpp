@@ -34,6 +34,10 @@ struct Entry {
     uint32_t checked_frame = ~0u; // the frame the contents were last checked (hashing on every bind cost ~8 ms a frame)
     uint32_t stable = 0;          // consecutive checks without a change
     uint32_t hashed_frame = 0;    // the frame the contents were last hashed (write-watch comparisons)
+    uint32_t used_frame = 0;      // the frame it was last asked for
+    uint32_t bytes = 0;           // what tex and sys take together; 0: it holds none, and is not in the list below
+    bool dropped = false;         // let go by drop_unused and not made again since
+    Entry *older = nullptr, *newer = nullptr;
 };
 
 // A texture whose contents did not change for this many checks is no longer hashed every frame (busy
@@ -42,6 +46,35 @@ struct Entry {
 constexpr uint32_t kStableChecks = 30;
 
 std::unordered_map<const Resource *, Entry> g_cache;
+
+// ---- textures the game no longer uses ----
+// The game says nothing when it is done with a texture: its header lies in the data of an area or a fight and the next
+// one's is loaded over it. So the host copies of every texture ever drawn stayed, and Dead or Alive 2 and 3 grew with each
+// fight (docs/48 P41). Now the longest unused ones go: not asked for in kUnusedFrames, and only while all copies together
+// are over the budget (--texture-budget). Counted in frames, so a game that stands still keeps its textures.
+// This cannot change a picture: a copy is only ever written by fill(), from the Xbox memory its header names (sys is
+// lent out for reading alone, texture_system_copy; what the game draws or copies on the GPU lies in the render
+// targets, device.cpp), and one let go is made from that memory at its next use, as after a new device
+// (texture_drop_all). What it costs is that time; the log's "[tex] last 600 frames" line counts them.
+constexpr uint32_t kUnusedFrames = 3600; // a minute at 60 frames a second
+constexpr uint32_t kDropsAFrame = 4;
+Entry *g_oldest, *g_newest; // the entries with copies, in the order of their last use
+uint64_t g_host_bytes;      // of all of them
+uint32_t g_made, g_dropped, g_made_again; // since the last report
+
+void list_out(Entry &e)
+{
+    (e.older ? e.older->newer : g_oldest) = e.newer;
+    (e.newer ? e.newer->older : g_newest) = e.older;
+    e.older = e.newer = nullptr;
+}
+
+void list_newest(Entry &e)
+{
+    e.older = g_newest;
+    (g_newest ? g_newest->newer : g_oldest) = &e;
+    g_newest = &e;
+}
 
 // Pages of the 64 MB contiguous block written since the last frame (GetWriteWatch over MEM_WRITE_WATCH memory,
 // kernel/k_memory.cpp). A stable texture skips its content hash for up to 16 frames; Ninja Gaiden Black rewrites its
@@ -279,6 +312,19 @@ uint32_t total_bytes(const PixelContainer *pc)
     return last + pitch * (fi.compressed ? (lh + 3) / 4 : lh) * (is_volume(pc) ? std::max(1u, d >> (levels - 1)) : 1);
 }
 
+// One host copy: every face and level in the host's format
+uint32_t host_bytes(const PixelContainer *pc)
+{
+    uint32_t w, h, d, levels, bytes = 0;
+    pixel_container_dims(pc, &w, &h, &d, &levels);
+    const D3DFORMAT f = host_format(fmt_of(pc));
+    for (uint32_t i = 0; i < levels; i++) {
+        const uint32_t lw = std::max(1u, w >> i), lh = std::max(1u, h >> i), ld = is_volume(pc) ? std::max(1u, d >> i) : 1;
+        bytes += (f == D3DFMT_A8R8G8B8 ? lw * lh * 4 : ((lw + 3) / 4) * ((lh + 3) / 4) * (f == D3DFMT_DXT1 ? 8 : 16)) * ld;
+    }
+    return bytes * ((pc->Format & FMT_CUBEMAP) ? 6 : 1);
+}
+
 // Decode the Xbox data of `r` into the system copy `base` (every face and level). Locking whole levels marks them
 // dirty, so the next UpdateTexture copies them.
 void fill(IDirect3DBaseTexture9 *base, Resource *r, Palette *pal)
@@ -509,7 +555,65 @@ IDirect3DBaseTexture9 *push(IDirect3DBaseTexture9 *sys, IDirect3DBaseTexture9 *t
     return tex;
 }
 
+// Under g_cs: the DEFAULT copy let go. (One the device still has bound lives on until another is bound.)
+void release_device_copy(Entry &e)
+{
+    if (!e.tex) return;
+    if (perf::g_detail) {
+        std::lock_guard<std::mutex> g(g_push_frame_lock);
+        g_push_frame.erase(e.tex);
+    }
+    e.tex->Release();
+    e.tex = nullptr;
+    g_textures_released++;
+}
+
+// ... and both, with their place in the list
+void release_copies(Entry &e)
+{
+    release_device_copy(e);
+    if (e.sys) e.sys->Release();
+    e.sys = nullptr;
+    if (!e.bytes) return;
+    list_out(e);
+    g_host_bytes -= e.bytes;
+    e.bytes = 0;
+}
+
+// Under g_cs, once a frame: a few of the longest unused go while the copies are over the budget, not while the game makes
+// textures (a fight loads: the driver is busy, as for the pool's refill)
+void drop_unused(uint32_t frame)
+{
+    if (!g_cfg.texture_budget_mb || frame - g_last_made < kQuietFrames) return;
+    const uint64_t budget = g_cfg.texture_budget_mb < 0 ? 0 : (uint64_t)g_cfg.texture_budget_mb << 20;
+    const uint32_t unused = g_cfg.texture_budget_mb < 0 ? kQuietFrames : kUnusedFrames;
+    for (uint32_t n = 0; n < kDropsAFrame && g_oldest && g_host_bytes > budget && frame - g_oldest->used_frame > unused; n++) {
+        Entry &e = *g_oldest;
+        release_copies(e);
+        e.dropped = true; // (the entry stays in the map, some 100 bytes, to know it again)
+        g_dropped++;
+    }
+}
+
+void report_copies(uint32_t frame)
+{
+    uint32_t held = 0, used = 0;
+    uint64_t used_bytes = 0;
+    for (const Entry *e = g_newest; e; e = e->older) {
+        held++;
+        if (frame - e->used_frame > kUnusedFrames) continue;
+        used++;
+        used_bytes += e->bytes;
+    }
+    logf("[tex] copies: %u textures, %.1f MB; used in the last %u frames %u, %.1f MB; last 600 frames: %u made, %u let go, "
+         "%u of those let go made again", held, g_host_bytes / 1048576.0, kUnusedFrames, used, used_bytes / 1048576.0, g_made,
+         g_dropped, g_made_again);
+    g_made = g_dropped = g_made_again = 0;
+}
+
 } // namespace
+
+uint32_t g_textures_released; // (state.h)
 
 // --hitch-detail: the frame a host texture was last uploaded at (push), or ~0u when not known
 uint32_t texture_push_frame(IDirect3DBaseTexture9 *t)
@@ -585,9 +689,18 @@ IDirect3DBaseTexture9 *host_texture(Resource *r, Palette *pal)
     perf::Scope perf_scope(perf::kTexture);
     auto *pc = (PixelContainer *)r;
     EnterCriticalSection(&g_cs);
+    uint32_t frame = g_frame_count.load(std::memory_order_relaxed);
+    static uint32_t drop_frame;
+    if (frame != drop_frame) drop_unused(drop_frame = frame);
     Entry &e = g_cache[r];
     if (e.sys && !e.tex) e.tex = push(e.sys, nullptr); // dropped by a Reset (texture_drop_device_copies)
-    uint32_t frame = g_frame_count.load(std::memory_order_relaxed);
+    if (e.used_frame != frame) {
+        e.used_frame = frame;
+        if (e.bytes && &e != g_newest) {
+            list_out(e);
+            list_newest(e);
+        }
+    }
     write_watch_update(frame);
     // Texture data is always read through the write-watched contiguous block (phys_to_virt), so with the write watch
     // working a stable texture is re-hashed only when its pages were written; the 16-frame periodic check was ~11% of
@@ -597,6 +710,7 @@ IDirect3DBaseTexture9 *host_texture(Resource *r, Palette *pal)
     if (frame != stat_frame && frame % 600 == 0) {
         logf("[tex] last 600 frames: %u skipped, hashed %u young, %u written, %u periodic, %u other", n_skip, n_new, n_written,
              n_periodic, n_other);
+        report_copies(frame);
         if (g_pool_hits || g_pool_misses || g_pool_refilled) texture_pool_report();
         n_skip = n_new = n_written = n_periodic = n_other = 0;
     }
@@ -646,10 +760,10 @@ IDirect3DBaseTexture9 *host_texture(Resource *r, Palette *pal)
         stale = false;
     }
     if (stale) {
-        const bool fresh = !e.sys && !e.tex; // a header seen for the first time (else reshaped, or after a Reset)
-        if (e.tex) e.tex->Release();
-        if (e.sys) e.sys->Release();
-        e.tex = nullptr;
+        const char *const why = e.dropped ? "let go before" : e.sys || e.tex ? "reshaped" : "new header";
+        if (e.dropped && e.data == pc->Data && e.format == pc->Format && e.size == pc->Size) g_made_again++; // the same one
+        e.dropped = false;
+        release_copies(e);
         int64_t t0 = perf::g_detail ? perf::det_now() : 0, t1 = 0, t2 = 0;
         IDirect3DBaseTexture9 *pooled = nullptr;
         {
@@ -665,23 +779,21 @@ IDirect3DBaseTexture9 *host_texture(Resource *r, Palette *pal)
             if (t0) t2 = perf::det_now();
             perf::DetScope ds(perf::kDetTexPush);
             e.tex = push(e.sys, pooled);
+            g_made++;
+            e.bytes = 2 * host_bytes(pc);
+            g_host_bytes += e.bytes;
+            list_newest(e);
         }
         if (t0 && e.sys) { // --hitch-detail: each texture made, with its shape and where its time went
             int64_t t3 = perf::det_now();
             uint32_t w, h, d, l;
             pixel_container_dims(pc, &w, &h, &d, &l);
             D3DFORMAT hf = host_format(fmt_of(pc));
-            uint32_t host_bytes = 0, faces = (pc->Format & FMT_CUBEMAP) ? 6 : 1;
-            for (uint32_t i = 0; i < l; i++) {
-                uint32_t lw = std::max(1u, w >> i), lh = std::max(1u, h >> i);
-                host_bytes += hf == D3DFMT_A8R8G8B8 ? lw * lh * 4 : ((lw + 3) / 4) * ((lh + 3) / 4) * (hf == D3DFMT_DXT1 ? 8 : 16);
-            }
-            host_bytes *= faces;
             double us = 1000.0 * (double)perf::det_ms(1);
             logf("[tex] made %p frame %u: %ux%u x%u %s%s -> %s, Xbox %u KB, host %u KB, %s: system copy %.0f us, decode %.0f us, "
                  "DEFAULT copy %.0f us, UpdateTexture %.0f us", r, frame, w, h, l, format_info(fmt_of(pc)).name,
-                 faces == 6 ? " cube" : "", hf == D3DFMT_A8R8G8B8 ? "A8R8G8B8" : hf == D3DFMT_DXT1 ? "DXT1" : hf == D3DFMT_DXT3 ? "DXT3" : "DXT5",
-                 bytes >> 10, host_bytes >> 10, pooled ? "pooled" : fresh ? "new header" : "reshaped", (t1 - t0) * us, (t2 - t1) * us,
+                 (pc->Format & FMT_CUBEMAP) ? " cube" : "", hf == D3DFMT_A8R8G8B8 ? "A8R8G8B8" : hf == D3DFMT_DXT1 ? "DXT1" : hf == D3DFMT_DXT3 ? "DXT3" : "DXT5",
+                 bytes >> 10, host_bytes(pc) >> 10, pooled ? "pooled" : why, (t1 - t0) * us, (t2 - t1) * us,
                  g_push_create_ticks * us, (t3 - t2 - g_push_create_ticks) * us);
         }
         perf::add_texture_upload(bytes);
@@ -717,8 +829,7 @@ void texture_forget(const Resource *r)
     EnterCriticalSection(&g_cs);
     auto it = g_cache.find(r);
     if (it != g_cache.end()) {
-        if (it->second.tex) it->second.tex->Release();
-        if (it->second.sys) it->second.sys->Release();
+        release_copies(it->second);
         g_cache.erase(it);
     }
     LeaveCriticalSection(&g_cs);
@@ -873,11 +984,7 @@ void texture_drop_device_copies()
 {
     EnterCriticalSection(&g_cs);
     pool_release();
-    for (auto &kv : g_cache)
-        if (kv.second.tex) {
-            kv.second.tex->Release();
-            kv.second.tex = nullptr;
-        }
+    for (auto &kv : g_cache) release_device_copy(kv.second);
     LeaveCriticalSection(&g_cs);
 }
 
@@ -885,11 +992,7 @@ void texture_drop_all()
 {
     EnterCriticalSection(&g_cs);
     pool_release();
-    for (auto &kv : g_cache) {
-        if (kv.second.tex) kv.second.tex->Release();
-        if (kv.second.sys) kv.second.sys->Release();
-        kv.second.tex = kv.second.sys = nullptr; // made again from Xbox memory at the next use (a null tex is stale)
-    }
+    for (auto &kv : g_cache) release_copies(kv.second); // made again from Xbox memory at the next use (a null tex is stale)
     LeaveCriticalSection(&g_cs);
 }
 

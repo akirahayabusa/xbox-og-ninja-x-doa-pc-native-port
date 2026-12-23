@@ -89,6 +89,8 @@ void usage()
            "  --honour-boost-off a game turning its threads' priority boosts off does it on the host too (default: not)\n"
            "  --cri-idle-as-game the CRI idle thread keeps a raise that came too late (as before)\n"
            "  --cri-idle-late-test (tests) that late raise forced once, after the first stop it served\n"
+           "  --texture-budget MB  copies of textures kept before those unused for a minute go (default 128 MB; 0: all stay, as\n"
+           "                    before 1.3.2; test: none, half a second after their last use)\n"
            "  --reads-as-host   (comparison) a file read started without waiting is told done as soon as Windows has it, not\n"
            "                    once its thread has waited or run 5 ms (as before)\n"
            "  --reads-own-wait  (comparison) ... once that thread has, whether or not the other game threads went on (as 1.3.0)\n"
@@ -278,6 +280,11 @@ bool parse_args()
         else if (a == L"--log-sounds") g_cfg.log_sounds = true;
         else if (a == L"--hitch-detail") perf::g_detail = true; // tests: where a [hitch] frame's time went (perf.h)
         else if (a == L"--no-tex-pool") g_cfg.tex_pool = false;
+        else if (a == L"--texture-budget") {
+            std::wstring v;
+            if (!next(v)) return false;
+            g_cfg.texture_budget_mb = v == L"test" ? -1 : std::max(0, _wtoi(v.c_str()));
+        }
         else if (a == L"--cri-shared-counts") g_cfg.cri_shared_counts = true;
         else if (a == L"--honour-boost-off") g_cfg.honour_boost_off = true;
         else if (a == L"--cri-idle-as-game") g_cfg.cri_idle_lowered = false;
