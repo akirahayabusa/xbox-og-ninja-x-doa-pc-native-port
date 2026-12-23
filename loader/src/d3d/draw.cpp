@@ -2153,8 +2153,9 @@ bool begin_draw(DrawCtx &ctx, uint32_t xprim)
 }
 
 // What a draw's state comes from, hashed (drawwarm_note reads the host's state exactly when this is new): the shaders and
-// vertex input sent, the primitive, the game's pipeline render states, the fog, depth bias and multisampling sent, each
-// stage's texture format, the target and depth buffer, and with fixed-function vertices the coordinate sources.
+// vertex input sent, the primitive, the game's pipeline render states, the fog, slope bias and multisampling sent (not the
+// depth bias: drawwarm.cpp id_of), each stage's texture format, the target and depth buffer, and with fixed-function
+// vertices the coordinate sources.
 // It runs for every draw: hashed a 32-bit word at a time in two independent FNV-1a lanes (this is a 32-bit program:
 // a 64-bit multiply-xorshift per word was ~750 TSC ticks a draw, measured), the two lanes making the 64-bit result.
 uint64_t draw_state_sig(D3DPRIMITIVETYPE prim)
@@ -2179,10 +2180,9 @@ uint64_t draw_state_sig(D3DPRIMITIVETYPE prim)
     constexpr int kN = sizeof kGame / sizeof kGame[0];
     for (int i = 0; i + 1 < kN; i += 2) mix(rs[kGame[i]], rs[kGame[i + 1]]);
     if (kN & 1) mix(rs[kGame[kN - 1]], 0);
-    uint32_t b, s;
-    memcpy(&b, &g_bias_sent, 4);
-    memcpy(&s, &g_slope_sent, 4);
-    mix(b, s);
+    uint32_t slope;
+    memcpy(&slope, &g_slope_sent, 4);
+    mix(slope, 0);
     for (int st = 0; st < 4; st++) {
         Resource *r = g_st.textures[st];
         uint32_t f = r && resource_type(r) == RTYPE_TEXTURE
