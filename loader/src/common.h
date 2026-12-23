@@ -62,7 +62,7 @@ struct Config {
     bool verbose = false;      // --verbose: the whole log on the console too (default: only logc lines)
     bool log_sounds = false;   // --log-sounds: log every sound buffer Play (default: the first 60)
     bool tex_pool = true;      // --no-tex-pool: no textures made ahead (d3d/texture.cpp texture pool; comparisons, a way out)
-    int texture_budget_mb = 128; // --texture-budget MB: host copies of textures kept before unused ones go (d3d/texture.cpp).
+    int texture_budget_mb = 256; // --texture-budget MB: host copies of textures kept before unused ones go (d3d/texture.cpp).
                                  // 0: all stay, as before 1.3.2. "test", here -1: none, half a second after their last use
     int target_frames = 3600; // --target-frames N: a render target not used for N frames goes once the game has written over all of
                               // its memory (d3d/device.cpp drop_targets). 0: all stay, as before 1.3.2
