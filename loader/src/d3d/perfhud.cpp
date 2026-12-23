@@ -2,6 +2,7 @@
 
 #include "d3d/draw.h"
 #include "d3d/host.h"
+#include "d3d/quad_states.h"
 #include "d3d/shader_cache.h"
 #include "common.h"
 
@@ -760,25 +761,15 @@ void draw_quad(IDirect3DDevice9 *d, const RECT &pic, Panel &panel, bool bottom)
     // One premultiplied quad at the picture's top-right (the game's health bar is at the top-left) or bottom-right, 1:1,
     // over the back buffer; the states it sets are captured first and put back after
     auto set_states = [&] {
-        d->SetVertexShader(nullptr);
+        host3d::set_quad_states(d, 1);
         d->SetPixelShader(g_ps);
-        d->SetFVF(D3DFVF_XYZRHW | D3DFVF_TEX1);
         d->SetTexture(0, tex);
         d->SetSamplerState(0, D3DSAMP_MINFILTER, D3DTEXF_LINEAR);
         d->SetSamplerState(0, D3DSAMP_MAGFILTER, D3DTEXF_LINEAR);
-        d->SetSamplerState(0, D3DSAMP_MIPFILTER, D3DTEXF_NONE);
-        for (D3DRENDERSTATETYPE rs : {D3DRS_ZENABLE, D3DRS_ZWRITEENABLE, D3DRS_ALPHATESTENABLE, D3DRS_STENCILENABLE,
-                                      D3DRS_FOGENABLE, D3DRS_SCISSORTESTENABLE, D3DRS_SRGBWRITEENABLE})
-            d->SetRenderState(rs, FALSE);
-        d->SetRenderState(D3DRS_CULLMODE, D3DCULL_NONE);
-        d->SetRenderState(D3DRS_COLORWRITEENABLE, 0xF);
         d->SetRenderState(D3DRS_ALPHABLENDENABLE, TRUE);
         d->SetRenderState(D3DRS_BLENDOP, D3DBLENDOP_ADD);
         d->SetRenderState(D3DRS_SRCBLEND, D3DBLEND_ONE);
         d->SetRenderState(D3DRS_DESTBLEND, D3DBLEND_INVSRCALPHA);
-        d->SetTextureStageState(0, D3DTSS_TEXCOORDINDEX, 0); // (as fullscreen_pass, d3d/device.cpp)
-        d->SetTextureStageState(0, D3DTSS_TEXTURETRANSFORMFLAGS, D3DTTFF_DISABLE);
-        d->SetRenderState(D3DRS_POINTSPRITEENABLE, FALSE);
     };
     if (!g_saved) { // a state block of exactly these states (recording does not change the device)
         d->BeginStateBlock();

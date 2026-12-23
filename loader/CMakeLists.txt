@@ -346,6 +346,16 @@ target_compile_options(status_dos_test PRIVATE /W3 /utf-8 /EHsc)
 add_custom_command(TARGET status_dos_test POST_BUILD COMMAND status_dos_test COMMENT "status_dos test")
 add_dependencies(hayabusa status_dos_test)
 
+# The state of the port's own 2D quads (d3d/quad_states.h) on a real device: nothing a game leaves set changes them
+# (tests/quad_states_test.cpp; docs/04 section 15). Without a Direct3D 9 device it says so and passes.
+add_executable(quad_states_test ../tests/quad_states_test.cpp)
+target_include_directories(quad_states_test PRIVATE src)
+target_compile_definitions(quad_states_test PRIVATE WIN32_LEAN_AND_MEAN NOMINMAX)
+target_compile_options(quad_states_test PRIVATE /W3 /utf-8 /EHsc)
+target_link_libraries(quad_states_test PRIVATE d3d9 d3dcompiler user32)
+add_custom_command(TARGET quad_states_test POST_BUILD COMMAND quad_states_test COMMENT "quad states test")
+add_dependencies(hayabusa quad_states_test)
+
 # The released sound buffers' objects (audio/retired.h), alone (tests/retired_test.cpp; docs/48 P38)
 add_executable(retired_test ../tests/retired_test.cpp)
 target_include_directories(retired_test PRIVATE src)

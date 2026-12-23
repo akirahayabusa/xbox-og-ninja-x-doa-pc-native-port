@@ -27,6 +27,7 @@
 #include "perf.h"
 #include "game_load.h"
 #include "d3d/pushbuf.h"
+#include "d3d/quad_states.h"
 #include "d3d/state.h"
 #include "d3d/vshader.h"
 #include "kernel/kexports.h"
@@ -432,40 +433,25 @@ void fullscreen_pass(IDirect3DPixelShader9 *ps, IDirect3DBaseTexture9 *src, IDir
     d->GetDepthStencilSurface(&old_z);
     d->SetRenderTarget(0, color);
     d->SetDepthStencilSurface(depth);
-    d->SetVertexShader(nullptr);
+    host3d::set_quad_states(d, src2 ? 2 : 1);
     d->SetPixelShader(ps);
     if (c0) d->SetPixelShaderConstantF(0, c0, 1);
     if (c1) d->SetPixelShaderConstantF(1, c1, 1);
-    d->SetFVF(D3DFVF_XYZRHW | D3DFVF_TEX1);
-    // The quad's own texture coordinates. The last draw's state is still set here, and Dead or Alive 2 Ultimate's burning
-    // opera ends a frame with its heat haze: generated coordinates, projected. Vertices already transformed should
-    // ignore that, but a driver need not (docs/04 section 15: one colour over the whole window on a UHD Graphics 770).
-    for (DWORD i = 0; i < 2; i++) {
-        d->SetTextureStageState(i, D3DTSS_TEXCOORDINDEX, 0);
-        d->SetTextureStageState(i, D3DTSS_TEXTURETRANSFORMFLAGS, D3DTTFF_DISABLE);
-    }
-    d->SetRenderState(D3DRS_POINTSPRITEENABLE, FALSE);
     d->SetTexture(0, src);
-    d->SetSamplerState(0, D3DSAMP_MINFILTER, linear ? D3DTEXF_LINEAR : D3DTEXF_POINT);
-    d->SetSamplerState(0, D3DSAMP_MAGFILTER, linear ? D3DTEXF_LINEAR : D3DTEXF_POINT);
-    d->SetSamplerState(0, D3DSAMP_MIPFILTER, D3DTEXF_NONE);
-    d->SetSamplerState(0, D3DSAMP_ADDRESSU, D3DTADDRESS_CLAMP);
-    d->SetSamplerState(0, D3DSAMP_ADDRESSV, D3DTADDRESS_CLAMP);
-    if (src2) { // a lookup texture: filtered between entries, clamped
+    if (linear) {
+        d->SetSamplerState(0, D3DSAMP_MINFILTER, D3DTEXF_LINEAR);
+        d->SetSamplerState(0, D3DSAMP_MAGFILTER, D3DTEXF_LINEAR);
+    }
+    if (src2) { // a lookup texture: filtered between entries
         d->SetTexture(1, src2);
         d->SetSamplerState(1, D3DSAMP_MINFILTER, D3DTEXF_LINEAR);
         d->SetSamplerState(1, D3DSAMP_MAGFILTER, D3DTEXF_LINEAR);
-        d->SetSamplerState(1, D3DSAMP_MIPFILTER, D3DTEXF_NONE);
-        d->SetSamplerState(1, D3DSAMP_ADDRESSU, D3DTADDRESS_CLAMP);
-        d->SetSamplerState(1, D3DSAMP_ADDRESSV, D3DTADDRESS_CLAMP);
     }
-    for (D3DRENDERSTATETYPE rs : {D3DRS_ALPHABLENDENABLE, D3DRS_ALPHATESTENABLE, D3DRS_STENCILENABLE, D3DRS_FOGENABLE, D3DRS_SCISSORTESTENABLE})
-        d->SetRenderState(rs, FALSE);
-    d->SetRenderState(D3DRS_ZENABLE, write_depth);
-    d->SetRenderState(D3DRS_ZWRITEENABLE, write_depth);
-    d->SetRenderState(D3DRS_ZFUNC, D3DCMP_ALWAYS);
-    d->SetRenderState(D3DRS_CULLMODE, D3DCULL_NONE);
-    d->SetRenderState(D3DRS_COLORWRITEENABLE, write_depth ? 0 : 0xF);
+    if (write_depth) { // the shader's depth, no colour
+        d->SetRenderState(D3DRS_ZENABLE, TRUE);
+        d->SetRenderState(D3DRS_ZWRITEENABLE, TRUE);
+        d->SetRenderState(D3DRS_COLORWRITEENABLE, 0);
+    }
     RECT r = dst ? *dst : RECT{0, 0, (LONG)w, (LONG)h};
     float x0 = r.left - 0.5f, y0 = r.top - 0.5f, x1 = r.right - 0.5f, y1 = r.bottom - 0.5f;
     const float u0 = uv ? uv[0] : 0, v0 = uv ? uv[1] : 0, u1 = uv ? uv[2] : 1, v1 = uv ? uv[3] : 1;

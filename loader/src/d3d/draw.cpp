@@ -229,6 +229,8 @@ bool g_texm_valid[4];
 uint32_t g_texm_stale; // draws that found another matrix on the host where the game's own applies
 DWORD g_ttff_sent[4];
 bool g_ttff_valid[4];
+DWORD g_tci_sent[4]; // each stage's coordinate source (D3DTSS_TEXCOORDINDEX)
+bool g_tci_valid[4];
 
 void set_tex_transform(IDirect3DDevice9 *d, int s, const D3DMATRIX &m)
 {
@@ -244,6 +246,14 @@ void set_ttff(IDirect3DDevice9 *d, int s, DWORD v)
     g_ttff_sent[s] = v;
     g_ttff_valid[s] = true;
     d->SetTextureStageState(s, D3DTSS_TEXTURETRANSFORMFLAGS, v);
+}
+
+void set_tci(IDirect3DDevice9 *d, int s, DWORD v)
+{
+    if (g_tci_valid[s] && g_tci_sent[s] == v) return;
+    g_tci_sent[s] = v;
+    g_tci_valid[s] = true;
+    d->SetTextureStageState(s, D3DTSS_TEXCOORDINDEX, v);
 }
 
 // Whether the bound pixel shader's combiners read the FOG register (register 3) in any used input.
@@ -645,12 +655,9 @@ void apply_texture_stages(IDirect3DDevice9 *d, bool fixed_function_pixels)
         ts_on_change(s, 7, [&](uint32_t v) { d->SetSamplerState(s, D3DSAMP_MAXMIPLEVEL, v); });
         ts_on_change(s, 8, [&](uint32_t v) { d->SetSamplerState(s, D3DSAMP_MAXANISOTROPY, std::max<DWORD>(v ? v : 1, g_cfg.aniso)); });
         ts_on_change(s, 29, [&](uint32_t v) { d->SetSamplerState(s, D3DSAMP_BORDERCOLOR, v); });
-        // Texture coordinate source and transform belong to the vertex pipeline: they apply to pixel-shader draws with
-        // fixed-function vertices too (the glow / blur chain), not only to fixed-function pixels.
-        ts_on_change(s, 21, [&](uint32_t v) { set_ttff(d, s, v); });
+        // The texture coordinates' source and transform belong to the vertices: begin_draw sends them (send_coordinates)
         ts_on_change(s, 28, [&](uint32_t v) {
             if (v > 7) ts_census("TEXCOORDINDEX", s, v); // a generated coordinate: Xbox and D3D9 numbers differ above 0x30000
-            d->SetTextureStageState(s, D3DTSS_TEXCOORDINDEX, v);
         });
         ts_on_change(s, 9, [&](uint32_t v) { if (v) ts_census("COLORKEYOP", s, v); });  // not emulated
         ts_on_change(s, 10, [&](uint32_t v) { if (v) ts_census("COLORSIGN", s, v); });  // not emulated
@@ -1261,7 +1268,6 @@ void apply_fvf_texture_scale(IDirect3DDevice9 *d, bool rhw)
     for (int s = 0; s < 4; s++) {
         if (rhw) {
             set_ttff(d, s, D3DTTFF_DISABLE);
-            g_ts_valid[s][21] = false; // the game's flags are sent again on the next draw that uses them
             continue;
         }
         float sx, sy;
@@ -1269,6 +1275,7 @@ void apply_fvf_texture_scale(IDirect3DDevice9 *d, bool rhw)
         bool scaled = sx != 1.0f || sy != 1.0f;
         uint32_t flags = texture_state(s)[21];
         if (flags != 0) {
+            set_ttff(d, s, flags);
             // The game's own texture transform is in effect. A linear texture is still addressed in texels on the
             // NV2A, so the texel-to-0..1 scale has to follow the game's matrix: uv' = (uv * M) * S. Ninja Gaiden
             // Black keeps an identity TEXTURE0 transform set while it copies the back buffer (720x480 linear) into
@@ -1297,6 +1304,22 @@ void apply_fvf_texture_scale(IDirect3DDevice9 *d, bool rhw)
         set_tex_transform(d, s, m);
         set_ttff(d, s, scaled ? D3DTTFF_COUNT2 : D3DTTFF_DISABLE);
     }
+}
+
+// Where each stage's texture coordinates come from and whether they are transformed, as the host is to have it: only
+// vertices the host's own pipeline transforms get generated or transformed ones (tci: the sources for those). Screen-space
+// vertices take their own sets, as on the console (rhw_tex_scales); a vertex program writes each stage's coordinates
+// itself, and Direct3D 9 wants every stage's index and flags at their defaults with one. A driver need not ignore what
+// is left set there (docs/04 section 15).
+enum class Coords { Host, Screen, Program };
+
+void send_coordinates(IDirect3DDevice9 *d, Coords from, const uint32_t tci[4])
+{
+    if (from == Coords::Program)
+        for (int s = 0; s < 4; s++) set_ttff(d, s, D3DTTFF_DISABLE);
+    else
+        apply_fvf_texture_scale(d, from == Coords::Screen);
+    for (int s = 0; s < 4; s++) set_tci(d, s, from == Coords::Host ? tci[s] : from == Coords::Screen ? tci[s] & 0xFFFF : s);
 }
 
 enum class Path { None, Fvf, Prog };
@@ -1870,6 +1893,7 @@ void forget_sent_state()
     g_point_valid = false;
     memset(g_texm_valid, 0, sizeof g_texm_valid);
     memset(g_ttff_valid, 0, sizeof g_ttff_valid);
+    memset(g_tci_valid, 0, sizeof g_tci_valid);
     memset(g_rs_valid, 0, sizeof g_rs_valid);
     memset(g_ts_valid, 0, sizeof g_ts_valid);
     for (IDirect3DBaseTexture9 *&t : g_tex_sent) t = nullptr; // Reset unbinds every texture
@@ -1886,7 +1910,7 @@ FfpVsState g_ffp_vs_state; // the last generated-shader draw's state (its consta
 // The generated vertex shader for this fixed-function draw (d3d/ffp_vs.cpp), from the state the host's pipeline would
 // be given (what apply_render_states, apply_texture_stages, apply_fvf_texture_scale and begin_draw sent), or null:
 // the host's pipeline draws it. Sets g_ffp_fog when the stage shader is to apply the fog.
-IDirect3DVertexShader9 *ffp_vs_for_draw(IDirect3DDevice9 *d, const DrawCtx &ctx, uint32_t xprim, const uint32_t tci_sent[4],
+IDirect3DVertexShader9 *ffp_vs_for_draw(IDirect3DDevice9 *d, const DrawCtx &ctx, uint32_t xprim,
                                         FfpVsState &st)
 {
     if (!g_cfg.ffp_vs) return ffp_vs_not("off"), nullptr;
@@ -1918,8 +1942,8 @@ IDirect3DVertexShader9 *ffp_vs_for_draw(IDirect3DDevice9 *d, const DrawCtx &ctx,
     uint32_t vb = rs[XRS_VERTEXBLEND]; // as apply_render_states sends it
     st.blend = vb == 0 ? 0 : vb <= 2 ? 1 : vb <= 4 ? 2 : 3;
     for (int s = 0; s < 4; s++) {
-        st.tci[s] = tci_sent[s];
-        st.ttf[s] = g_ttff_valid[s] ? g_ttff_sent[s] : texture_state(s)[21];
+        st.tci[s] = g_tci_sent[s];
+        st.ttf[s] = g_ttff_sent[s];
         st.texm[s] = g_texm_valid[s] ? &g_texm_sent[s] : &g_st.transforms[2 + s];
     }
     st.points = xprim == XPT_POINTLIST;
@@ -1996,28 +2020,21 @@ bool begin_draw(DrawCtx &ctx, uint32_t xprim)
     }
     // The vertex path first: the stage shader's fog depends on it
     uint32_t h = g_st.vertex_shader;
-    uint32_t tci_sent[4]; // D3DTSS_TEXCOORDINDEX as the host has it for this draw
-    for (int s = 0; s < 4; s++) tci_sent[s] = texture_state(s)[28];
+    uint32_t tci[4]; // each stage's coordinate source for vertices the host transforms
+    for (int s = 0; s < 4; s++) tci[s] = texture_state(s)[28];
     if (vs_is_fvf(h)) {
         if (h) {
             set_fvf(d, h);
-            apply_fvf_texture_scale(d, (h & D3DFVF_POSITION_MASK) == D3DFVF_XYZRHW);
             if (g_sprite_tc) {
                 // Point sprites whose vertices carry no texture coordinates: the draw appends one (with_sprite_tc)
                 // and every stage passes it through, for the host to replace with the sprite's coordinates.
                 g_sprite_fvf = h;
-                for (int s = 0; s < 4; s++) {
-                    d->SetTextureStageState(s, D3DTSS_TEXCOORDINDEX, tci_sent[s] = D3DTSS_TCI_PASSTHRU | 0);
-                    g_ts_valid[s][28] = false; // the game's index is sent again on the next draw
-                }
+                for (uint32_t &t : tci) t = D3DTSS_TCI_PASSTHRU | 0;
             } else if (render_state()[XRS_POINTSPRITEENABLE] && !((h >> 8) & 0xF)) {
                 // Other primitives with POINTSPRITEENABLE left on and no texture coordinates: as before 2.2.17, a
                 // generated coordinate for the stages with a texture
-                for (int s = 0; s < 4; s++) {
-                    if (!g_st.textures[s]) continue;
-                    d->SetTextureStageState(s, D3DTSS_TEXCOORDINDEX, tci_sent[s] = D3DTSS_TCI_CAMERASPACEPOSITION | s);
-                    g_ts_valid[s][28] = false;
-                }
+                for (int s = 0; s < 4; s++)
+                    if (g_st.textures[s]) tci[s] = D3DTSS_TCI_CAMERASPACEPOSITION | s;
             }
             ctx.path = Path::Fvf;
             ctx.fvf = h;
@@ -2026,7 +2043,6 @@ bool begin_draw(DrawCtx &ctx, uint32_t xprim)
         if (!vs->program) { // fixed-function vertices through a declaration (decl_fvf)
             if (uint32_t f = decl_fvf(vs)) {
                 set_fvf(d, f);
-                apply_fvf_texture_scale(d, false);
                 ctx.path = Path::Fvf;
                 ctx.fvf = f;
                 ctx.vs = vs; // the draw converts the vertices (convert_decl_vertices)
@@ -2043,6 +2059,8 @@ bool begin_draw(DrawCtx &ctx, uint32_t xprim)
         if (g_shader_later) compile_later_count_draw(); // its vertex program compiles on the thread
         return false;
     }
+    const bool screen = ctx.path == Path::Fvf && (ctx.fvf & D3DFVF_POSITION_MASK) == D3DFVF_XYZRHW;
+    send_coordinates(d, ctx.path == Path::Prog ? Coords::Program : screen ? Coords::Screen : Coords::Host, tci);
     if (ctx.path == Path::Fvf) {
         static uint32_t synced_once;
         if (sync_material_from_device() && debug_frame_active()) logf("[rt] material changed in the device object");
@@ -2060,7 +2078,7 @@ bool begin_draw(DrawCtx &ctx, uint32_t xprim)
     g_ffp_fog = 0;
     if (ctx.path == Path::Fvf) {
         if ((ctx.fvf & D3DFVF_POSITION_MASK) != D3DFVF_XYZRHW) {
-            ffvs = ffp_vs_for_draw(d, ctx, xprim, tci_sent, fst);
+            ffvs = ffp_vs_for_draw(d, ctx, xprim, fst);
             ffp_vs_count(ffvs != nullptr);
         }
         set_vs(d, ffvs);
@@ -2172,7 +2190,7 @@ uint64_t draw_state_sig(D3DPRIMITIVETYPE prim)
                          : r ? 0x200 : 0;
         mix(f, (g_tex_sent[st] ? 1u : 0u) | (g_rt_stage[st] ? 2u : 0u));
         // the coordinate index and transform flags as the host has them (the draw may have set others than the game's)
-        if (!g_vs_sent) mix(g_ts_sent[st][28] ^ (g_ts_valid[st][28] ? 0 : 0x80000000u), g_ts_sent[st][21] ^ (g_ts_valid[st][21] ? 0 : 0x80000000u));
+        if (!g_vs_sent) mix(g_tci_sent[st], g_ttff_sent[st]);
     }
     if (!g_vs_sent && rs[XRS_LIGHTING]) mix(drawwarm_light_sig(), 0x4C); // the host's pipeline lighting: its lights' shapes
     if (!g_vs_sent) { // the host pipeline's matrices: which elements are 0 and which 1 (drawwarm's record), 4 at a time:
@@ -3557,6 +3575,8 @@ bool draw_wide_lines(const DrawCtx &ctx, uint32_t xprim, uint32_t count, const v
     ClipRhw clip;
     if (q.empty()) return true;
     set_fvf(d, D3DFVF_XYZRHW | D3DFVF_DIFFUSE);
+    static const uint32_t kOwn[4] = {};
+    send_coordinates(d, Coords::Screen, kOwn); // begin_draw's are for the game's vertices
     issue_draw(D3DPT_TRIANGLELIST, [&] { d->DrawPrimitiveUP(D3DPT_TRIANGLELIST, (UINT)(q.size() / 3), q.data(), sizeof(QV)); });
     set_fvf(d, ctx.fvf);
     return true;
