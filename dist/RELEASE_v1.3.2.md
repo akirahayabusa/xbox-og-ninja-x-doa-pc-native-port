@@ -20,6 +20,10 @@
   这是故意让电脑很忙的测试。只开一个游戏时，1.3.1 只量过死或生 3 一局，最长 0.08 秒；1.3.2 量过死或生 1 三局，第一次读取都不到 0.001 秒。没有玩家报告过这个问题，我们也没有量过玩的时候能不能察觉。
 - **沙滩排球的光盘错误和死或生 3 的开机黑屏没有回来**：故意让主线程在那个时刻停一下，两作（死或生 3 四个版本，「主机线程顺序」开和关）共 24 局没有出错。同一个程序关掉这条规则，沙滩排球两局都出错。
 
+### 内存
+
+- **死或生 2、3 玩得越久占用越多**：游戏每换一场就用一批新贴图，移植程序一直留着旧的。现在留着的贴图超过 128 MB 时，会放掉一分钟没有用过的；再用到时重新做一次。七作都用这条规则。自带演示连放 25 分钟：【待填：死或生 2、3 修正前后的占用；有没有因此卡顿】
+
 ### 更正
 
 - 1.3.1 的说明写黑之章的内存「现在约 32 KB」（每分钟），说得太肯定：单独跑 25 分钟，第 10 分钟以后看不出在涨。1.3.1 发布页上的这句话已经改过。
@@ -75,6 +79,10 @@ Upgrading from 1.3.1 or earlier: unzip over the old folder. Saves, settings and 
 
   This test keeps the PC busy on purpose. With one game alone, 1.3.1 was only measured in one run of Dead or Alive 3 (longest 0.08 s), and 1.3.2 in three runs of Dead or Alive 1 (first read, each under 0.001 s). No player reported the fault, and we did not measure whether it can be noticed in play.
 - **Xtreme's disc error and Dead or Alive 3's black screen did not come back**: with the main thread paused at that moment on purpose, none of 24 runs of the two games failed (all four editions of Dead or Alive 3, Console thread order on and off). With the rule turned off in the same program, Xtreme failed in both of its runs.
+
+### Memory
+
+- **Dead or Alive 2 and 3 took more memory the longer they ran**: each new fight brings new textures, and the port kept all the old ones. Now, when the textures kept come to more than 128 MB, those unused for a minute are let go, and made again if the game needs them. The rule is the same for all seven games. After 25 minutes of their own demos: 【TO FILL: Dead or Alive 2 and 3 before and after; any hitches from it】
 
 ### Correction
 
