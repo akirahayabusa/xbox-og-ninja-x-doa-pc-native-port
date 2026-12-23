@@ -90,6 +90,8 @@ struct HostRT {
     IDirect3DSurface9 *ms = nullptr; // MSAA: the multisampled surface drawn into instead of tex (ms_bind)
     bool tex_ahead = false;          // tex was written outside the draws (a copy, the CPU): ms gets it before the next draw
     bool ms_drawn = false;           // ms was drawn into since tex last had it (resolved only then)
+    uint32_t used = 0;               // the frame it was last asked for (drop_targets)
+    uint32_t bytes = 0;              // of its Xbox memory
 };
 uint64_t mem_key(uint32_t data, uint32_t w, uint32_t h) { return ((uint64_t)data << 24) | ((uint64_t)(w & 0xFFF) << 12) | (h & 0xFFF); }
 std::unordered_map<uint64_t, HostRT> g_rts;
@@ -97,6 +99,7 @@ struct HostZ {
     IDirect3DTexture9 *tex = nullptr;  // INTZ, so the game can sample its depth buffer (when supported)
     IDirect3DSurface9 *surf = nullptr;
     IDirect3DSurface9 *ms = nullptr;   // MSAA: the multisampled depth paired with a multisampled target
+    uint32_t used = 0, bytes = 0;      // as HostRT's
 };
 std::unordered_map<uint64_t, HostZ> g_zs;
 std::unordered_map<uint64_t, IDirect3DTexture9 *> g_zviews; // depth buffers as the game reads them as colour textures
@@ -338,6 +341,7 @@ RECT host_rect(LONG x1, LONG y1, LONG x2, LONG y2)
 HostRT &host_rt_at(uint32_t data, uint32_t w, uint32_t h)
 {
     HostRT &rt = g_rts[mem_key(data, w, h)];
+    rt.used = g_frame_count.load(std::memory_order_relaxed);
     if (!rt.tex) {
         rt.xw = w;
         rt.xh = h;
@@ -366,11 +370,21 @@ HostRT &host_rt_at(uint32_t data, uint32_t w, uint32_t h)
     return rt;
 }
 
+// The Xbox memory of a surface (or a texture's first level)
+uint32_t surface_bytes(const PixelContainer *s)
+{
+    uint32_t pitch, w, h;
+    texture_level_offset(s, 0, 0, &pitch, &w, &h);
+    return pitch * h;
+}
+
 HostRT &host_rt(const PixelContainer *s)
 {
     uint32_t w, h;
     surface_size(s, &w, &h);
-    return host_rt_at(s->Data, w, h);
+    HostRT &rt = host_rt_at(s->Data, w, h);
+    rt.bytes = std::max(rt.bytes, surface_bytes(s));
+    return rt;
 }
 
 // Depth surface for an Xbox depth buffer; at least as large as the render target (a D3D9 rule).
@@ -383,6 +397,8 @@ HostZ &host_z(const PixelContainer *z, uint32_t rt_w, uint32_t rt_h, uint64_t *k
     if (h < rt_h) h = rt_h;
     *key = mem_key(z->Data, w, h);
     HostZ &hz = g_zs[*key];
+    hz.used = g_frame_count.load(std::memory_order_relaxed);
+    hz.bytes = std::max(hz.bytes, surface_bytes(z));
     float sx, sy; // the same scale as the render targets it pairs with
     buffer_scale(*key, w, h, &sx, &sy);
     w = (uint32_t)lroundf(w * sx);
@@ -1299,6 +1315,9 @@ void bind_render_target(Surface *rt, Surface *z)
     g_ms_bound = nullptr; // a multisampled target left keeps its draws until its texture is read (ms_resolve)
     IDirect3DSurface9 *msc = ms_color(h), *msz = nullptr;
     IDirect3DSurface9 *zs = nullptr;
+    // the ones being left were in use until now (drop_targets)
+    if (auto left = g_rts.find(g_cur_key); left != g_rts.end()) left->second.used = g_frame_count.load(std::memory_order_relaxed);
+    if (auto left = g_zs.find(g_cur_zkey); left != g_zs.end()) left->second.used = g_frame_count.load(std::memory_order_relaxed);
     g_cur_zkey = 0; // set below when a depth surface is bound
     if (z) {
         if (rt == g_backbuffer) g_main_z = z;
@@ -1425,6 +1444,7 @@ void apply_viewport()
 // with SetVerticalBlankCallback (+0x1DB8) with a D3DVBLANKDATA {VBlank, Swap, Flags}.
 std::atomic<uint32_t> g_vblank_count, g_swap_count;
 std::atomic<int64_t> g_vblank_qpc; // QueryPerformanceCounter at the last vblank (pace_swap: the time left before its target)
+Surface *g_persisted; // PersistDisplay's picture
 HANDLE g_vblank_wake = CreateEventW(nullptr, FALSE, FALSE, nullptr); // wakes pace_swap at each vblank
 
 // Until the count is `target`. (Sleep(1) polling woke 0-2 ms late.)
@@ -1578,6 +1598,8 @@ IDirect3DTexture9 *rt_texture_for(const PixelContainer *tex, uint32_t draw_seria
     auto it = g_rts.find(key);
     auto zi = g_zs.find(key);
     bool as_depth = zi != g_zs.end() && zi->second.tex && (it == g_rts.end() || g_owner[key] == Owner::Depth);
+    if (it != g_rts.end()) it->second.used = g_frame_count.load(std::memory_order_relaxed);
+    if (zi != g_zs.end()) zi->second.used = g_frame_count.load(std::memory_order_relaxed);
     if (as_depth) { // a depth buffer read as a texture: through a depth-format header, or a colour one
         uint32_t fmt = (tex->Format >> FMT_FORMAT_SHIFT) & 0xFF;
         bool depth_format = fmt >= 0x2A && fmt <= 0x31; // D24S8 .. LIN_F16
@@ -1824,6 +1846,7 @@ void rt_cpu_lock(const Surface *s)
     surface_size(s, &w, &h);
     auto it = g_rts.find(mem_key(s->Data, w, h));
     if (it == g_rts.end() || !it->second.tex) return; // never drawn into: the memory is all there is
+    it->second.used = g_frame_count.load(std::memory_order_relaxed);
     ms_resolve(it->second);
     uint32_t pitch = (((s->Size >> SIZE_PITCH_SHIFT) & 0xFF) + 1) * 64;
     for (const CpuRt &c : g_cpu_rts)
@@ -2568,6 +2591,136 @@ void release_host_targets(bool keep_pictures = false)
     g_cur_rt = nullptr;
 }
 
+// Targets the game no longer has. They are kept by memory address and size, and each fight of Dead or Alive 2 and 3 puts its
+// shadow map and depth buffers elsewhere: 63 -> 144 MB in a round of demos at 3x (docs/48 P41). Unlike a texture's copy the
+// picture is on the GPU only, so one goes only when the console would not have it either: unused for g_cfg.target_frames
+// and every page of its memory written since (memory_replaced_since). The colour target and the depth buffer of an address
+// go together: with one gone, g_owner could make the other's old picture the one that is read. A target made there later
+// starts as any new one.
+struct TargetsLog {
+    uint32_t dropped = 0;
+    uint64_t dropped_bytes = 0;
+} g_targets_log;
+
+uint64_t texture_bytes(IDirect3DTexture9 *t)
+{
+    D3DSURFACE_DESC d;
+    return t && SUCCEEDED(t->GetLevelDesc(0, &d)) ? (uint64_t)d.Width * d.Height * 4 : 0; // every format here has 4 bytes a pixel
+}
+
+uint64_t surface_host_bytes(IDirect3DSurface9 *s)
+{
+    D3DSURFACE_DESC d;
+    return s && SUCCEEDED(s->GetDesc(&d)) ? (uint64_t)d.Width * d.Height * 4 * std::max(1, (int)d.MultiSampleType) : 0;
+}
+
+// Everything made for the memory at a key, and what it takes; let go when `release`
+uint64_t target_objects(uint64_t key, bool release)
+{
+    uint64_t bytes = 0;
+    auto tex = [&](IDirect3DTexture9 *t) {
+        bytes += texture_bytes(t);
+        if (release && t) t->Release();
+    };
+    auto surf = [&](IDirect3DSurface9 *s, bool counted) {
+        if (counted) bytes += surface_host_bytes(s);
+        if (release && s) s->Release();
+    };
+    if (auto r = g_rts.find(key); r != g_rts.end()) {
+        for (IDirect3DTexture9 *t : {r->second.tex, r->second.smooth, r->second.reduced, r->second.soft, r->second.soft_tmp}) tex(t);
+        surf(r->second.ms, true);
+        if (release) g_rts.erase(r);
+    }
+    if (auto z = g_zs.find(key); z != g_zs.end()) {
+        surf(z->second.surf, !z->second.tex); // (the texture's own level when there is one)
+        tex(z->second.tex);
+        surf(z->second.ms, true);
+        if (release) g_zs.erase(z);
+    }
+    for (auto *views : {&g_zviews, &g_zdepths})
+        if (auto v = views->find(key); v != views->end()) {
+            tex(v->second);
+            if (release) views->erase(v);
+        }
+    if (release) {
+        g_owner.erase(key);
+        g_zbind_at[key] = ++g_zbind_count; // a depth view kept from before (rt_texture_for) is old
+        g_textures_released++;
+    }
+    return bytes;
+}
+
+// Whether the key's memory is the device's frame buffers, PersistDisplay's picture or bound now: these stay
+bool target_held(uint64_t key)
+{
+    const uint32_t data = (uint32_t)(key >> 24);
+    for (const Surface *s : {g_backbuffer, g_frontbuffer, g_depthbuffer, g_persisted})
+        if (s && s->Data == data) return true;
+    return key == g_cur_key || key == g_cur_zkey;
+}
+
+// For the log: what holds the unused targets -- of their pages those written since, those wholly inside another target that
+// was asked for later (the console's picture is drawn over there too), and those nothing is known to have replaced.
+struct TargetMemory {
+    uint32_t data, bytes, used;
+};
+void count_kept_pages(const std::vector<TargetMemory> &all, const TargetMemory &t, uint32_t pages[3])
+{
+    constexpr uint32_t kPage = 4096, kMask = 0x03FFFFFF;
+    const uint32_t at = t.data & kMask;
+    std::vector<const TargetMemory *> later;
+    for (const TargetMemory &o : all)
+        if (o.used > t.used && (o.data & kMask) < at + t.bytes && at < (o.data & kMask) + o.bytes) later.push_back(&o);
+    for (uint32_t p = at & ~(kPage - 1); p < at + t.bytes; p += kPage) {
+        const bool under = std::any_of(later.begin(), later.end(), [&](const TargetMemory *o) {
+            return (o->data & kMask) <= p && p + kPage <= (o->data & kMask) + o->bytes;
+        });
+        pages[memory_page_replaced(p, t.used) ? 0 : under ? 1 : 2]++;
+    }
+}
+
+// Once a frame (Swap): at most one key let go. The write watch is looked at by the textures (a frame's first): a look here
+// would come before what the game writes at the start of a frame, and a texture rewritten in place would show a frame late.
+void drop_targets(uint32_t frame)
+{
+    if (!g_cfg.target_frames) return;
+    const bool report = frame % 600 == 0;
+    if (!report && frame % 8) return; // (some 40 keys; 8 frames between two that go)
+    uint64_t held = 0, waiting = 0, gone = 0;
+    uint32_t keys = 0;
+    std::vector<TargetMemory> all, kept; // for the log
+    auto look = [&](uint64_t key, uint32_t used, uint32_t bytes) {
+        keys++;
+        const bool unused = frame - used > (uint32_t)g_cfg.target_frames && !target_held(key);
+        const bool goes = unused && memory_replaced_since((uint32_t)(key >> 24), bytes, used);
+        if (goes && !gone) gone = key;
+        if (!report) return;
+        const uint64_t b = target_objects(key, false);
+        held += b;
+        all.push_back({(uint32_t)(key >> 24), bytes, used});
+        if (unused && !goes) kept.push_back(all.back()), waiting += b;
+    };
+    for (auto &kv : g_rts) {
+        const auto z = g_zs.find(kv.first);
+        const bool both = z != g_zs.end();
+        look(kv.first, both ? std::max(kv.second.used, z->second.used) : kv.second.used,
+             both ? std::max(kv.second.bytes, z->second.bytes) : kv.second.bytes);
+    }
+    for (auto &kv : g_zs)
+        if (!g_rts.count(kv.first)) look(kv.first, kv.second.used, kv.second.bytes);
+    if (gone) {
+        g_targets_log.dropped_bytes += target_objects(gone, true);
+        g_targets_log.dropped++;
+    }
+    if (!report) return;
+    uint32_t pages[3] = {};
+    for (const TargetMemory &t : kept) count_kept_pages(all, t, pages);
+    logf("[d3d] targets: %u, %.1f MB; let go so far %u, %.1f MB; %zu, %.1f MB unused for %d frames stay, of their pages %u were "
+         "written since, %u are inside a target used later, %u neither",
+         keys, held / 1048576.0, g_targets_log.dropped, g_targets_log.dropped_bytes / 1048576.0, kept.size(), waiting / 1048576.0,
+         g_cfg.target_frames, pages[0], pages[1], pages[2]);
+}
+
 // The game's current target and depth buffer bound again, with the viewport and scissor.
 void rebind_game_target()
 {
@@ -2608,6 +2761,8 @@ void rebuild_changed_targets()
         if (g_ms_bound == &g_rts[key]) g_ms_bound = nullptr;
         g_rts.erase(key);
         HostRT &n = host_rt_at((uint32_t)(key >> 24), (uint32_t)(key >> 12) & 0xFFF, (uint32_t)key & 0xFFF);
+        n.used = old.used; // not a use by the game
+        n.bytes = old.bytes;
         if (n.tex) copy_texture(old.tex, nullptr, n.tex, nullptr, D3DTEXF_LINEAR, "render scale change");
         for (IUnknown *p : {(IUnknown *)old.tex, (IUnknown *)old.smooth, (IUnknown *)old.reduced, (IUnknown *)old.soft,
                             (IUnknown *)old.soft_tmp, (IUnknown *)old.ms})
@@ -2635,16 +2790,23 @@ void change_render_scale(int pic_w, int pic_h)
     // all of them every frame (the pause menu's background is a frame it captured once), and new targets are black,
     // so changing PC SETTINGS > EFFECTS AT XBOX SIZE or the render size behind the menu turned it black.
     int64_t t0 = perf::g_detail ? perf::det_now() : 0; // --hitch-detail: how long the rebuild took
-    std::vector<std::pair<uint64_t, IDirect3DTexture9 *>> old;
+    struct Old {
+        uint64_t first;
+        IDirect3DTexture9 *second;
+        uint32_t used, bytes;
+    };
+    std::vector<Old> old;
     for (auto &kv : g_rts) ms_resolve(kv.second); // (MSAA) every target's last draws into its texture first
     for (auto &kv : g_rts)
         if (kv.second.tex) {
             kv.second.tex->AddRef();
-            old.push_back({kv.first, kv.second.tex});
+            old.push_back({kv.first, kv.second.tex, kv.second.used, kv.second.bytes});
         }
     release_host_targets();
     for (auto &o : old) {
         HostRT &n = host_rt_at((uint32_t)(o.first >> 24), (uint32_t)(o.first >> 12) & 0xFFF, (uint32_t)o.first & 0xFFF);
+        n.used = o.used; // not a use by the game
+        n.bytes = o.bytes;
         if (n.tex) copy_texture(o.second, nullptr, n.tex, nullptr, D3DTEXF_LINEAR, "device rebuild");
         o.second->Release();
     }
@@ -3106,6 +3268,7 @@ uint32_t __stdcall D3DDevice_Swap(uint32_t Flags)
     if (presented == D3DERR_DEVICELOST || presented == D3DERR_DEVICEHUNG || presented == D3DERR_DEVICEREMOVED || g_presenter.device_lost || requested)
         recover_device(requested);
     check_render_size();
+    drop_targets(frames);
     perf::frame_end(host_w(g_width), host_h(g_height));
     apicount::frame(frames);
     if (g_cfg.api_count && frames % 600 == 0) logf("[api] frame %u: %u draws found a stale texture matrix on the host", frames,
@@ -4302,7 +4465,7 @@ HRESULT __stdcall D3DDevice_CopyRects(Surface *pSource, const RECT *pSourceRects
 HRESULT __stdcall D3DDevice_PersistDisplay()
 {
     DTRACE("");
-    static Surface *kept;
+    Surface *&kept = g_persisted;
     if (!g_frontbuffer) return 0x80004005; // E_FAIL, as the library without a picture
     if (!kept) kept = make_surface(g_width, g_height, XFMT_LIN_A8R8G8B8);
     if (!kept) return E_OUTOFMEMORY;

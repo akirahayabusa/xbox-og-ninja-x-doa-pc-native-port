@@ -18,6 +18,7 @@
 #include "xthread.h"
 #include "game_cpu.h"
 namespace xd3d { void texture_note_write(const void *p, uint32_t len); void flash_note_read(uint32_t bytes); } // d3d/texture.cpp, d3d/device.cpp
+namespace xd3d { void texture_note_unfilled(const void *p, uint32_t len); bool texture_memory(const void *p); } // d3d/texture.cpp
 
 #include <algorithm>
 #include <atomic>
@@ -944,6 +945,27 @@ bool read_told_late(HANDLE file, HANDLE event, void *routine, void *context, XIO
     return true;
 }
 
+// The part of the buffer past the file's end is not written, though the write watch reports all of it as soon as the read
+// is issued: said to the watch's reader first (d3d/texture.cpp). All of it when the size or the position cannot be asked.
+static void note_unfilled(HANDLE file, const void *buffer, uint32_t length, const LARGE_INTEGER *at)
+{
+    if (!xd3d::texture_memory(buffer)) return;
+    host::IO_STATUS_BLOCK io{};
+    struct {
+        LARGE_INTEGER AllocationSize, EndOfFile;
+        ULONG NumberOfLinks;
+        BOOLEAN DeletePending, Directory;
+    } size;
+    LARGE_INTEGER pos;
+    uint64_t there = 0;
+    if (at && at->QuadPart >= 0) pos = *at; // (a negative one: the file's own position)
+    else if (!NT_OK(host::NtQueryInformationFile(file, &io, &pos, sizeof pos, 14 /* FilePositionInformation */))) pos.QuadPart = -1;
+    if (pos.QuadPart >= 0 && NT_OK(host::NtQueryInformationFile(file, &io, &size, sizeof size, 5 /* FileStandardInformation */)) &&
+        size.EndOfFile.QuadPart > pos.QuadPart)
+        there = size.EndOfFile.QuadPart - pos.QuadPart;
+    if (there < length) xd3d::texture_note_unfilled((const uint8_t *)buffer + there, length - (uint32_t)there);
+}
+
 NTSTATUS __stdcall NtReadFile(HANDLE FileHandle, HANDLE Event, void *ApcRoutine, void *ApcContext, XIO_STATUS_BLOCK *IoStatusBlock,
                               void *Buffer, uint32_t Length, LARGE_INTEGER *ByteOffset)
 {
@@ -975,6 +997,7 @@ NTSTATUS __stdcall NtReadFile(HANDLE FileHandle, HANDLE Event, void *ApcRoutine,
     }
     xd3d::texture_note_write(Buffer, Length); // the texture cache re-checks textures in this memory (d3d/texture.cpp)
     xd3d::flash_note_read(Length);
+    note_unfilled(FileHandle, Buffer, Length, ByteOffset);
     perf::add_file_read(Length); // [hitch] lines count the frame's reads
     // An asynchronous read is told late (read_told_late, above); the rest as Windows does it
     NTSTATUS s;

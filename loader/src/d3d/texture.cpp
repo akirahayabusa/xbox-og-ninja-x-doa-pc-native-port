@@ -55,7 +55,7 @@ std::unordered_map<const Resource *, Entry> g_cache;
 // This cannot change a picture: a copy is only ever written by fill(), from the Xbox memory its header names (sys is
 // lent out for reading alone, texture_system_copy; what the game draws or copies on the GPU lies in the render
 // targets, device.cpp), and one let go is made from that memory at its next use, as after a new device
-// (texture_drop_all). What it costs is that time; the log's "[tex] last 600 frames" line counts them.
+// (texture_drop_all). What it costs is that time; the log's "[tex] copies" line counts them.
 constexpr uint32_t kUnusedFrames = 3600; // a minute at 60 frames a second
 constexpr uint32_t kDropsAFrame = 4;
 Entry *g_oldest, *g_newest; // the entries with copies, in the order of their last use
@@ -82,6 +82,10 @@ void list_newest(Entry &e)
 // texture whose pages were written since its last hash is checked at once; the 16-frame check stays as a fallback.
 constexpr uint32_t kContigBase = 0x80000000u, kContigSize = 64u << 20, kPage = 4096;
 uint32_t g_page_written[kContigSize / kPage]; // frame + 1 when the page was last reported written
+// The same for memory whose old contents are gone (memory_replaced_since): the frame after which the page was written, at
+// the earliest -- the one of the look before. The watch reports a file read's whole buffer when the read is issued, however
+// little arrives (run/pass3/wwtest): the pages past the file's end (texture_note_unfilled) do not count.
+uint32_t g_page_replaced[kContigSize / kPage], g_page_unfilled[kContigSize / kPage]; // (unfilled: until this frame)
 uint32_t g_ww_frame = ~0u;
 bool g_ww_ok = true;
 void *g_ww_addrs[kContigSize / kPage];
@@ -89,6 +93,7 @@ void *g_ww_addrs[kContigSize / kPage];
 void write_watch_update(uint32_t frame)
 {
     if (!g_ww_ok || frame == g_ww_frame) return;
+    const uint32_t before = g_ww_frame == ~0u ? 0 : g_ww_frame; // the last look: what is reported now was written since
     g_ww_frame = frame;
     ULONG_PTR count = kContigSize / kPage;
     DWORD gran = 0;
@@ -97,13 +102,17 @@ void write_watch_update(uint32_t frame)
         logf("[tex] write watch not available (error %lu): textures fall back to periodic checks", GetLastError());
         return;
     }
-    for (ULONG_PTR i = 0; i < count; i++) g_page_written[((uintptr_t)g_ww_addrs[i] - kContigBase) / kPage] = frame + 1;
+    for (ULONG_PTR i = 0; i < count; i++) {
+        const uint32_t p = ((uintptr_t)g_ww_addrs[i] - kContigBase) / kPage;
+        g_page_written[p] = frame + 1;
+        if (before >= g_page_unfilled[p]) g_page_replaced[p] = before;
+    }
 }
 
 } // namespace
 
-// Writes the write watch does not see: file reads land in guest memory from the host kernel (NtReadFile), possibly
-// after the call returns (overlapped). The pages count as written for the next 30 frames.
+// File reads land in guest memory from the host kernel (NtReadFile), possibly after the call returns (overlapped); the
+// write watch reports them when they are issued, not when they arrive. The pages count as written for the next 30 frames.
 void texture_note_write(const void *p, uint32_t len)
 {
     uintptr_t a = (uintptr_t)p;
@@ -112,6 +121,34 @@ void texture_note_write(const void *p, uint32_t len)
     uintptr_t end = a + len - 1 < kContigBase + kContigSize ? a + len - 1 : kContigBase + kContigSize - 1;
     for (uintptr_t q = (a - kContigBase) / kPage; q <= (end - kContigBase) / kPage; q++) g_page_written[q] = until;
 }
+
+bool texture_memory(const void *p) { return (uintptr_t)p - kContigBase < kContigSize; }
+
+// The part of a file read's buffer that the file has nothing for (kernel/k_file.cpp), noted before the read is issued
+void texture_note_unfilled(const void *p, uint32_t len)
+{
+    const uintptr_t a = (uintptr_t)p;
+    if (a < kContigBase || a >= kContigBase + kContigSize || !len) return;
+    const uint32_t until = g_frame_count.load(std::memory_order_relaxed) + 31; // as above: the watch may be asked later
+    const uintptr_t end = std::min<uintptr_t>(a + len - 1, kContigBase + kContigSize - 1);
+    for (uintptr_t q = (a - kContigBase) / kPage; q <= (end - kContigBase) / kPage; q++) g_page_unfilled[q] = until;
+}
+
+// Whether every page of this memory was written in a later frame than `since`: what the console's GPU had drawn there is
+// gone. A page counts from one byte on, and the first and last may be a neighbour's too, so at least 4 pages must lie
+// wholly inside; false for less, and when there is no watch to ask.
+bool memory_replaced_since(uint32_t data_phys, uint32_t bytes, uint32_t since)
+{
+    const uint32_t at = data_phys & 0x03FFFFFF;
+    if (!g_ww_ok || !bytes || bytes > kContigSize - at) return false;
+    const uint32_t lo = at / kPage, hi = (at + bytes - 1) / kPage;
+    if ((at + bytes) / kPage < (at + kPage - 1) / kPage + 4) return false;
+    for (uint32_t p = lo; p <= hi; p++)
+        if (g_page_replaced[p] <= since) return false;
+    return true;
+}
+
+bool memory_page_replaced(uint32_t data_phys, uint32_t since) { return g_page_replaced[(data_phys & 0x03FFFFFF) / kPage] > since; }
 
 // Whether anything was written into this memory since the last frame's end or a little before it (the watch is read at a
 // frame's first texture); true when there is no watch to ask. The query leaves the watch as it is.
