@@ -62,6 +62,8 @@ struct Config {
     bool verbose = false;      // --verbose: the whole log on the console too (default: only logc lines)
     bool log_sounds = false;   // --log-sounds: log every sound buffer Play (default: the first 60)
     bool tex_pool = true;      // --no-tex-pool: no textures made ahead (d3d/texture.cpp texture pool; comparisons, a way out)
+    int texture_budget_mb = 128; // --texture-budget MB: host copies of textures kept before unused ones go (d3d/texture.cpp).
+                                 // 0: all stay, as before 1.3.2. "test", here -1: none, half a second after their last use
     bool cri_shared_counts = false; // --cri-shared-counts: the CRI lock's count wrappers as the game has them (kernel/cri_lock.cpp)
     bool honour_boost_off = false; // --honour-boost-off: a game's KeSetDisableBoostThread is done on the host too (kernel/k_thread.cpp)
     bool cri_idle_late_test = false; // --cri-idle-late-test (tests): that raise forced once (kernel/cri_lock.cpp)
