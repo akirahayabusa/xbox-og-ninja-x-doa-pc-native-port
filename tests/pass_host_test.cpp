@@ -874,15 +874,18 @@ void routines_and_times()
 }
 
 double g_short_waits;
-void punctual_beside_a_spinning_thread()
+void (*g_short_wait)(const LARGE_INTEGER *);
+// Each kind alone: the clock, told of one kind's time, would be early for the other's too
+void punctual_beside_a_spinning_thread(void (*wait)(const LARGE_INTEGER *), const char *what)
 {
+    g_short_wait = wait;
     for (int tries = 0; tries < 3; tries++) { // (late: a full machine can do that)
         g_stop = 0;
         high_does([] {
             wait_for_sig();
             LARGE_INTEGER t = after_ms(1);
             const int64_t from = now();
-            for (int i = 0; i < 20; i++) pass::delay(false, &t), pass::wait_object(&g_never, false, &t);
+            for (int i = 0; i < 40; i++) g_short_wait(&t);
             g_short_waits = ms_since(from);
             stop_spin();
         });
@@ -891,8 +894,8 @@ void punctual_beside_a_spinning_thread()
         while (!high_ran()) pass::check();
         if (g_short_waits < 200) return;
     }
-    printf("  40 waits of 1 ms beside a spinning thread: %.0f ms\n", g_short_waits);
-    check(false, "short waits end in time beside a thread that spins (not at the end of its time slice)");
+    printf("  40 times 1 ms beside a spinning thread: %.0f ms\n", g_short_waits);
+    check(false, what);
 }
 
 int g_turns;
@@ -941,7 +944,10 @@ DWORD WINAPI low_main(void *p)
     due_from_outside();
     tries(&host_work_and_waits);
     routines_and_times();
-    punctual_beside_a_spinning_thread();
+    punctual_beside_a_spinning_thread([](const LARGE_INTEGER *t) { pass::delay(false, t); },
+                                      "short delays end in time beside a thread that spins (not at the end of its time slice)");
+    punctual_beside_a_spinning_thread([](const LARGE_INTEGER *t) { pass::wait_object(&g_never, false, t); },
+                                      "... and short waits for an object");
     time_slices();
     high_does(nullptr);
     pass::ended(t_me);
