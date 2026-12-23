@@ -359,7 +359,7 @@ target_include_directories(pass_host_test PRIVATE src ../shared)
 target_compile_definitions(pass_host_test PRIVATE NOMINMAX WIN32_LEAN_AND_MEAN _CRT_SECURE_NO_WARNINGS)
 target_compile_options(pass_host_test PRIVATE /W3 /utf-8 /EHsc)
 add_custom_command(TARGET pass_host_test POST_BUILD COMMAND pass_host_test
-                   COMMAND pass_host_test --pass-game-levels COMMENT "pass host test")
+                   COMMAND pass_host_test --pass-game-levels COMMAND pass_host_test --no-level-above COMMENT "pass host test")
 add_dependencies(hayabusa pass_host_test)
 
 # The keyboard's two players and the players' pad remapping (input/padkeys.cpp), alone, with a keyboard of its own
