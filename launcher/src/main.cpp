@@ -289,7 +289,7 @@ int snap(const wchar_t *out, int page)
     rt->BeginDraw();
     Painter pt{rt, hero, texture, pay};
     pt.draw();
-    if (g.snap_bottom && g.page_max > 0) { // the first drawing measured the page: again, scrolled to its end
+    if (g.snap_bottom) { // the first drawing measured the page: again, scrolled to its end
         g.page_scroll = g.scroll_target = g.page_max;
         pt.draw();
     }
