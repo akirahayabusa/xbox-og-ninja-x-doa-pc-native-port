@@ -17,7 +17,7 @@
 
 ### 内存
 
-- **黑之章开着时内存慢慢涨**：放完的声音没有收回，现在会重复使用。以前每分钟约涨 0.8 MB，现在约 32 KB。
+- **黑之章开着时内存慢慢涨**：放完的声音没有收回，现在会重复使用。以前每分钟约涨 0.8 MB；修正后单独跑 25 分钟，第 10 分钟以后看不出在涨（2026-12-24 更正：原来写“现在约 32 KB”，说得太肯定）。
 
 ### 测试
 
@@ -67,7 +67,7 @@ Upgrading from 1.3.0 or earlier: unzip over the old folder. Saves, settings and 
 
 ### Memory
 
-- **Black's memory grew slowly while it ran**: sounds that had finished were not given back; they are now used again. It was about 0.8 MB a minute and is now about 32 KB.
+- **Black's memory grew slowly while it ran**: sounds that had finished were not given back; they are now used again. It was about 0.8 MB a minute; with the fix, in a run of 25 minutes, no growth could be seen after the first 10 (corrected 2026-12-24: this said "now about 32 KB", which was more than the measurement shows).
 
 ### Tests
 
