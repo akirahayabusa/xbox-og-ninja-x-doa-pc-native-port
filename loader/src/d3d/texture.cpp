@@ -55,7 +55,7 @@ std::unordered_map<const Resource *, Entry> g_cache;
 // This cannot change a picture: a copy is only ever written by fill(), from the Xbox memory its header names (sys is
 // lent out for reading alone, texture_system_copy; what the game draws or copies on the GPU lies in the render
 // targets, device.cpp), and one let go is made from that memory at its next use, as after a new device
-// (texture_drop_all). What it costs is that time; the log's "[tex] last 600 frames" line counts them.
+// (texture_drop_all). What it costs is that time; the log's "[tex] copies" line counts them.
 constexpr uint32_t kUnusedFrames = 3600; // a minute at 60 frames a second
 constexpr uint32_t kDropsAFrame = 4;
 Entry *g_oldest, *g_newest; // the entries with copies, in the order of their last use
