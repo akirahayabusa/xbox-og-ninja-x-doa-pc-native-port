@@ -325,6 +325,22 @@ template <typename F> void on_change(uint32_t state, F apply)
     apply(v);
 }
 
+// A depth bias in steps of the 24-bit depth, rounded to whole steps and 8 significant bits: whole steps up to 256 stay what
+// they are (ZBIAS and the shadow passes: 7 at most), a larger one moves by at most 1/257 of itself. A bias belongs to the
+// pipeline object Direct3D 9 on 12 makes for a draw, and those are kept: Dead or Alive 1 works biases out from the camera's
+// distance (0x6FF16), a new one at nearly every camera movement, and each left some 25 KB (docs/48 P45). Rounded, its whole
+// range has about 2,000. The same bias always becomes the same number, so a draw repeated over a surface keeps its depth.
+// Put into the projection instead, the depth came out up to hundreds of steps from the state's away from the world's origin
+// (the products are rounded apart). cfg:biasround:0 as before.
+float host_bias_steps(float steps)
+{
+    if (!g_cfg.bias_round) return steps;
+    float size = std::fabs(steps), unit = 1.0f;
+    if (!(size < 16777216.0f)) return steps;
+    while (size >= 256.0f * unit) unit *= 2.0f;
+    return std::copysign(std::floor(size / unit + 0.5f) * unit, steps);
+}
+
 void apply_render_states(IDirect3DDevice9 *d)
 {
     auto set = [&](D3DRENDERSTATETYPE s, DWORD v) { d->SetRenderState(s, v); };
@@ -349,7 +365,7 @@ void apply_render_states(IDirect3DDevice9 *d)
             float off;
             memcpy(&off, &rs[XRS_POLYGONOFFSETZOFFSET], 4);
             memcpy(&slope, &rs[XRS_POLYGONOFFSETZSLOPESCALE], 4);
-            bias = off / 16777216.0f;
+            bias = host_bias_steps(off) / 16777216.0f;
             slope *= prog && g_cfg.zoffset_mode == 2 ? std::min(target_scale_x(), target_scale_y())
                                                      : std::max(target_scale_x(), target_scale_y());
         }

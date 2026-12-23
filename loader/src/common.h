@@ -263,6 +263,7 @@ struct Config {
                           // 2 the host's depth bias, slope per Xbox pixel taken on the smaller render-scale axis, no pull;
                           // 1 per pixel in the pixel shader as the NV2A does (2.1.2: about 2 ms more on the iGPU at 4K,
                           // it loses early depth rejection); 0 as before 2.1.2 (larger axis + the pull). cfg:zoffset:N
+    bool bias_round = true;   // press-file "cfg:biasround:0": the game's depth bias goes to the host as it is (d3d/draw.cpp host_bias_steps)
     int shadow_pull = 1;       // press-file "cfg:shadowpull:N": Ryu's shadow pass pulled toward the camera, N steps (d3d/draw.cpp)
     bool vs_snap = false;      // vertex-program positions snapped to 1/8 Xbox pixel (d3d/nv2a_vsh.cpp): BLACK only
                                // (main.cpp, its destructible walls); press-file "cfg:vsnap:0/1"
