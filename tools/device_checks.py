@@ -61,10 +61,13 @@ GAMES = [
     ('tenchu', 'Tenchu Return from Darkness.exe', r'tenchu3\disc_us\default.xbe',
      '14s:start,18s:start,22s:a,28s:start,34s:a,40s:a,46s:a,54s:a,62s:a,70s:a,78s:start,86s:a,94s:a,104s:a,114s:a,124s:a,142s:a,162s:a,182s:a', 165),
 ]
-# seconds after play is reached: what is asked. Each change is followed by two pictures.
+# seconds after the first picture that is not black: what is asked. Each change is followed by two pictures.
 STEPS = [(0, 'shot:0_before'), (2, 'recreate'), (9, 'shot:1_new_a'), (12, 'shot:1_new_b'), (14, 'recreate'),
          (21, 'shot:2_again_a'), (24, 'shot:2_again_b'), (26, 'visquery'), (27, 'reset'), (32, 'shot:3_reset_a'), (35, 'shot:3_reset_b')]
 TAIL = 40
+# The first picture is taken again while it is black, for this many seconds at most: the second play is reached is a guess,
+# and 285 falls on the end of Ninja Gaiden 2004's loading (black in two runs of three, 1.3.0 the same, 2026-12-24)
+LATE = 20
 # a menu over a picture taken once: name, program, game, keys into it, the second it is open
 STILL = [
     ('doax-bag', 'Dead or Alive Xtreme Beach Volleyball.exe', r'doax\default.xbe',  # a new vacation, its talk, the shop, the map, the bag
@@ -115,6 +118,27 @@ def look(path):
     return [v for row in rows[::8] for x in range(0, w * px, 8 * px) for v in row[x:x + 3]]
 
 
+def is_black(p):
+    return sum(p) / len(p) < 2
+
+
+def log_of(d):
+    """The run's log; a game that starts itself again writes more than one."""
+    return ''.join(open(f, encoding='utf-8', errors='replace').read() for f in sorted(glob.glob(os.path.join(d, 'run*.log'))))
+
+
+def first_picture(d, step, ask):
+    """Asks for the first picture until it is not black, or LATE seconds are over; the judge then finds the last one taken."""
+    name, end, taken = step[5:] + '.png', time.time() + LATE, 0
+    while time.time() < end:
+        ask(step)
+        while (n := log_of(d).count(name + ': saved')) == taken and time.time() < end:
+            time.sleep(0.2)
+        if n > taken and not is_black(look(os.path.join(d, name))):
+            return
+        taken = n
+
+
 def ran_well(text):
     """The faults of a run, in play or in a menu."""
     bad = []
@@ -134,7 +158,7 @@ def judge_still(text, shots):
     if len(shots) != 2:
         return bad + ['a picture is missing']
     a, b = look(shots['0_open']), look(shots['1_reset'])
-    if sum(a) / len(a) < 2:
+    if is_black(a):
         return bad + ['the menu is black before the Reset: not reached']
     off = sum(abs(x - y) for x, y in zip(a, b)) / len(a) if len(a) == len(b) else 255
     if off > STILL_MOST:
@@ -167,7 +191,7 @@ def judge(text, shots):
             bad.append('no picture ' + name)
             continue
         seen[name] = look(path)
-    black = {name for name, p in seen.items() if sum(p) / len(p) < 2}
+    black = {name for name, p in seen.items() if is_black(p)}
     if '0_before' in black:
         bad.append('picture 0_before is black: play was not reached')
     for k in ('1_new', '2_again', '3_reset'):
@@ -199,10 +223,15 @@ def run(game, bin_, out, gpu, steps, judge, first):
     if os.path.isdir(os.path.join(bin_, 'seed')):
         shutil.copytree(os.path.join(bin_, 'seed'), os.path.join(d, 'bin', 'seed'))
     exe, ask = os.path.join(d, 'bin', prog), os.path.join(d, 'ask.txt')
-    with open(ask, 'w') as f:
-        f.write(first + '\n' if first else '')
+
+    def say(line):
+        with open(ask, 'a') as f:
+            f.write(line + '\n')
+    open(ask, 'w').close()
+    if first:
+        say(first)
     args = [exe, xbe, '--hdd', os.path.join(d, 'hdd'), '--log', os.path.join(d, 'run.log'), '--offline', '--background',
-            '--window', '1280x720', '--shot-every', '100000000', '--hitch-detail', '--timeout', str(play + TAIL), '--press-file', ask, '--screenshot', d]
+            '--window', '1280x720', '--shot-every', '100000000', '--hitch-detail', '--timeout', str(play + LATE + TAIL), '--press-file', ask, '--screenshot', d]
     if name == 'ng04':
         args += ['--timer-vblank']
     if name == 'tenchu':
@@ -214,19 +243,21 @@ def run(game, bin_, out, gpu, steps, judge, first):
         try:
             start = time.time()
             subprocess.Popen(args, cwd=os.path.join(d, 'bin'))
-            for at, step in steps:
-                time.sleep(max(0, start + play + at - time.time()))
-                with open(ask, 'a') as f:
-                    f.write(step + '\n')
+            time.sleep(play)
+            first_picture(d, steps[0][1], say)
+            reached = time.time()
+            for at, step in steps[1:]:
+                time.sleep(max(0, reached + at - time.time()))
+                say(step)
             while (ids := running(exe)):
-                if time.time() - start > play + TAIL + 90:
+                if time.time() - start > play + LATE + TAIL + 90:
                     for i in ids:
                         subprocess.run(['taskkill', '/F', '/PID', str(i)], capture_output=True)
                     break
                 time.sleep(1)
         finally:
             winreg.DeleteValue(k, exe)
-    text = ''.join(open(f, encoding='utf-8', errors='replace').read() for f in sorted(glob.glob(os.path.join(d, 'run*.log'))))
+    text = log_of(d)
     shots = {}
     for _, step in steps:
         if step.startswith('shot:'):
