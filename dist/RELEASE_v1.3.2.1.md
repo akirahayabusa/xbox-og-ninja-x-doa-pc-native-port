@@ -15,11 +15,12 @@
 
 - 用启动器自己的安装功能解开汉化版镜像，741 个文件和镜像里的完全一致。
 - 汉化版和日版用同样的按键并排跑（集显，默认画质）：开机、标题、菜单、选角、过场字幕、第一关里走动和暂停，除文字外画面一致，没有报错。
-- 用这次发布的程序开机，没有报错：七作的全部支持版本，天诛是美、欧、日版和汉化版，也包括忍龙附带的小游戏。3D 声音的数据表 23 个程序都通过。速度没有再测，因为其他游戏的代码没有改动。
+- 用这次发布的程序开机，没有报错：七作的各个光盘版本（天诛是美、欧、日版和汉化版），也包括忍龙附带的小游戏。3D 声音的数据表 23 个程序都通过；天诛法文版和忍龙 2004 美版的联网更新只在这一项里启动过。速度没有再测，因为其他游戏的代码没有改动。
 
 ### 没有测过的和已知限制
 
 - 汉化版只试到第一关：后面的关卡、双人模式、联网、存档和读档没有测。
+- 忍龙 2004 的在线下载器这次没有测。
 - 其他已知限制和 1.3.2 相同：Linux / Steam Deck（Wine）、联网、真手柄和震动、AMD 显卡没有测；玩家报告的其他卡死没有重现过。
 
 ## 发布包
@@ -54,11 +55,12 @@ Upgrading from 1.3.2 or earlier: unzip over the old folder. Saves, settings and 
 
 - The launcher's own installer unpacked the translated image: its 741 files are the image's, byte for byte.
 - The translation and the Japanese disc were run side by side with the same keys (integrated GPU, default quality): start, title, menus, character select, cutscene subtitles, walking and pausing in the first mission. Apart from the text the pictures matched, and there were no errors.
-- Started with this release's programs without a fault: every supported edition of all seven games (Tenchu's US, European and Japanese discs and the translation), and the small games that come with Ninja Gaiden. The 3D sound tables passed for all 23 programs. Speed was not measured again, as no code of the other games changed.
+- Started with this release's programs without a fault: the disc editions of all seven games (Tenchu's US, European and Japanese discs and the translation), and the small games that come with Ninja Gaiden. The 3D sound tables passed for all 23 programs; Tenchu's French game and the online update of the US Ninja Gaiden (2004) were started only in that check. Speed was not measured again, as no code of the other games changed.
 
 ### Not tested, and known limits
 
 - The translation was tried only up to the first mission: later missions, the two-player modes, online play, saving and loading were not tested.
+- Ninja Gaiden (2004)'s online downloaders were not tested this time.
 - The other known limits are 1.3.2's: Linux / Steam Deck (Wine), online play, real gamepads and rumble, and AMD graphics cards were not tested; the other freezes players reported were never reproduced.
 
 ## Package
