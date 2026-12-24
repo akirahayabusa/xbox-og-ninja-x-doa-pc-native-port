@@ -81,7 +81,7 @@ void texture_mark_dirty(const Resource *r);
 void texture_forget(const Resource *r);
 extern uint32_t g_textures_released; // host textures let go so far: when it changes, an address kept may be another's
 bool memory_written_this_frame(uint32_t data_phys, uint32_t bytes); // the write watch; true when it cannot tell
-bool memory_replaced_since(uint32_t data_phys, uint32_t bytes, uint32_t since); // all of it written after that frame; false when it cannot tell
+bool memory_replaced_since(uint32_t data_phys, uint32_t bytes, uint32_t since, uint32_t whole); // all of it, at least `whole` whole pages, written after that frame; false when it cannot tell
 bool memory_page_replaced(uint32_t data_phys, uint32_t since); // the 4 KB page at it (the log)
 void texture_drop_device_copies();                                 // before a Reset: the DEFAULT copies (made again)
 void texture_drop_all();                                           // a new device: both copies (made again from Xbox memory)

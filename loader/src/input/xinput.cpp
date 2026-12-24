@@ -346,6 +346,7 @@ void read_press_file(uint32_t now_ms)
                     else if (k == "lockwrites") g_cfg.lock_writes = v;
                     else if (k == "rtunbind") g_cfg.rt_unbind_epoch = v;
                     else if (k == "frontwritten") g_cfg.front_written = v;
+                    else if (k == "targetreuse") g_cfg.target_reuse = v;
                     else if (k == "progw") g_cfg.vs_tex_w = v;
                     else if (k == "dumpvs") g_cfg.dump_vs_texmodes = (uint32_t)strtoul(line.c_str() + c + 1, nullptr, 16);
                     else if (k == "skipcaller") g_cfg.skip_caller = (uint32_t)strtoul(line.c_str() + c + 1, nullptr, 16);

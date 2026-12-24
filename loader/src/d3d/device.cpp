@@ -105,10 +105,16 @@ std::unordered_map<uint64_t, HostZ> g_zs;
 std::unordered_map<uint64_t, IDirect3DTexture9 *> g_zviews; // depth buffers as the game reads them as colour textures
 std::unordered_map<uint64_t, IDirect3DTexture9 *> g_zdepths; // depth buffers read through a depth-format header
 IDirect3DPixelShader9 *g_zview_ps, *g_zfill_ps;
-// Which interpretation last wrote a piece of memory. BLACK renders downsampled scene depth as colour into a
-// surface and then binds the same memory as the depth buffer of its low-resolution passes.
+// Which interpretation last wrote a piece of memory, and in which frame. BLACK renders downsampled scene depth as colour
+// into a surface and then binds the same memory as the depth buffer of its low-resolution passes. The frame tells whether
+// the game has put something else there since (target_memory_reused).
 enum class Owner : uint8_t { None, Color, Depth };
-std::unordered_map<uint64_t, Owner> g_owner;
+struct LastDrawn {
+    Owner as = Owner::None;
+    uint32_t frame = 0;
+};
+std::unordered_map<uint64_t, LastDrawn> g_owner;
+void note_drawn(uint64_t key, Owner as) { g_owner[key] = {as, g_frame_count.load(std::memory_order_relaxed)}; }
 IDirect3DTexture9 *g_cur_rt; // host texture currently bound as render target
 extern int g_msaa;                   // MSAA (below, before bind_render_target)
 extern HostRT *g_ms_bound;
@@ -875,7 +881,7 @@ void note_picture_copied(const Surface *s, HostRT &h)
 {
     uint32_t w, ht;
     surface_size(s, &w, &ht);
-    g_owner[mem_key(s->Data, w, ht)] = Owner::Color;
+    note_drawn(mem_key(s->Data, w, ht), Owner::Color);
     h.epoch++;
 }
 
@@ -1318,6 +1324,8 @@ void bind_render_target(Surface *rt, Surface *z)
     // the ones being left were in use until now (drop_targets)
     if (auto left = g_rts.find(g_cur_key); left != g_rts.end()) left->second.used = g_frame_count.load(std::memory_order_relaxed);
     if (auto left = g_zs.find(g_cur_zkey); left != g_zs.end()) left->second.used = g_frame_count.load(std::memory_order_relaxed);
+    for (uint64_t key : {g_cur_key, g_cur_zkey})
+        if (auto left = g_owner.find(key); left != g_owner.end()) left->second.frame = g_frame_count.load(std::memory_order_relaxed);
     g_cur_zkey = 0; // set below when a depth surface is bound
     if (z) {
         if (rt == g_backbuffer) g_main_z = z;
@@ -1332,13 +1340,13 @@ void bind_render_target(Surface *rt, Surface *z)
         if (zsx != h.sx || zsy != h.sy)
             KNOTE_ONCE("render target %ux%u and depth %ux%u at different scales: depth test misaligned", h.xw, h.xh, zw, zh);
         auto c = g_rts.find(zkey);
-        if (g_owner[zkey] == Owner::Color && c != g_rts.end() && hz.tex) {
+        if (g_owner[zkey].as == Owner::Color && c != g_rts.end() && hz.tex) {
             ms_resolve(c->second);
             color_to_depth(c->second.tex, hz, c->second.w, c->second.h); // memory last written as colour
             static int logged;
             if (logged++ < 10) logf("[d3d] depth buffer 0x%08x was written as colour: converted (%ux%u)", z->Data, c->second.w, c->second.h);
         }
-        g_owner[zkey] = Owner::Depth;
+        note_drawn(zkey, Owner::Depth);
         zs = hz.surf;
         if (msc && !(msz = ms_depth(hz))) { // no multisampled depth for it: this target drawn as before
             msc = nullptr;
@@ -1352,7 +1360,7 @@ void bind_render_target(Surface *rt, Surface *z)
             if (noted++ < 4) logf("[d3d] MSAA: depth 0x%08x bound with a target that is not multisampled (%ux%u)", z->Data, h.xw, h.xh);
         }
     }
-    g_owner[mem_key(rt->Data, rw, rh)] = Owner::Color;
+    note_drawn(mem_key(rt->Data, rw, rh), Owner::Color);
     // The target being left was drawn into while bound, after any copy made of it then: smoothed_rt makes one when a draw
     // samples the target it draws into, also from a stage that has it set but does not use it. Leaving it is a new version,
     // so its copies are made again where it is next read. DOAX's item tiles: each item is drawn into the 256x128 icon target
@@ -1590,6 +1598,39 @@ IDirect3DTexture9 *softened_rt(HostRT &h)
     return h.soft;
 }
 
+// Whether the key's memory is the device's frame buffers, PersistDisplay's picture or bound now
+static bool target_held(uint64_t key)
+{
+    const uint32_t data = (uint32_t)(key >> 24);
+    for (const Surface *s : {g_backbuffer, g_frontbuffer, g_depthbuffer, g_persisted})
+        if (s && s->Data == data) return true;
+    return key == g_cur_key || key == g_cur_zkey;
+}
+
+// Whether the game has put something else where a target of the same size lay: targets are kept by address and size, and
+// the game does not say when it is done with one. Dead or Alive Xtreme's map draws a live preview of each place; the hut's
+// thatched roof is loaded where an earlier place had a 256x256 target, and was drawn with that target's picture: next to
+// nothing of the roof was seen (the user, 2026-12-25; docs/04 section 16).
+// - a compressed picture: nothing the console draws is one;
+// - every page of it written by the CPU or a file read after the frame the target was last drawn or copied into.
+bool target_memory_reused(const PixelContainer *pc, uint64_t key)
+{
+    if (!g_cfg.target_reuse) return false;
+    const uint32_t fmt = (pc->Format >> FMT_FORMAT_SHIFT) & 0xFF;
+    bool reused = fmt == XFMT_DXT1 || fmt == XFMT_DXT3 || fmt == XFMT_DXT5;
+    if (!reused && !target_held(key)) {
+        auto o = g_owner.find(key);
+        reused = o != g_owner.end() && memory_replaced_since(pc->Data, surface_bytes(pc), o->second.frame, 1);
+    }
+    if (reused) {
+        static std::unordered_set<uint64_t> noted;
+        if (noted.size() < 64 && noted.insert(key).second)
+            logf("[d3d] frame %u: a %ux%u texture (format 0x%x) lies at 0x%08x, where a target was: read from memory",
+                 g_frame_count.load(), (uint32_t)(key >> 12) & 0xFFF, (uint32_t)key & 0xFFF, fmt, pc->Data);
+    }
+    return reused;
+}
+
 IDirect3DTexture9 *rt_texture_for(const PixelContainer *tex, uint32_t draw_serial, bool linear)
 {
     uint32_t w, h;
@@ -1597,7 +1638,9 @@ IDirect3DTexture9 *rt_texture_for(const PixelContainer *tex, uint32_t draw_seria
     uint64_t key = mem_key(tex->Data, w, h);
     auto it = g_rts.find(key);
     auto zi = g_zs.find(key);
-    bool as_depth = zi != g_zs.end() && zi->second.tex && (it == g_rts.end() || g_owner[key] == Owner::Depth);
+    if (it == g_rts.end() && zi == g_zs.end()) return nullptr;
+    if (target_memory_reused(tex, key)) return nullptr;
+    bool as_depth = zi != g_zs.end() && zi->second.tex && (it == g_rts.end() || g_owner[key].as == Owner::Depth);
     if (it != g_rts.end()) it->second.used = g_frame_count.load(std::memory_order_relaxed);
     if (zi != g_zs.end()) zi->second.used = g_frame_count.load(std::memory_order_relaxed);
     if (as_depth) { // a depth buffer read as a texture: through a depth-format header, or a colour one
@@ -1847,10 +1890,14 @@ void rt_cpu_lock(const Surface *s)
     auto it = g_rts.find(mem_key(s->Data, w, h));
     if (it == g_rts.end() || !it->second.tex) return; // never drawn into: the memory is all there is
     it->second.used = g_frame_count.load(std::memory_order_relaxed);
-    ms_resolve(it->second);
     uint32_t pitch = (((s->Size >> SIZE_PITCH_SHIFT) & 0xFF) + 1) * 64;
     for (const CpuRt &c : g_cpu_rts)
         if (c.data == s->Data && c.w == w && c.h == h) return; // already read since the last upload
+    if (target_memory_reused(s, it->first)) { // the memory has the newer picture: only uploaded
+        g_cpu_rts.push_back({s->Data, w, h, pitch});
+        return;
+    }
+    ms_resolve(it->second);
     IDirect3DDevice9 *d = host3d::dev();
     IDirect3DTexture9 *xbox_size_rt = scratch_rt(w, h);
     IDirect3DSurface9 *to = nullptr, *sys = cpu_rt_sys(w, h);
@@ -1883,8 +1930,9 @@ void rt_cpu_upload()
         for (uint32_t y = 0; y < c.h; y++) memcpy((uint8_t *)lr.pBits + y * lr.Pitch, mem + y * c.pitch, c.w * 4);
         sys->UnlockRect();
         IDirect3DSurface9 *mid = nullptr;
-        if (SUCCEEDED(xbox_size_rt->GetSurfaceLevel(0, &mid)) && SUCCEEDED(d->UpdateSurface(sys, nullptr, mid, nullptr)))
-            copy_texture(xbox_size_rt, nullptr, it->second.tex, nullptr, D3DTEXF_LINEAR, "render target CPU write");
+        if (SUCCEEDED(xbox_size_rt->GetSurfaceLevel(0, &mid)) && SUCCEEDED(d->UpdateSurface(sys, nullptr, mid, nullptr)) &&
+            copy_texture(xbox_size_rt, nullptr, it->second.tex, nullptr, D3DTEXF_LINEAR, "render target CPU write"))
+            note_drawn(it->first, Owner::Color);
         if (mid) mid->Release();
     }
     g_cpu_rts.clear();
@@ -2650,15 +2698,6 @@ uint64_t target_objects(uint64_t key, bool release)
     return bytes;
 }
 
-// Whether the key's memory is the device's frame buffers, PersistDisplay's picture or bound now: these stay
-bool target_held(uint64_t key)
-{
-    const uint32_t data = (uint32_t)(key >> 24);
-    for (const Surface *s : {g_backbuffer, g_frontbuffer, g_depthbuffer, g_persisted})
-        if (s && s->Data == data) return true;
-    return key == g_cur_key || key == g_cur_zkey;
-}
-
 // For the log: what holds the unused targets -- of their pages those written since, those wholly inside another target that
 // was asked for later (the console's picture is drawn over there too), and those nothing is known to have replaced.
 struct TargetMemory {
@@ -2692,7 +2731,7 @@ void drop_targets(uint32_t frame)
     auto look = [&](uint64_t key, uint32_t used, uint32_t bytes) {
         keys++;
         const bool unused = frame - used > (uint32_t)g_cfg.target_frames && !target_held(key);
-        const bool goes = unused && memory_replaced_since((uint32_t)(key >> 24), bytes, used);
+        const bool goes = unused && memory_replaced_since((uint32_t)(key >> 24), bytes, used, 4);
         if (goes && !gone) gone = key;
         if (!report) return;
         const uint64_t b = target_objects(key, false);
@@ -4409,6 +4448,7 @@ HRESULT __stdcall D3DDevice_CopyRects(Surface *pSource, const RECT *pSourceRects
     RECT whole = {0, 0, (LONG)sw, (LONG)sh};
     if (!pSourceRects || !cRects) cRects = 1;
     auto it = g_rts.find(mem_key(pSource->Data, sw, sh));
+    if (it != g_rts.end() && target_memory_reused(pSource, it->first)) it = g_rts.end();
     static int logged;
     if (logged++ < 8)
         logf("[d3d] CopyRects %ux%u 0x%08x -> %ux%u 0x%08x, %u rects%s: %s", sw, sh, pSource->Data, dw, dh, pDest->Data, cRects,

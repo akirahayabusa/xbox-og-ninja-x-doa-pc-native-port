@@ -234,6 +234,8 @@ struct Config {
                                  // before 1.2.2: a copy made of it while it was bound stays in use (d3d/device.cpp bind_render_target)
     bool front_written = true; // press-file "cfg:frontwritten:0": the presented picture's copy in the front buffer is not noted
                                // as colour, nor as changed, as before 1.2.2 (d3d/device.cpp copy_to_frontbuffer)
+    bool target_reuse = true;  // press-file "cfg:targetreuse:0": a texture loaded where a render target of its size was is drawn
+                               // with the target's picture, as before 1.3.3 (d3d/device.cpp target_memory_reused)
     bool vs_divide_fix = true; // press-file "cfg:vsdivide:0": refraction coordinates divided per vertex, as the game does
     bool vs_tex_w = true;      // press-file "cfg:progw:0": a vertex program's texture coordinates not divided by their w when the
                                // pixels are the fixed pipeline's (d3d/vshader.cpp vs_tex_w_stages)

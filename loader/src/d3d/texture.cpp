@@ -135,14 +135,14 @@ void texture_note_unfilled(const void *p, uint32_t len)
 }
 
 // Whether every page of this memory was written in a later frame than `since`: what the console's GPU had drawn there is
-// gone. A page counts from one byte on, and the first and last may be a neighbour's too, so at least 4 pages must lie
+// gone. A page counts from one byte on, and the first and last may be a neighbour's too, so at least `whole` pages must lie
 // wholly inside; false for less, and when there is no watch to ask.
-bool memory_replaced_since(uint32_t data_phys, uint32_t bytes, uint32_t since)
+bool memory_replaced_since(uint32_t data_phys, uint32_t bytes, uint32_t since, uint32_t whole)
 {
     const uint32_t at = data_phys & 0x03FFFFFF;
     if (!g_ww_ok || !bytes || bytes > kContigSize - at) return false;
     const uint32_t lo = at / kPage, hi = (at + bytes - 1) / kPage;
-    if ((at + bytes) / kPage < (at + kPage - 1) / kPage + 4) return false;
+    if ((at + bytes) / kPage < (at + kPage - 1) / kPage + whole) return false;
     for (uint32_t p = lo; p <= hi; p++)
         if (g_page_replaced[p] <= since) return false;
     return true;
