@@ -9,7 +9,7 @@ with one launcher:
 |---|---|---|
 | Ninja Gaiden | *Ninja Gaiden Black*: the original US, Japan / Korea and European releases, the basic edition va-zh-x2 and the Hurricane editions vb-zh-x2.1 / vb-jp-x2.1; *Ninja Gaiden* (2004): the US and European discs (each with its online update), the Japanese shop demo and the Hurricane Packs | [README-Ninja-Gaiden.en.md](README-Ninja-Gaiden.en.md) |
 | Dead or Alive | *Dead or Alive 1 Ultimate*, *Dead or Alive 2 Ultimate*, *Dead or Alive 3* (US, European, Japanese, Asian), *Dead or Alive Xtreme Beach Volleyball* | [README-DOA.en.md](README-DOA.en.md) |
-| Tenchu | *Tenchu: Return from Darkness*: the Japanese, US and European (English, French) discs | "Tenchu: Return from Darkness" below |
+| Tenchu | *Tenchu: Return from Darkness*: the Japanese (also translated into Simplified Chinese), US and European (English, French) discs | "Tenchu: Return from Darkness" below |
 
 This file covers what the three series share: the launcher and installing, the settings kept per game and the ones all seven
 share, display, controllers, getting ready for online play, running on Windows and Linux, building. Which releases each
@@ -282,7 +282,9 @@ Details and evidence: `project/docs/09_联网_Insignia.md`.
 *Tenchu: Return from Darkness* (FromSoftware / Activision) has no notes of its own yet; what differs from the other two
 series:
 
-- **Releases**: the Japanese, US and European discs. The European one picks English (`UK.xbe`) or French (`France.xbe`) by
+- **Releases**: the Japanese disc and its Simplified Chinese translation (since 1.3.2.1; their saves are in the same place, loading one
+  in the other was not tried), the US and
+  European discs. The European one picks English (`UK.xbe`) or French (`France.xbe`) by
   the Xbox system language itself. The launcher knows the image by its `default.xbe`, installs it to `game_tenchu3\`; the
   program is `Tenchu Return from Darkness.exe`.
 - **Picture**: 4:3 only, no widescreen, so the launcher's aspect list has only 4:3; no voice.
@@ -296,7 +298,7 @@ series:
   triggers, + is Start. All can be changed. Keys and remapped buttons changed in an earlier version are kept for player 1
   (the buttons for every controller).
 - **Online**: tested by the author on the US disc: signing in to Insignia from XBOX LIVE on the title menu and the
-  leaderboards work. The Japanese and European discs are untested.
+  leaderboards work. The Japanese disc, its translation and the European disc are untested.
 - **Not tested yet**: a playthrough from beginning to end (some missions and the two-player modes of the US disc have been
   played); real controllers; writing saves; no comparison with xemu's pictures or sound; the
   shaders made ahead (`seed\`) end at the first mission's opening, so a later scene hitches the first time. With a

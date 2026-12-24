@@ -155,6 +155,7 @@ enum : unsigned {
     E_T3JP = 1u << 15,   // Tenchu 3: the Japanese disc
     E_T3US = 1u << 16,   // ... the US
     E_T3EU = 1u << 17,   // ... the European (its default.xbe starts UK.xbe or France.xbe)
+    E_T3ZH = 1u << 18,   // ... the Japanese disc translated into Simplified Chinese
     E_NGB_US_BASED = E_X21 | E_X21JP | E_BASICX2 | E_US,
     E_NG04_ANY = E_NG04 | E_NG04EU | E_NG04JPD,
 };
@@ -183,7 +184,7 @@ const struct {
     {E_DOA3EU, Edition::Doa3Europe, L"DOA3 Europe"}, {E_DOA3JP, Edition::Doa3Japan, L"DOA3 Japan"},
     {E_DOA3AS, Edition::Doa3Asia, L"DOA3 Asia"}, {E_DOAX, Edition::Xtreme, L"DOAX"},
     {E_T3JP, Edition::Tenchu3Japan, L"Tenchu 3 Japan"}, {E_T3US, Edition::Tenchu3Us, L"Tenchu 3 US"},
-    {E_T3EU, Edition::Tenchu3Europe, L"Tenchu 3 Europe"},
+    {E_T3EU, Edition::Tenchu3Europe, L"Tenchu 3 Europe"}, {E_T3ZH, Edition::Tenchu3Chinese, L"Tenchu 3 Chinese"},
 };
 
 // The programs an edition must have beside default.xbe, in the list's order, each once

@@ -9,7 +9,7 @@
 #      the program, hayabusa.dll and the package's seed\ copied into a folder of their own (the game writes cache\ and
 #      logs\ beside itself, which must not end up in the package), an empty hard disk. The games are the player's own
 #      unpacked ones, never in the repository: -Games names the folder or folders that hold them (dou, doa3, doa3eu, doa3jp,
-#      doa3as, doax, and Tenchu 3's discs tenchu3\disc_us, disc_eu, disc_jp: it has no checks of its own). One missing
+#      doa3as, doax, and Tenchu 3's discs tenchu3\disc_us, disc_eu, disc_jp, disc_zh: it has no checks of its own). One missing
 #      stops the check before any game runs; -AllowMissing (by hand, never for a release) leaves it out with a warning.
 #      -Programs: the package's game programs; one that neither this script nor ngb_checks.ps1 starts stops it too.
 #      Each run's setup lines (the first program's log up to the game's first instruction, tools\startup_log.py, as
@@ -57,7 +57,8 @@ try {
             @{ exe = 'Dead or Alive Xtreme Beach Volleyball.exe'; xbe = 'doax\default.xbe'; name = 'DOAX' },
             @{ exe = 'Tenchu Return from Darkness.exe'; xbe = 'tenchu3\disc_us\default.xbe'; name = 'Tenchu 3 (US)' },
             @{ exe = 'Tenchu Return from Darkness.exe'; xbe = 'tenchu3\disc_eu\default.xbe'; name = 'Tenchu 3 (Europe)' },
-            @{ exe = 'Tenchu Return from Darkness.exe'; xbe = 'tenchu3\disc_jp\default.xbe'; name = 'Tenchu 3 (Japan)' })
+            @{ exe = 'Tenchu Return from Darkness.exe'; xbe = 'tenchu3\disc_jp\default.xbe'; name = 'Tenchu 3 (Japan)' },
+            @{ exe = 'Tenchu Return from Darkness.exe'; xbe = 'tenchu3\disc_zh\default.xbe'; name = 'Tenchu 3 (Chinese translation)' })
         $started = @('Ninja Gaiden Black.exe', 'Ninja Gaiden.exe') + @($runs | ForEach-Object { $_.exe }) # ngb_checks.ps1's two
         $unstarted = @($Programs | Where-Object { $_ -and $started -notcontains $_ })
         if ($unstarted) { throw "no check starts $($unstarted -join ', '): add it to `$runs here" }

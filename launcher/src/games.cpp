@@ -123,7 +123,7 @@ const GameInfo kGames[] = {
         g.english_for = 1u << 7 | 1u << 8 | 1u << 9; // Korean, Chinese, Portuguese
         return g;
     }(),
-    [] { // Tenchu 3 (project/docs/40): its Japanese, US and European discs. As its program (loader games/tenchu/programs.cpp):
+    [] { // Tenchu 3 (project/docs/40): its Japanese (and that one in Chinese), US and European discs. As its program (loader games/tenchu/programs.cpp):
          // launcher.ini game_tenchu3 holds the folder, the program its default.xbe (the European one starts UK.xbe or
          // France.xbe by the console's language). A port for each pad and two keyboard players (its co-op and
          // versus; loader games/tenchu/tenchu.cpp), no communicator; Xbox Live: the Online switch (the user signed in to Insignia and saw the
@@ -173,6 +173,7 @@ unsigned games_of(install::Edition e)
     case Edition::Doa3Asia: return 1u << kDoa3;
     case Edition::Xtreme: return 1u << kDoax;
     case Edition::Tenchu3Japan:
+    case Edition::Tenchu3Chinese:
     case Edition::Tenchu3Us:
     case Edition::Tenchu3Europe: return 1u << kTenchu3;
     case Edition::X21:

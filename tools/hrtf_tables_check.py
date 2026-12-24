@@ -46,6 +46,7 @@ GAMES = [(n, NGB, n + r'\default.xbe') for n in ('x21', 'us', 'us_retail', 'eu',
     ('tenchu_uk', TENCHU, r'tenchu3\disc_eu\UK.xbe'),  # (the European disc's default.xbe only picks one of the two)
     ('tenchu_fr', TENCHU, r'tenchu3\disc_eu\France.xbe'),
     ('tenchu_jp', TENCHU, r'tenchu3\disc_jp\default.xbe'),
+    ('tenchu_zh', TENCHU, r'tenchu3\disc_zh\default.xbe'),  # the Japanese disc translated
 ]
 FILTERS, INDEX_BYTES, SECONDS = 1111, 61 * 31 * 2, 35
 FOUND = re.compile(r"HRTF: the library's tables at 0x([0-9a-f]+) \(index\) and 0x([0-9a-f]+) \((\d+) filters.*checksum ([0-9a-f]{8})")

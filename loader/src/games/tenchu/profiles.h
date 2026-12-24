@@ -21,13 +21,22 @@
 // The Japanese disc ("天誅 参 ～回帰ノ章～", title 46530005, From Software)
 // default.xbe: a77bf685c53ea4914ef752db8165123bf3a5db62c0c028b546373ae34bc4b5be
 inline const uint32_t kTenchu3JpQpc[] = {0x00304852};
-inline const BuildProfile kProfileTenchu3Jp = {
-    "TENCHU 3 (Japan)",
-    0x46530005, 42, Game::Tenchu3, Program::Main,
-    {{0x434E20, 0x434E2C}, {0x434E30, 0x434F40}, {0x434F44, 0x434F5C}},
-    0x003F84DC, 0, 0, kTenchu3JpQpc, 1, 0x00304852, "T3JP", L"\u5929\u8A85 \u53C2",
-    false, nullptr, 0, nullptr, nullptr, nullptr, nullptr, true,
-};
+constexpr BuildProfile tenchu3_japanese(const char *name, const wchar_t *title)
+{
+    return {
+        name, 0x46530005, 42, Game::Tenchu3, Program::Main,
+        {{0x434E20, 0x434E2C}, {0x434E30, 0x434F40}, {0x434F44, 0x434F5C}},
+        0x003F84DC, 0, 0, kTenchu3JpQpc, 1, 0x00304852, "T3JP", title,
+        false, nullptr, 0, nullptr, nullptr, nullptr, nullptr, true,
+    };
+}
+inline const BuildProfile kProfileTenchu3Jp = tenchu3_japanese("TENCHU 3 (Japan)", L"\u5929\u8A85 \u53C2");
+// Its Simplified Chinese translation (the user's, 2026-12-24): the Japanese program with 132 bytes changed, none of them
+// code: the certificate's region (all regions) and, in .data, the glyph numbers of the Xbox Live friend states (docs/38).
+// The same title id, so its saves are where the Japanese disc's are. A later version of the translation that changes only the disc's data files keeps this
+// program; one that changes default.xbe again needs a row of its own.
+// default.xbe: 7d8801430c295953cab197c815e88add64f134220af46c3310ef4b4c7fc0e3bc
+inline const BuildProfile kProfileTenchu3Zh = tenchu3_japanese("TENCHU 3 (Simplified Chinese translation)", L"\u5929\u8BDB \u53C2");
 // The American disc ("Tenchu: Return From Darkness", title 41560026, Activision): the Japanese game built again, its
 // libraries 0x380 further back (tools/gen_aux_tables.py, Tenchu's row)
 // default.xbe: 0d8203f74d9476dd93637bfbf3d75855b29daf576b752e77600d4ff8460a9d34

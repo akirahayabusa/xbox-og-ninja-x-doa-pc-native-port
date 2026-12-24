@@ -150,6 +150,7 @@ Str checked_text(install::Edition e)
     case Edition::Doa3Asia: return Str::GameCheckedDoa3As;
     case Edition::Xtreme: return Str::GameCheckedXtreme;
     case Edition::Tenchu3Japan: return Str::GameCheckedT3Jp;
+    case Edition::Tenchu3Chinese: return Str::GameCheckedT3Zh;
     case Edition::Tenchu3Us: return Str::GameCheckedT3Us;
     case Edition::Tenchu3Europe: return Str::GameCheckedT3Eu;
     }

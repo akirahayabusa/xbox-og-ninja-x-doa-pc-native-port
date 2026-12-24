@@ -1622,11 +1622,12 @@ X(SeriesTenchu, L"天诛", L"Tenchu")
 X(TabTenchu3, L"天诛 参", L"Tenchu 3")
 X(NameTenchu3, L"天诛 参", L"Tenchu: Return from Darkness")
 X(TitleTenchu3, L"天诛 参", L"TENCHU: RETURN FROM DARKNESS") // the Start page's title
-X(SubTenchu3, L"PC 原生移植 · 日版、美版与欧版（英文 / 法文）光盘",
-  L"Native PC port · the Japanese, US and European (English / French) discs")
+X(SubTenchu3, L"PC 原生移植 · 日版及其汉化版、美版与欧版（英文 / 法文）光盘",
+  L"Native PC port · the Japanese (also in Chinese), US and European (English / French) discs")
 X(GameIsTenchu3, L"这是天诛 参：请在左上角选「天诛」",
   L"This is Tenchu: Return from Darkness: choose Tenchu at the top left")
 X(GameCheckedT3Jp, L"已核对：天诛 参（日版 天誅 参 ～回帰ノ章～）", L"Checked: Tenchu 3 (the Japanese disc, Kaiki no Shou)")
+X(GameCheckedT3Zh, L"已核对：天诛 参（日版的简体中文汉化版）", L"Checked: Tenchu 3 (the Japanese disc translated into Simplified Chinese)")
 X(GameCheckedT3Us, L"已核对：天诛 参（美版）", L"Checked: Tenchu: Return from Darkness (US)")
 X(GameCheckedT3Eu, L"已核对：天诛 参（欧版：英文版与法文版，按主机语言选择）",
   L"Checked: Tenchu: Return from Darkness (Europe: English and French, chosen by the console\u2019s language)")
@@ -1634,10 +1635,10 @@ X(AspectNoteTenchu3,
   L"天诛 参只有 4:3 画面：游戏不读主机的宽屏设置，也不要宽屏画面",
   L"Tenchu 3 has only a 4:3 picture: it reads no widescreen setting of the console and asks for no wide picture")
 X(HelpFromImageTenchu3,
-  L"选择你自己的《天诛 参》光盘镜像（.iso）：日版《天誅 参 ～回帰ノ章～》、美版《Tenchu: Return from Darkness》，或欧版（英文版和法文版在同一张盘上）。" PZH_ImageKinds L"\n\n"
+  L"选择你自己的《天诛 参》光盘镜像（.iso）：日版《天誅 参 ～回帰ノ章～》或它的简体中文汉化版、美版《Tenchu: Return from Darkness》，或欧版（英文版和法文版在同一张盘上）。" PZH_ImageKinds L"\n\n"
   PZH_InstallWrites(L"") PZH_InstallChecks L"\n\n"
   PZH_ImageCancel L"\n\n" PZH_ImageRecycle,
-  L"Choose your own Tenchu 3 disc image (.iso): the Japanese Tenchu San: Kaiki no Shou, the US Tenchu: Return from Darkness, "
+  L"Choose your own Tenchu 3 disc image (.iso): the Japanese Tenchu San: Kaiki no Shou or its Simplified Chinese translation, the US Tenchu: Return from Darkness, "
   L"or the European disc (its English and French games on one disc). " PEN_ImageKinds L"\n\n"
   PEN_InstallWrites(L"") PEN_InstallChecks L"\n\n"
   PEN_ImageCancel L"\n\n" PEN_ImageRecycle)

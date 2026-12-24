@@ -6,19 +6,19 @@
 X(HelpInstalled,
   PZH_InstalledWhat L"\n\n"
   PZH_InstalledChange(L" game_tenchu3 文件夹") L"\n\n"
-  PZH_InstalledCheck(L"游戏程序（欧版还有英文版 UK.xbe 和法文版 France.xbe）", L"（日版、美版、欧版光盘）") L"\n\n"
+  PZH_InstalledCheck(L"游戏程序（欧版还有英文版 UK.xbe 和法文版 France.xbe）", L"（日版及其汉化版、美版、欧版光盘）") L"\n\n"
   PZH_KeepsSaves,
   PEN_InstalledWhat L"\n\n"
   PEN_InstalledChange(L"the game_tenchu3 folder next to the launcher") L"\n\n"
-  PEN_InstalledCheck(L"the game programs (on the European disc also UK.xbe and France.xbe, its English and French games)", L" (the Japanese, US or European disc)") L"\n\n"
+  PEN_InstalledCheck(L"the game programs (on the European disc also UK.xbe and France.xbe, its English and French games)", L" (the Japanese disc or its Chinese translation, the US or European disc)") L"\n\n"
   PEN_KeepsSaves)
 X(AboutTitle, L"天诛 参 · PC 原生移植", L"Tenchu: Return from Darkness · native PC port")
 X(AboutDesc,
-  L"《天诛 参》（初代 Xbox）的非官方 Windows 原生移植，和忍者龙剑传、死或生在同一个启动器里，在左上角切换。支持日版《天誅 参 ～回帰ノ章～》、美版和欧版（英文 / 法文）光盘镜像。"
-  L"美版的单人任务和双人模式都进去玩过，Insignia 登录和排行榜正常；日版和欧版英文版只试到第一关，法文版只试过启动；存档写入还没有核对过。需要你自己合法取得的游戏镜像。",
+  L"《天诛 参》（初代 Xbox）的非官方 Windows 原生移植，和忍者龙剑传、死或生在同一个启动器里，在左上角切换。支持日版《天誅 参 ～回帰ノ章～》及其简体中文汉化版、美版和欧版（英文 / 法文）光盘镜像。"
+  L"美版的单人任务和双人模式都进去玩过，Insignia 登录和排行榜正常；日版、汉化版和欧版英文版只试到第一关，法文版只试过启动；存档写入还没有核对过。需要你自己合法取得的游戏镜像。",
   L"An unofficial native Windows port of Tenchu: Return from Darkness for the original Xbox, in one launcher with Ninja "
-  L"Gaiden and Dead or Alive; switch at the top left. The Japanese (Kaiki no Shou), US and European (English / French) "
-  L"disc images. The US disc’s missions and two-player modes have been played, and Insignia and its leaderboards work there; the Japanese and English European games are tested up to the first level, the French one only to its start; writing saves is not checked yet. Your own legally obtained game image is required.")
+  L"Gaiden and Dead or Alive; switch at the top left. The Japanese (Kaiki no Shou, also in its Simplified Chinese translation), US and European (English / French) "
+  L"disc images. The US disc’s missions and two-player modes have been played, and Insignia and its leaderboards work there; the Japanese game, its translation and the English European one are tested up to the first level, the French one only to its start; writing saves is not checked yet. Your own legally obtained game image is required.")
 X(LegalText,
   PZH_LegalHead(L"FromSoftware、K2、Activision", L"天诛（Tenchu）是其权利人的商标") PZH_LegalOwnCopy L"\n\n"
   L"例外是启动器的背景图：游戏的标题画面，版权属于其权利人（FromSoftware、K2、Activision），仅作为本非商业粉丝移植的界面使用。",
@@ -48,13 +48,13 @@ X(CpuNote,
   PZH_CpuOne L"自动分配让游戏线程分到多个性能核上，可能出现原版没有的问题，在天诛上快慢还没有比较过；遇到异常请改回单核。下次启动游戏时生效。",
   PEN_CpuOne L"Automatic spreads the game\u2019s threads over the performance cores and may bring problems the console never had; for Tenchu its speed is not compared yet. If anything goes wrong, switch back. Applies from the next start.")
 X(HelpSavesCard,
-  PZH_SavesWhere L"天诛 参的日版是 46530005，美版是 41560026，欧版是 41560036（光盘各自的标题号）。存档的实际写入还没有在游玩中测过。\n"
+  PZH_SavesWhere L"天诛 参的日版和汉化版是 46530005，美版是 41560026，欧版是 41560036（光盘各自的标题号）。存档的实际写入还没有在游玩中测过。\n"
   L"\n"
   L"所有游戏共用这一个位置。" PZH_SavesCache L"\n"
   L"\n"
   PZH_SavesFormat,
   PEN_SavesWhere L" Tenchu 3's "
-  L"Japanese disc uses 46530005, the US disc 41560026, the European disc 41560036 (each disc\u2019s title id). Writing saves "
+  L"Japanese disc and its Chinese translation use 46530005, the US disc 41560026, the European disc 41560036 (each disc\u2019s title id). Writing saves "
   L"is not tested in real play yet.\n"
   L"\n"
   L"Every game shares this one location. " PEN_SavesCache L"\n"
@@ -62,9 +62,9 @@ X(HelpSavesCard,
   PEN_SavesFormat)
 X(HelpOnline,
   L"用你自己的 Insignia 账号在游戏里登录、查看排行榜。\n\n" PZH_OnlineIdentity L"\n\n" PZH_OnlineOff L"\n\n"
-  L"实测：美版登录和排行榜正常；日版、欧版的联网还没有测过。",
+  L"实测：美版登录和排行榜正常；日版、汉化版、欧版的联网还没有测过。",
   L"Sign in with your own Insignia account in the game and see the leaderboards.\n\n" PEN_OnlineIdentity L"\n\n" PEN_OnlineOff L"\n\n"
-  L"Tested: signing in and the leaderboards on the US disc; the Japanese and European discs\u2019 online play is not tested yet.")
+  L"Tested: signing in and the leaderboards on the US disc; online play on the Japanese disc, its Chinese translation and the European disc is not tested yet.")
 // The Controls page: two keyboard players and a remapping for each pad, as Dead or Alive's (GameHooks::two_boards)
 X(KeyboardDefaults,
   L"这一作走路用左摇杆，十字键是换道具，所以默认键位和死或生不同：玩家 1 用 WASD 移动，T G F H 换道具，Y M U P 是右摇杆（上下左右），J K L I 是 X Y A B，O 是左扳机，Q 是右扳机，B 是 Start；玩家 2 用方向键移动，Delete 和 Page Down 换道具，小键盘 1 2 3 5 是 X Y A B，4 6 是扳机，9 0 / * 是右摇杆，+ 是 Start。" PZH_KeyboardNoPad,

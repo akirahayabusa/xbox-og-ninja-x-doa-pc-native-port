@@ -87,9 +87,11 @@ X("c7a0371905698076e1a70854a46b042cd302c833b742f41b4d368f02671e390e", "default.x
 // Dead or Alive Xtreme Beach Volleyball (XDK 4928)
 X("053d44e885fa33c1d15d909a533f39dfbd976e97eeaf67e4fdef8438ea7e5c54", "default.xbe", E_DOAX, Main, kProfileDoax)
 
-// ---- Tenchu 3 (loader/src/games/tenchu/profiles.h; project/docs/39, 40): the Japanese and US discs' default.xbe; the
-// European disc's default.xbe chooses UK.xbe or France.xbe by the console's language, both on the disc
+// ---- Tenchu 3 (loader/src/games/tenchu/profiles.h; project/docs/38-40): the default.xbe of the
+// Japanese disc, its Simplified Chinese translation and the US disc; the European disc's default.xbe chooses UK.xbe or
+// France.xbe by the console's language, both on the disc
 X("a77bf685c53ea4914ef752db8165123bf3a5db62c0c028b546373ae34bc4b5be", "default.xbe", E_T3JP, Main, kProfileTenchu3Jp)
+X("7d8801430c295953cab197c815e88add64f134220af46c3310ef4b4c7fc0e3bc", "default.xbe", E_T3ZH, Main, kProfileTenchu3Zh)
 X("0d8203f74d9476dd93637bfbf3d75855b29daf576b752e77600d4ff8460a9d34", "default.xbe", E_T3US, Main, kProfileTenchu3Us)
 X("c837f74f64ff919dd40a0964588e67b8980d009056312d9faba089c9d7576ec0", "default.xbe", E_T3EU, Main, kProfileTenchu3EuBoot)
 X("878032c73b27bf49a1acc6d6ad508a673a1045ec88489ff13fd0797a4231a3e3", "UK.xbe", E_T3EU, Bundled, kProfileTenchu3Uk)
