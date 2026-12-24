@@ -24,7 +24,13 @@
 - 用这次发布的程序开机，没有故障：手头有的忍龙黑之章和忍龙 2004 全部版本、附带的街机、FC、SFC 程序、死或生 1、2、死或生 3 四个版本、沙滩排球。
 - 七作在「主机线程顺序」开和关时各跑一局，没有崩溃（用的是定稿前的测试版，读盘规则之后还改过；天诛只用测试版跑过）。
 
-### 没有测过的
+### 发版后补充（2026-12-24）
+
+- **这一版读文件有时会等得太久**：游戏里优先级最低的线程轮不到运行时，读盘会一直等它，八个游戏同时运行时最长等过 2.19 秒。1.3.2 已修正，建议更新到 1.3.2。
+- 补测：天诛（美、欧、日）用这次发布的程序开机，没有故障。
+- 速度、显卡设备重建和重置、3D 声音的数据表改在 1.3.2 上测完（速度和 1.3.0 比，七作，集显和独显，没有变慢）。这一版自己没有再测。
+
+### 发版时没有测过的
 
 - **速度还没有完整测过**：发版前只在集显上比过死或生 3（新旧各一局），其他六作和独显都没有测。之后会补测，如果发现变慢会修正。
 - 玩家报告的其他卡死没有重现过，不能说这次修好了它们。如果遇到，请把 `logs` 文件夹发给我们，并说明「主机线程顺序」是开还是关。
@@ -74,7 +80,13 @@ Upgrading from 1.3.0 or earlier: unzip over the old folder. Saves, settings and 
 - These booted without a fault with this release's programs: every edition at hand of Ninja Gaiden Black and Ninja Gaiden (2004), the bundled arcade, FC and SFC programs, Dead or Alive 1 and 2, all four editions of Dead or Alive 3, and Xtreme.
 - Each of the seven games was run once with Console thread order off and once on, without a crash (on a test build from before the last change to the reading rule; Tenchu was only run on test builds).
 
-### Not tested
+### Added after the release (2026-12-24)
+
+- **This version sometimes holds file reads too long**: while the game's lowest-priority thread gets no turn to run, a read keeps waiting for it; with eight games running at once the longest wait was 2.19 s. Fixed in 1.3.2; please update to it.
+- Checked since: Tenchu (US, Europe, Japan) boots without a fault with this release's programs.
+- Speed, making the graphics device anew and resetting it, and the 3D sound tables were tested on 1.3.2 instead (speed against 1.3.0, all seven games, integrated and dedicated GPU: no slower). This version itself was not tested again.
+
+### Not tested at the release
 
 - **Speed has not been fully measured**: before this release only Dead or Alive 3 was compared, on the integrated GPU (one run each of the old and new version); not the other six games, nor the dedicated GPU. We will measure them afterwards and fix any slowdown we find.
 - The other freezes players reported were never reproduced, so we cannot say this fixes them. If one happens, please send us the `logs` folder and say whether Console thread order was on.

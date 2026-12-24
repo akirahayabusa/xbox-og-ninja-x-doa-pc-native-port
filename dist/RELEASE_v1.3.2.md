@@ -52,8 +52,8 @@
 
 | 文件 | 大小 | SHA-256 |
 |---|---|---|
-| `xbox-og-ninja-x-doa-pc-launcher-1.3.2-win32.zip` | 【待填】 字节 | `【待填】` |
-| `xbox-og-ninja-x-doa-pc-launcher-1.3.2-win32-symbols.zip`（调试符号，只用来看崩溃报告，玩家不需要） | 【待填】 字节 | `【待填】` |
+| `xbox-og-ninja-x-doa-pc-launcher-1.3.2-win32.zip` | 6,520,430 字节 | `7d8e5b6e8bf2f5313d45291f147cde886a5bb7be13ca9c2b825a62dc36070cae` |
+| `xbox-og-ninja-x-doa-pc-launcher-1.3.2-win32-symbols.zip`（调试符号，只用来看崩溃报告，玩家不需要） | 27,431,140 字节 | `306382ccdad04b03397a54d2cccb2abf0e01252f015c56c66f80fd87b3fffbf0` |
 
 解压后运行 `XBOX-OG-NINJA-x-DOA\XBOX OG NINJA x DOA PC Launcher.exe`。不含任何游戏数据。
 
@@ -117,8 +117,8 @@ Upgrading from 1.3.1 or earlier: unzip over the old folder. Saves, settings and 
 
 | File | Size | SHA-256 |
 |---|---|---|
-| `xbox-og-ninja-x-doa-pc-launcher-1.3.2-win32.zip` | 【TO FILL】 bytes | `【TO FILL】` |
-| `xbox-og-ninja-x-doa-pc-launcher-1.3.2-win32-symbols.zip` (debug symbols, only to read crash reports; players don't need it) | 【TO FILL】 bytes | `【TO FILL】` |
+| `xbox-og-ninja-x-doa-pc-launcher-1.3.2-win32.zip` | 6,520,430 bytes | `7d8e5b6e8bf2f5313d45291f147cde886a5bb7be13ca9c2b825a62dc36070cae` |
+| `xbox-og-ninja-x-doa-pc-launcher-1.3.2-win32-symbols.zip` (debug symbols, only to read crash reports; players don't need it) | 27,431,140 bytes | `306382ccdad04b03397a54d2cccb2abf0e01252f015c56c66f80fd87b3fffbf0` |
 
 Unzip and run `XBOX-OG-NINJA-x-DOA\XBOX OG NINJA x DOA PC Launcher.exe`. No game data is included.
 
